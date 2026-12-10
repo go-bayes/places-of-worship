@@ -248,10 +248,11 @@ async function as29(who, kind, path, args) {
   return api29(who, kind, path, kind === "mutation" ? { expectedUserKey: keys29.get(who), ...args } : args);
 }
 async function proposeNew29(who) {
-  // inland canterbury and otago, on land for c3's outline check
-  const location = { lat: Number((-44.5 + Math.random() * 0.8).toFixed(6)), lon: Number((170.0 + Math.random() * 1.0).toFixed(6)) };
+  // a tradition on an existing map place: lane 1. (a new place's typed name
+  // goes to lane 2 for its own confirmation, so a new place never filled
+  // lane 1, and these checks leaned on the lane-1 changes earlier tests left)
   const id = `r29${Date.now()}${Math.random().toString(16).slice(2, 10)}`;
-  return as29(who, "mutation", "placeChanges:propose", { clientSubmissionId: id, placeKey: "new", placeLabel: `Fixture Regress Chapel ${id.slice(-6)}`, location, baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: "Signboard and parish notice read so" }], nearbyKnown: [] });
+  return as29(who, "mutation", "placeChanges:propose", { clientSubmissionId: id, placeKey: `osm:n${Math.floor(Math.random() * 1e12) + 1}`, baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: "Signboard and parish notice read so" }] });
 }
 // every open lane-1 change, paged, as the reviewer sees it
 async function laneOne(who) {
@@ -271,7 +272,13 @@ async function openQueue29(t) {
   await t.page.waitForTimeout(400);
   await t.page.click("#pow-queue-open");
   const pane = t.page.locator(".pow-queue");
-  await pane.locator('[data-lane="1"]').click({ timeout: 30000 });
+  try {
+    await pane.locator('[data-lane="1"]').click({ timeout: 30000 });
+  } catch (error) {
+    // what the page showed instead of the lanes: the queue's own message, or no queue
+    const shown = await t.page.evaluate(() => ({ queue: document.querySelector(".pow-queue")?.innerText?.slice(0, 400) ?? null, signedIn: document.body.classList.contains("pow-signed-in"), note: document.querySelector(".pow-session-note")?.textContent ?? null })).catch(() => null);
+    throw new Error(`the queue's lanes did not show: ${JSON.stringify(shown)}; ${String(error).split("\n")[0]}`);
+  }
   return pane;
 }
 const position = (page) => page.evaluate(() => {
@@ -324,6 +331,8 @@ test("a3 check (laptop): the lane-1 count the reviewer sees equals the items N c
   // one lane-1 change the reviewer proposed: open in lane 1, but not one the
   // reviewer may decide
   await proposeNew29("kit-reviewer");
+  // and changes the reviewer may decide, whatever earlier tests left in lane 1
+  for (let n = (await laneOne("kit-reviewer")).items.filter((c) => !c.blocked).length; n < 3; n += 1) await proposeNew29("kit-ra");
   const { count, items } = await laneOne("kit-reviewer");
   const decidable = items.filter((c) => !c.blocked).length;
   assert.equal(decidable, items.length, "a lane read lists only what the reviewer can decide");
@@ -356,9 +365,14 @@ test("a3 check (laptop): N pressed while the next page loads moves one item per 
   for (let n = items.filter((c) => !c.blocked).length; n < 62; n += 1) await proposeNew29("kit-ra");
   const t = await open(LAPTOP);
   await signInAs(t.page, "kit-reviewer");
-  // pages after the first answer slowly
+  // the queue's pages after the first answer slowly. only the queue's: the
+  // map's other paged reads (its released places, read a page at a time
+  // before the panel settles) also send a cursor, and holding each of those
+  // 1.5 s made when the lanes appeared depend on how many places earlier
+  // tests had released
   await t.page.route("**/api/query", async (route) => {
-    if (/"cursor":"/.test(route.request().postData() || "")) await new Promise((r) => setTimeout(r, 1500));
+    const body = route.request().postData() || "";
+    if (/"path":"placeChanges:queue"/.test(body) && /"cursor":"/.test(body)) await new Promise((r) => setTimeout(r, 1500));
     return route.continue();
   });
   await openQueue29(t);

@@ -21,10 +21,20 @@
 // is not taken from the browser's cache
 import { labelOf, matchDenominations, resolveDenomination, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
 import { readAllPages } from "./paging.js";
+import { coordsCopyHtml, copyCoords, creditOf, insetStyle, loadBatchReviewCss, makeInsetMap, readFocus, writeFocus } from "./focus.js";
 // the model toggle's module, stamped so a cached copy is never kept after it changes
 const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
-const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
+const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261209i";
+// batch review of the imported batches (reviewers and the lead), stamped likewise
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261210t3b";
+// the backdrop a signed-in person chose in the menu, and whether the menu has
+// been opened since batch review's switch to Satellite (both kept on this device)
+export const BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
+export const BACKDROP_SEEN_KEY = "powBackdropSeen:v1";
+// the renewal of a preview workos session, loaded only for such a session, so
+// no other sign-in fetches anything more than before
+const WORKOS_RENEW_MODULE = "./workos-renew.js?v=20261208a";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
@@ -67,10 +77,52 @@ const CLAIMS = [
 // a place may hold several periods of use, each "<start>/<end>" in whole
 // years, either side empty when unknown or ongoing
 const MAX_PERIODS = 4;
+// what each field of the contribution form means, opened from the field's
+// own "What this means" control. wording from the operational definition
+// (docs/operational-definition.md) where it has one; the entries marked
+// DRAFT have no approved wording yet and wait for the lead's
+const FIELD_DEFINITIONS = /** @type {Record<string, string>} */ ({
+  // DRAFT: no approved wording
+  name: "The name the place is known by, as a sign, a directory, a source or its community gives it.",
+  // DRAFT: no approved wording
+  tradition: "The religious tradition of the worship here, chosen from the project's list: for example Christian, Muslim or Buddhist.",
+  // DRAFT: no approved wording
+  denomination: "The branch of that tradition the worship here belongs to, chosen from the project's list: for example Anglican or Sunni.",
+  // the second sentence from the operational definition, "Worship use in a
+  // given year"; the first is a DRAFT
+  worship_use: "Whether worship takes place here. A year is in use when the evidence supports established worship there in that year.",
+  // the operational definition, "The unit"
+  period: "A period of worship at this place, with its earliest and latest supported dates, in whole years.",
+  // the operational definition, "Identity over time" and "The unit"
+  location: "A location is a point on the map. We record the site's location with its precision.",
+  // the operational definition, "Evidence, privacy, and limits"
+  basis: "Evidence: sources that a reviewer can examine and cite under the project's provenance rules, such as a link, a document or a visit.",
+});
+/** a field's definition, behind a small control beside its label @param {string} key @param {string} label */
+function definitionHtml(key, label) {
+  const text = FIELD_DEFINITIONS[key];
+  if (!text) return "";
+  return `<details class="pow-def" data-def="${esc(key)}"><summary>What ${esc(label.toLowerCase())} means</summary><p>${esc(text)}</p></details>`;
+}
+// the change's free-text note, in the contributor's own words, travels in its
+// basis after this label, so a reviewer reads it with the change. the
+// backend's source check (c1) reads only the text before it; its copy in
+// convex/lib/placeChangeChecks.ts must stay identical (a unit test checks)
+export const NOTE_LABEL = "In the contributor's words: ";
+/** the basis and the note a saved basis holds @param {unknown} basis */
+export function splitNote(basis) {
+  const text = String(basis ?? "");
+  const at = text.indexOf(NOTE_LABEL);
+  return at < 0 ? { basis: text, note: "" } : { basis: text.slice(0, at).trim(), note: text.slice(at + NOTE_LABEL.length).trim() };
+}
+/** @param {string} basis @param {string} note */
+export const joinNote = (basis, note) => (note.trim() ? `${basis.trim() ? `${basis.trim()}\n\n` : ""}${NOTE_LABEL}${note.trim()}` : basis);
 const CLAIM_LABEL = /** @type {Record<string, string>} */ ({ ...Object.fromEntries(CLAIMS.map((c) => [c.facet, c.label])), period: "Period of use", start_year: "In use from", end_year: "In use until" });
 // a card shows this many open changes, and the rest one action away
 const OPEN_SHOWN = 3;
 const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/g;
+// a phone's card is a sheet: no grip, no Focus switch, no drag
+const PHONE_CARD = "(max-width: 640px), (pointer: coarse) and (max-height: 480px)";
 
 /** @typedef {{ backend: string, sessionKey?: string, map: any, maplibregl: any, trackPlacePopup: Function, openPlace: Function, placesLayer: string, renderContributeRoutes: Function }} Host */
 
@@ -154,6 +206,11 @@ function sameAccount() {
 
 /** @param {"query"|"mutation"} kind @param {string} path @param {object} args */
 async function call(kind, path, args) {
+  // a preview workos session is renewed before it lapses; sameAccount then
+  // adopts the renewed token, which names the same subject
+  if (SESSION_KEY === PREVIEW_SESSION_KEY && /"provider":"workos"/.test(localStorage.getItem(SESSION_KEY) || "")) {
+    try { await (await import(WORKOS_RENEW_MODULE)).renewIfDue({ storage: localStorage, key: SESSION_KEY }); } catch {}
+  }
   if (!sameAccount() || !BOUND) throw new Error("The account on this browser changed in another tab. Nothing was sent.");
   // every write names the account that opened the panel; the backend
   // refuses it when the token belongs to another
@@ -391,6 +448,7 @@ function changeHtml(change, session) {
     <h3>Change ${change.serial} <span class="pow-state">${esc(labelOf("state", change.state))}</span> <span class="pow-muted pow-lane">${esc(laneText)}${change.mine ? " · yours" : ""}</span></h3>
     <p class="pow-prov-line">${provenanceHtml(sourcesOfChange(change), change.review_state)}</p>
     <ul class="pow-proposal">${rows}</ul>
+    ${splitNote(change.basis).note ? `<p class="pow-change-note" data-change-note>${esc(NOTE_LABEL)}${esc(splitNote(change.basis).note)}</p>` : ""}
     <ul class="pow-checks" aria-label="Checks">${checks}</ul>
     ${parts.join("")}
     <p class="pow-error" role="alert" hidden></p>
@@ -467,7 +525,7 @@ export async function start(host) {
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./panel.css?v=20261213d", import.meta.url).href;
+  css.href = new URL("./panel.css?v=20261210t3c", import.meta.url).href;
   document.head.appendChild(css);
 
   // a note at the top of the page: what happened to the session, and the way on
@@ -523,7 +581,9 @@ export async function start(host) {
     // every account-bound surface goes at once: editors and the changes on
     // cards, the review queue with its notes and the sample's marks, the
     // nomination pin, the account box, and the layers drawn for this role
-    document.querySelectorAll(".pow-panel, #pow-account, .pow-queue, .pow-pin-bar, .pow-pin, .pow-counts").forEach((el) => el.remove());
+    // the batch review closes itself first, so its keys and map marker go with it
+    document.querySelectorAll(".br-pane").forEach((el) => { try { el.dispatchEvent(new CustomEvent("pow-leave")); } catch {} });
+    document.querySelectorAll(".pow-panel, #pow-account, .pow-queue, .br-pane, .br-marker, .pow-pin-bar, .pow-pin, .pow-counts").forEach((el) => el.remove());
     for (const p of ownPopups) { try { p.remove(); } catch {} }
     for (const id of ["pow-candidates-ring", "pow-candidates-shape", "pow-released-ring", "pow-released-shape"]) { try { if (map.getLayer(id)) map.removeLayer(id); } catch {} }
     for (const id of ["pow-candidates", "pow-released"]) { try { if (map.getSource(id)) map.removeSource(id); } catch {} }
@@ -559,12 +619,49 @@ export async function start(host) {
   document.body.classList.add("pow-signed-in");
   document.body.dataset.powRoles = session.roles.join(" ");
 
+  // the backdrop a signed-in person chooses in the menu is kept on this
+  // device. a signed-in page opens on it, or on Satellite while there is
+  // none (region-map.js chooses before the map's first style, so signing in,
+  // which returns to a fresh page, never reloads the style under the places);
+  // batch review opens its cards on it too. from that switch to Satellite the
+  // menu is outlined in the action blue until it is first opened or changed,
+  // so the way to another backdrop shows. signing out reloads the page, which
+  // opens on the site's default
+  {
+    const sel = document.getElementById("basemapSelect");
+    if (sel instanceof HTMLSelectElement) {
+      /** @type {string | null} */
+      let chosen = null;
+      let seen = false;
+      try { chosen = localStorage.getItem(BACKDROP_CHOICE_KEY); seen = localStorage.getItem(BACKDROP_SEEN_KEY) === "1"; } catch {}
+      if (sel.value === "satellite" && !chosen && !seen) sel.classList.add("pow-backdrop-auto");
+      const markSeen = () => {
+        sel.classList.remove("pow-backdrop-auto");
+        try { localStorage.setItem(BACKDROP_SEEN_KEY, "1"); } catch {}
+      };
+      sel.addEventListener("pointerdown", markSeen);
+      sel.addEventListener("change", (event) => {
+        if (/** @type {any} */ (event).powAuto || !BOUND) return;
+        try { localStorage.setItem(BACKDROP_CHOICE_KEY, sel.value); } catch {}
+        markSeen();
+      });
+    }
+  }
+
   // contribute panel: who is signed in, sign out, nominate, and the cases with no location
   const signOut = () => {
     // nothing is written for this account from here on, not even the flush
     // a blur schedules as the person presses Sign out
     BOUND = null;
     purgeAllDrafts();
+    // a workos session on a preview host ends at workos too: the sign-in
+    // page's sign_out route reads the session's id, clears the session and
+    // sends the browser to workos's logout (the extensionless address, which
+    // pages serves without a redirect)
+    if (SESSION_KEY === PREVIEW_SESSION_KEY && /"provider":"workos"/.test(localStorage.getItem(SESSION_KEY) || "")) {
+      location.assign(`${new URL("../sign-in", import.meta.url).href}?sign_out=1&return=${encodeURIComponent(location.href)}`);
+      return;
+    }
     try { localStorage.removeItem(SESSION_KEY); } catch {}
     location.reload();
   };
@@ -574,7 +671,7 @@ export async function start(host) {
     const box = document.createElement("div");
     box.id = "pow-account";
     box.className = "pow-account";
-    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button><button type="button" class="pow-btn pow-btn-quiet" id="pow-contributions-open">Your contributions</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
+    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button><button type="button" class="pow-btn pow-btn-quiet" id="pow-contributions-open">Your contributions</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button><button type="button" class="pow-btn" id="pow-batch-review-open">Batch review</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
     minor.prepend(box);
     void loadOwnCounts(box);
     box.querySelector("#pow-sign-out")?.addEventListener("click", signOut);
@@ -583,7 +680,12 @@ export async function start(host) {
     box.querySelector("#pow-contributions-open")?.addEventListener("click", () => {
       const opener = /** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"));
       closeContributeSheet();
-      void import(CONTRIBUTIONS_MODULE).then((/** @type {any} */ m) => m.openContributions({ call, pseudonym: session.user_key, opener })).catch((err) => console.warn("signed-in panel: the contributions page did not open", err));
+      void import(CONTRIBUTIONS_MODULE).then((/** @type {any} */ m) => m.openContributions({ call, pseudonym: session.user_key, opener, decorate: decoratePage })).catch((err) => console.warn("signed-in panel: the contributions page did not open", err));
+    });
+    box.querySelector("#pow-batch-review-open")?.addEventListener("click", () => {
+      const opener = /** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"));
+      closeContributeSheet();
+      void import(BATCH_REVIEW_MODULE).then((/** @type {any} */ m) => m.openBatchReview({ call, userKey: session.user_key, opener, map, maplibregl: host.maplibregl })).catch((err) => console.warn("signed-in panel: batch review did not open", err));
     });
     box.querySelector("#pow-queue-open")?.addEventListener("click", () => { closeContributeSheet(); void openQueue(/** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"))); });
     renderNoLocation();
@@ -673,6 +775,8 @@ export async function start(host) {
     const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
     ownPopups.push(popup);
     host.trackPlacePopup(popup, {});
+    // never request zoom-17 inset tiles at a restricted candidate's exact point
+    decorateCard(popup, c.restricted ? null : (c.location || null));
     const slot = popup.getElement().querySelector(".pow-slot");
     renderPlacePanel(slot, { placeKey: c.place_key, label: c.label, location: c.location, current: { name: c.label, tradition: c.tradition || "" } });
   }
@@ -713,6 +817,7 @@ export async function start(host) {
     const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup pow-released-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
     ownPopups.push(popup);
     host.trackPlacePopup(popup, {});
+    decorateCard(popup, p.location || null);
     const slot = popup.getElement().querySelector(".pow-slot");
     void renderPlacePanel(slot, { placeKey: p.place_key, label: p.label || "", location: p.location, current: { name: p.label || "", tradition: p.tradition || "", denomination: p.denomination || "", worship_use: p.worship_use || "" } });
   }
@@ -789,6 +894,7 @@ export async function start(host) {
       const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup pow-nomination-popup" }).setLngLat(at).setHTML(html).addTo(map);
       ownPopups.push(popup);
       host.trackPlacePopup(popup, {});
+      decorateCard(popup, loc);
       const slot = popup.getElement().querySelector(".pow-slot");
       void renderPlacePanel(slot, { placeKey: "new", label: "", location: loc, current: {}, nomination: true });
       // the tradition is the next choice: focus goes there
@@ -1128,9 +1234,21 @@ export async function start(host) {
     slot.classList.add("pow-panel", isReviewer ? "pow-panel-reviewer" : "pow-panel-ra");
     // an ra's card leads with the editor; a reviewer's and the lead's lead
     // with the open changes, the editor one press away
-    slot.innerHTML = `${isReviewer && !place.nomination ? '<div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="suggest">Suggest a change</button><button type="button" class="pow-btn pow-btn-quiet" data-act="history">History</button></div>' : ""}<div class="pow-changes" aria-live="polite"></div><div class="pow-body"></div>${!isReviewer && !place.nomination ? '<div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="history">History</button></div>' : ""}`;
+    const located = Boolean(place.location && Number.isFinite(Number(place.location.lat)) && Number.isFinite(Number(place.location.lon)));
+    // the place's coordinates on every card, copied by a tap on them; at the
+    // card's foot, so the decisions and the editor keep the first screen
+    const coordsLine = located && place.location ? `<p class="pow-coords-line" data-coords-line>Coordinates ${coordsCopyHtml(Number(place.location.lat), Number(place.location.lon), "pow-btn pow-btn-quiet")}</p>` : "";
+    slot.innerHTML = `${isReviewer && !place.nomination ? '<div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="suggest">Suggest a change</button><button type="button" class="pow-btn pow-btn-quiet" data-act="history">History</button></div>' : ""}<div class="pow-changes" aria-live="polite"></div><div class="pow-body"></div>${!isReviewer && !place.nomination ? '<div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="history">History</button></div>' : ""}${coordsLine}`;
     const body = /** @type {HTMLElement} */ (slot.querySelector(".pow-body"));
     const list = /** @type {HTMLElement} */ (slot.querySelector(".pow-changes"));
+    // a tap on shown coordinates (this line's, or the form's "now") copies them
+    if (!(/** @type {HTMLElement} */ (slot)).dataset.copyWired) {
+      /** @type {HTMLElement} */ (slot).dataset.copyWired = "1";
+      slot.addEventListener("click", (e) => {
+        const b = e.target instanceof Element ? e.target.closest("[data-copy-coords]") : null;
+        if (b) { e.stopPropagation(); void copyCoords(/** @type {HTMLElement} */ (b)); }
+      });
+    }
     let version = "v0";
     /** @type {any[]} */
     let shown = [];
@@ -1270,11 +1388,11 @@ export async function start(host) {
       if (revising) for (const p of revising.proposal) { fromChange[p.facet] = p.value; reasonsFromChange[p.facet] = p.reason; }
       let rememberedBasis = "";
       try { rememberedBasis = localStorage.getItem(basisKey) || ""; } catch {}
-      const draft = restored || { submissionId: newSubmissionId(), values: fromChange, reasons: reasonsFromChange, basis: revising ? revising.basis || "" : rememberedBasis, startedAt: Date.now() };
+      const draft = restored || { submissionId: newSubmissionId(), values: fromChange, reasons: reasonsFromChange, basis: revising ? splitNote(revising.basis).basis : rememberedBasis, note: revising ? splitNote(revising.basis).note : "", startedAt: Date.now() };
       /** @param {number} i @param {string} value @param {string} reason */
       const periodHtml = (i, value, reason) => {
         const [s = "", e = ""] = String(value || "").split("/");
-        return `<div class="pow-claim pow-period" data-facet="period:${i}"><fieldset class="pow-field"><legend><span class="pow-claim-name">Period of use${i ? ` ${i + 1}` : ""}</span> <span class="pow-now">now: ${esc(i ? "none" : place.current.period || "not recorded")}</span></legend><div class="pow-row"><label class="pow-field">From (year)<input name="period:${i}:start" type="text" inputmode="numeric" maxlength="4" placeholder="e.g. 1924" value="${esc(s)}"></label><label class="pow-field">Until (year, empty if still in use or unknown)<input name="period:${i}:end" type="text" inputmode="numeric" maxlength="4" value="${esc(e)}"></label></div></fieldset><div class="pow-why"${s || e ? "" : " hidden"}><label class="pow-field">Reason for this period<textarea name="reason:period:${i}" rows="2" maxlength="2000" aria-describedby="pow-hint-period-${i}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-period-${i}-${uid}" data-for="reason:period:${i}" hidden>This period cannot be accepted until a reason is given.</p></div></div>`;
+        return `<div class="pow-claim pow-period" data-facet="period:${i}"><fieldset class="pow-field"><legend><span class="pow-claim-name">Period of use${i ? ` ${i + 1}` : ""}</span> <span class="pow-now">now: ${esc(i ? "none" : place.current.period || "not recorded")}</span></legend><div class="pow-row"><label class="pow-field">From (year)<input name="period:${i}:start" type="text" inputmode="numeric" maxlength="4" placeholder="e.g. 1924" value="${esc(s)}"></label><label class="pow-field">Until (year, empty if still in use or unknown)<input name="period:${i}:end" type="text" inputmode="numeric" maxlength="4" value="${esc(e)}"></label></div></fieldset>${i ? "" : definitionHtml("period", "Period of use")}<div class="pow-why"${s || e ? "" : " hidden"}><label class="pow-field">Reason for this period<textarea name="reason:period:${i}" rows="2" maxlength="2000" aria-describedby="pow-hint-period-${i}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-period-${i}-${uid}" data-for="reason:period:${i}" hidden>This period cannot be accepted until a reason is given.</p></div></div>`;
       };
       /** @type {string[][]} */
       const periodValues = Object.keys(draft.values || {}).filter((k) => k.startsWith("period:")).length
@@ -1295,16 +1413,18 @@ export async function start(host) {
           ? `<ul class="pow-listbox" id="pow-list-${c.facet}-${uid}" role="listbox" aria-label="${esc(c.label)}: the project's list" hidden></ul><p class="pow-hint" id="pow-pick-${c.facet}-${uid}" data-pick="${c.facet}" hidden></p>`
           : "";
         const reason = draft.reasons?.[c.facet] ?? "";
-        return `<div class="pow-claim" data-facet="${c.facet}"><label class="pow-field"><span class="pow-claim-name">${esc(c.label)}</span> <span class="pow-now">now: ${esc(labelOf(c.facet, now) || "not recorded")}</span>${control}</label>${listbox}<p class="pow-hint pow-same" id="pow-same-${c.facet}-${uid}" data-same="${c.facet}" role="alert" hidden></p><div class="pow-why"${value ? "" : " hidden"}><label class="pow-field">Reason for this ${esc(c.label.toLowerCase())}<textarea name="reason:${c.facet}" rows="2" maxlength="2000" aria-describedby="pow-hint-${c.facet}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-${c.facet}-${uid}" data-for="reason:${c.facet}" hidden>This value cannot be accepted until a reason is given. Say why in a few words; a link in the reason also counts as a source.</p></div></div>`;
+        return `<div class="pow-claim" data-facet="${c.facet}"><label class="pow-field"><span class="pow-claim-name">${esc(c.label)}</span> <span class="pow-now">now: ${esc(labelOf(c.facet, now) || "not recorded")}</span>${control}</label>${definitionHtml(c.facet, c.label)}${listbox}<p class="pow-hint pow-same" id="pow-same-${c.facet}-${uid}" data-same="${c.facet}" role="alert" hidden></p><div class="pow-why"${value ? "" : " hidden"}><label class="pow-field">Reason for this ${esc(c.label.toLowerCase())}<textarea name="reason:${c.facet}" rows="2" maxlength="2000" aria-describedby="pow-hint-${c.facet}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-${c.facet}-${uid}" data-for="reason:${c.facet}" hidden>This value cannot be accepted until a reason is given. Say why in a few words; a link in the reason also counts as a source.</p></div></div>`;
       }).join("");
       body.innerHTML = `<form class="pow-form" novalidate aria-label="${place.nomination ? "Nominate missing PoW" : "Suggest a change"}">
         <h3 class="pow-h">${place.nomination ? "Nominate missing PoW" : revising ? `Revise change ${revising.serial}` : "Suggest a change"}</h3>
         <p class="pow-muted">Change only what you can support; leave the rest as "No change". No date is needed, and worship use may be unknown.</p>
         ${restored ? '<p class="pow-note-line">Your unsaved draft is restored. It stays on this device until you save or discard it.</p>' : ""}
+        <div class="pow-claim pow-location" data-facet="location"><p class="pow-field"><span class="pow-claim-name">Location</span> <span class="pow-now">${place.location && Number.isFinite(Number(place.location.lat)) && Number.isFinite(Number(place.location.lon)) ? `now: ${coordsCopyHtml(Number(place.location.lat), Number(place.location.lon), "pow-btn pow-btn-quiet")}${place.nomination ? " (the pin)" : ""}` : "now: not recorded"}</span></p>${definitionHtml("location", "Location")}</div>
         ${claimHtml}
         <div class="pow-periods">${periodValues.map(([v, r], i) => periodHtml(i, v, r)).join("")}</div>
         <div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="add-period">Add another period of use</button></div>
-        <label class="pow-field">What you saw or read (a link, a document, a visit)<input name="basis" type="text" maxlength="2000" value="${esc(draft.basis)}" aria-describedby="pow-hint-basis-${uid}"></label>
+        <label class="pow-field pow-note-field">Anything else? Describe the change in your own words <span class="pow-muted">(optional)</span><textarea name="note" rows="3" maxlength="1500">${esc(draft.note || "")}</textarea></label>
+        <label class="pow-field">What you saw or read (a link, a document, a visit)<input name="basis" type="text" maxlength="2000" value="${esc(draft.basis)}" aria-describedby="pow-hint-basis-${uid}"></label>${definitionHtml("basis", "What you saw or read")}
         <p class="pow-hint" id="pow-hint-basis-${uid}" data-for="basis" hidden>This change cannot be accepted until a source is given: a link, a document or a visit.</p>
         ${place.nomination ? `<p class="pow-registers-before" data-registers-before aria-live="polite">${place.location ? "Finding which country this place's identifier will take…" : "No location yet: the country of its identifier is set when the pin is placed."}</p>` : ""}
         <div class="pow-row"><button type="submit" class="pow-btn">${place.nomination ? "Save nomination" : "Save change"}</button><button type="button" class="pow-btn pow-btn-quiet" data-act="discard">Discard</button></div>
@@ -1325,6 +1445,7 @@ export async function start(host) {
         values: { ...Object.fromEntries(CLAIMS.map((c) => [c.facet, field(c.facet).value.trim()])), ...Object.fromEntries(periods().map((k) => [k, periodValue(k)])) },
         reasons: { ...Object.fromEntries(CLAIMS.map((c) => [c.facet, field(`reason:${c.facet}`).value])), ...Object.fromEntries(periods().map((k) => [k, field(`reason:${k}`).value])) },
         basis: field("basis").value,
+        note: field("note").value,
       });
       form.querySelector('[data-act="add-period"]')?.addEventListener("click", (ev) => {
         const n = periods().length;
@@ -1486,7 +1607,8 @@ export async function start(host) {
           const was = place.current[facet];
           return { facet, value: d.values[k], reason, ...(links.length ? { evidence: links.slice(0, 5) } : {}), ...(was && facet !== "period" ? { was } : {}) };
         });
-        if (!proposal.length) { errorEl.textContent = "Nothing to save yet: choose or type a new value for at least one line."; errorEl.hidden = false; return; }
+        if (!proposal.length) { errorEl.textContent = (d.note || "").trim() ? "Your note is kept, but a note alone cannot be saved yet: choose or type a new value for at least one line, and the note is saved with it." : "Nothing to save yet: choose or type a new value for at least one line."; errorEl.hidden = false; return; }
+        if (joinNote(d.basis, d.note || "").length > 2000) { errorEl.textContent = "Nothing was saved: the note and what you saw or read are longer than 2000 characters together. Shorten one of them."; errorEl.hidden = false; field("note").focus(); return; }
         if (unlisted(d)) {
           markUnlisted(d);
           errorEl.textContent = `Nothing was saved: choose the denomination from the project's list.`;
@@ -1517,7 +1639,7 @@ export async function start(host) {
             ...(place.nomination && place.location ? { nearbyKnown: nearbyKnown(place.location) } : {}),
             ...(place.location ? { location: place.location } : {}),
             baseVersion: revising ? revising.base_version : version,
-            basis: d.basis,
+            basis: joinNote(d.basis, d.note || ""),
             proposal,
             // a revision names the change it replaces, which the backend withdraws in the same step
             ...(revising ? { revises: revising.serial } : {}),
@@ -1568,12 +1690,141 @@ export async function start(host) {
     await refresh();
   }
 
+
+  // ---- a contribution card's header: a grip that shows it moves, and Focus ----
+  // on a laptop a signed-in card (a place, a candidate, a released place, a
+  // nomination) moves by its header (region-map.js drags it) and has batch
+  // review's Focus switch: the card fills the screen with a small map of the
+  // place (focus.js), and the switch's state is the one batch review keeps on
+  // this device. on a phone the card is a sheet: no grip, no switch
+  /** @param {HTMLElement} head @param {string} what */
+  function addGrip(head, what) {
+    if (head.querySelector(".pow-grip")) return;
+    const grip = document.createElement("span");
+    grip.className = "pow-grip";
+    grip.setAttribute("aria-hidden", "true");
+    grip.title = `Drag to move the ${what}`;
+    head.prepend(grip);
+  }
+  /** @param {HTMLElement} head */
+  function addFocusButton(head) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "br-focus-btn pow-focus-btn";
+    btn.textContent = "Focus";
+    btn.title = "The card fills the screen";
+    btn.setAttribute("aria-pressed", "false");
+    head.append(btn);
+    return btn;
+  }
+  /** @param {any} popup @param {{ lat: number, lon: number } | null} loc */
+  function decorateCard(popup, loc) {
+    const el = /** @type {HTMLElement | null} */ (popup.getElement && popup.getElement());
+    const head = /** @type {HTMLElement | null} */ (el && el.querySelector(".popup-header"));
+    if (!el || !head || head.querySelector(".pow-focus-btn")) return;
+    loadBatchReviewCss();
+    addGrip(head, "card");
+    const btn = addFocusButton(head);
+    // the small map at the card's top, as batch review's (its look and its
+    // "Big map", which turns Focus off)
+    const inset = document.createElement("div");
+    inset.className = "br-inset pow-inset";
+    inset.hidden = true;
+    inset.innerHTML = '<div class="br-inset-map" aria-hidden="true"></div><button type="button" class="br-inset-go" aria-label="Show this place on the big map"><span class="br-inset-label">Big map</span></button><p class="br-inset-credit"></p>';
+    const scroll = el.querySelector(".card-scroll") || el.querySelector(".maplibregl-popup-content");
+    scroll?.prepend(inset);
+    const mapEl = /** @type {HTMLElement} */ (inset.querySelector(".br-inset-map"));
+    const creditEl = /** @type {HTMLElement} */ (inset.querySelector(".br-inset-credit"));
+    /** @type {{ map: any, marker: any } | null} */
+    let small = null;
+    const at = loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lon) ? /** @type {[number, number]} */ ([loc.lon, loc.lat]) : null;
+    const asText = () => {
+      if (!at) return;
+      creditEl.textContent = "";
+      mapEl.innerHTML = `<p class="br-inset-text">${esc(at[1].toFixed(5))}, ${esc(at[0].toFixed(5))}</p>`;
+    };
+    const phone = () => window.matchMedia(PHONE_CARD).matches;
+    /** @param {boolean} on */
+    const apply = (on) => {
+      const focus = on && !phone();
+      el.classList.toggle("pow-focus", focus);
+      document.body.classList.toggle("pow-card-focus", focus);
+      btn.setAttribute("aria-pressed", String(on));
+      inset.hidden = !(focus && at);
+      if (inset.hidden || !at) return;
+      if (!small) {
+        const style = insetStyle(map);
+        try {
+          small = makeInsetMap({ gl: host.maplibregl, container: mapEl, style, at, zoom: 17, markerClass: "br-inset-marker", onFail: () => { try { small?.map?.remove(); } catch {} small = null; asText(); } });
+          creditEl.textContent = style ? creditOf(style) : "";
+        } catch { asText(); }
+      }
+      if (small && small.map) requestAnimationFrame(() => { try { small?.map?.resize(); } catch {} });
+    };
+    apply(readFocus() === true);
+    btn.addEventListener("click", () => {
+      const on = btn.getAttribute("aria-pressed") !== "true";
+      writeFocus(on);
+      apply(on);
+    });
+    inset.querySelector(".br-inset-go")?.addEventListener("click", () => { writeFocus(false); apply(false); btn.focus(); });
+    popup.on("close", () => {
+      if (el.classList.contains("pow-focus")) document.body.classList.remove("pow-card-focus");
+      try { small?.map?.remove(); } catch {}
+      small = null;
+    });
+  }
+  // the contributions page: the same grip and switch in its header; it moves
+  // by its header on a laptop while Focus is off, and stays on the screen
+  /** @param {HTMLElement} pane */
+  function decoratePage(pane) {
+    const head = /** @type {HTMLElement | null} */ (pane.querySelector(".pow-queue-head"));
+    if (!head || head.querySelector(".pow-focus-btn")) return;
+    loadBatchReviewCss();
+    addGrip(head, "page");
+    const btn = addFocusButton(head);
+    const close = head.querySelector('[data-act="close-page"]');
+    if (close) head.append(close);
+    const phone = () => window.matchMedia(PHONE_CARD).matches;
+    /** @param {boolean} on */
+    const apply = (on) => {
+      pane.classList.toggle("pow-focus", on && !phone());
+      btn.setAttribute("aria-pressed", String(on));
+      if (on) pane.style.transform = "";
+    };
+    apply(readFocus() === true);
+    btn.addEventListener("click", () => { const on = btn.getAttribute("aria-pressed") !== "true"; writeFocus(on); apply(on); });
+    /** @type {any} */
+    let start = null;
+    head.addEventListener("pointerdown", (e) => {
+      const t = /** @type {Element} */ (e.target);
+      if (e.button !== 0 || phone() || pane.classList.contains("pow-focus") || t.closest("button, a, input, select, textarea")) return;
+      const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(pane.style.transform || "");
+      const r = pane.getBoundingClientRect();
+      const x0 = m ? Number(m[1]) : 0;
+      const y0 = m ? Number(m[2]) : 0;
+      start = { x: e.clientX, y: e.clientY, x0, y0, minX: x0 + 8 - r.left, maxX: x0 + Math.max(8 - r.left, innerWidth - 8 - r.right), minY: y0 + 8 - r.top, maxY: y0 + Math.max(8 - r.top, innerHeight - 8 - Math.min(r.height, 120) - r.top), id: e.pointerId };
+      try { head.setPointerCapture(e.pointerId); } catch {}
+      e.preventDefault();
+    });
+    head.addEventListener("pointermove", (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const x = Math.min(Math.max(start.x0 + e.clientX - start.x, start.minX), start.maxX);
+      const y = Math.min(Math.max(start.y0 + e.clientY - start.y, start.minY), start.maxY);
+      pane.style.transform = `translate(${x}px, ${y}px)`;
+    });
+    const end = () => { start = null; };
+    head.addEventListener("pointerup", end);
+    head.addEventListener("pointercancel", end);
+  }
+
   /** @param {any} popup @param {any[] | null} reviseArgs */
   function onCard(popup, reviseArgs) {
     const el = popup.getElement && popup.getElement();
     if (!el || !reviseArgs || !BOUND) return;
     const [name, lat, lng, props] = reviseArgs;
     if (!props || !props.id) return;
+    decorateCard(popup, { lat: Number(lat), lon: Number(lng) });
     // the card may fill or refill its content after it opens: the panel goes
     // in whenever the correction route is there and the panel is not
     const apply = () => { if (BOUND && !el.querySelector(".pow-panel") && el.querySelector(".revise-group")) fill(el, name, lat, lng, props); };
@@ -1603,7 +1854,7 @@ export async function start(host) {
       fold.className = "pow-fold";
       const facts = Array.from(scroll.children).filter((ch) => ch !== statusEl && ch !== slot && (ch.compareDocumentPosition(statusEl) & Node.DOCUMENT_POSITION_FOLLOWING || ch.matches(".card-first-row")));
       if (facts.length) {
-        fold.innerHTML = '<summary>Place details <span class="pow-muted">tradition, dates, Directions</span></summary>';
+        fold.innerHTML = '<summary>Place details <span class="pow-muted">tradition, dates, Street View</span></summary>';
         scroll.insertBefore(statusEl, scroll.firstChild);
         statusEl.after(fold);
         for (const ch of facts) fold.appendChild(ch);

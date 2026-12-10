@@ -102,12 +102,17 @@ export function standingText(contributors, standing) {
   return `Among ${contributors} contributors, by accepted changes: in the top ${standing.top_percent}%.`;
 }
 
+// what a contributor who stops sharing their pseudonym is told, before and
+// after. DRAFT wording, waiting for the project lead's ruling (as is the
+// same passage in apps/guides/ra.html)
+const HIDE_CONFIRM = 'Stop sharing your pseudonym? From now on, other contributors and the public see your changes as by "a contributor": on a place\'s card, in a place\'s history, in lists of contributors and in the project\'s releases, later releases too. Reviewers and the project lead still see who made each change. Releases already published keep your pseudonym. You still see your pseudonym on your own changes. You can share it again at any time.';
+const HIDDEN_LINE = "Other contributors and the public see your changes as by \"a contributor\"; reviewers and the project lead still see your pseudonym, and you still see it here.";
 // the page's markup from the figures (no request); data.days and
 // data.display are absent when the backend does not give them
 /** @param {{ pseudonym: string, counts: Counts, days?: { day: string, proposed?: number, accepted?: number }[] | null, contributors?: number, standing?: { top_percent: number } | null, display?: "shown" | "hidden" | null }} data @param {Date} [today] */
 export function contributionsHtml(data, today = new Date()) {
   const t = tallies(data.counts);
-  const name = data.display === "hidden" ? "Your pseudonym is hidden from lists of contributors." : `Shown as <strong>${esc(data.pseudonym)}</strong>, your pseudonym; your name is never shown.`;
+  const name = data.display === "hidden" ? HIDDEN_LINE : `Shown as <strong>${esc(data.pseudonym)}</strong>, your pseudonym; your name is never shown.`;
   const rows = [
     ["proposed", "Changes proposed", `${t.proposed}`, `${t.decided} decided, ${t.open} open, ${t.withdrawn} withdrawn${t.withheld ? `, ${t.withheld} withheld` : ""}`],
     ["accepted", "Accepted", `${t.accepted} of ${t.decided} decided`, share(t.accepted, t.decided)],
@@ -131,10 +136,11 @@ export function contributionsHtml(data, today = new Date()) {
   const badges = badgesOf(data.counts);
   const badgesHtml = `<ul class="pow-badges">${badges.map((b) => `<li class="pow-badge${b.earned ? " pow-badge-earned" : ""}" data-badge="${b.id}" data-earned="${b.earned}"><span class="pow-badge-mark" aria-hidden="true">${b.earned ? "★" : "☆"}</span> <span>${esc(b.label)}</span> <span class="pow-muted">${b.earned ? "earned" : `not yet: ${esc(b.progress)}`}</span></li>`).join("")}</ul>`;
   const display = data.display === "shown" || data.display === "hidden"
-    ? `<fieldset class="pow-field" data-display="${data.display}"><legend>Your pseudonym in lists of contributors</legend>
-        <label class="pow-radio"><input type="radio" name="pow-display" value="shown"${data.display === "shown" ? " checked" : ""}> Show it</label>
-        <label class="pow-radio"><input type="radio" name="pow-display" value="hidden"${data.display === "hidden" ? " checked" : ""}> Hide it: lists name me only as "a contributor"</label>
-        <p class="pow-muted">Reviewers still see your pseudonym on your changes.</p></fieldset>`
+    ? `<fieldset class="pow-field" data-display="${data.display}"><legend>Sharing your pseudonym with other people</legend>
+        <label class="pow-radio"><input type="radio" name="pow-display" value="shown"${data.display === "shown" ? " checked" : ""}> Share it: other contributors see it on my changes and in lists of contributors</label>
+        <label class="pow-radio"><input type="radio" name="pow-display" value="hidden"${data.display === "hidden" ? " checked" : ""}> Do not share it: other contributors and the public see my changes as by "a contributor"</label>
+        <div class="pow-confirm" data-confirm="hide" hidden><p>${esc(HIDE_CONFIRM)}</p><div class="pow-row"><button type="button" class="pow-btn" data-act="hide-yes">Stop sharing</button><button type="button" class="pow-btn pow-btn-quiet" data-act="hide-no">Keep sharing</button></div></div>
+        <p class="pow-muted">You can change this at any time.</p></fieldset>`
     : '<p class="pow-muted" data-display="unavailable">Choosing whether your pseudonym is shown is not available from this backend yet.</p>';
   return `<div class="pow-row pow-queue-head"><h2 class="pow-h" id="pow-page-title" tabindex="-1">Your contributions</h2><button type="button" class="pow-btn pow-btn-quiet" data-act="close-page">Back to the map</button></div>
     <p class="pow-page-name">${name}</p>
@@ -149,7 +155,7 @@ export function contributionsHtml(data, today = new Date()) {
 
 /**
  * opens the page over the map; Escape or Back returns to the opener
- * @param {{ call: (kind: "query" | "mutation", path: string, args: object) => Promise<any>, pseudonym: string, opener: HTMLElement | null }} host
+ * @param {{ call: (kind: "query" | "mutation", path: string, args: object) => Promise<any>, pseudonym: string, opener: HTMLElement | null, decorate?: (pane: HTMLElement) => void }} host
  */
 export async function openContributions(host) {
   document.querySelector(".pow-page")?.remove();
@@ -196,6 +202,7 @@ export async function openContributions(host) {
   } catch (err) {
     pane.innerHTML = `<div class="pow-row pow-queue-head"><h2 class="pow-h" id="pow-page-title" tabindex="-1">Your contributions</h2><button type="button" class="pow-btn pow-btn-quiet" data-act="close-page">Back to the map</button></div><p class="pow-error" role="alert">Your figures did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
     pane.querySelector('[data-act="close-page"]')?.addEventListener("click", close);
+    host.decorate?.(pane);
     /** @type {HTMLElement} */ (pane.querySelector("#pow-page-title")).focus();
     return pane;
   }
@@ -204,27 +211,54 @@ export async function openContributions(host) {
   pane.dataset.loaded = "true";
   /** @type {HTMLElement} */ (pane.querySelector("#pow-page-title")).focus();
   pane.querySelector('[data-act="close-page"]')?.addEventListener("click", close);
+  // the panel's grip and Focus switch in the page's header (panel.js)
+  host.decorate?.(pane);
   // the most recent weeks in view on a narrow screen
   const scroller = /** @type {HTMLElement | null} */ (pane.querySelector(".pow-cal-scroll"));
   if (scroller) scroller.scrollLeft = scroller.scrollWidth;
   const status = /** @type {HTMLElement} */ (pane.querySelector(".pow-status"));
-  pane.querySelectorAll('input[name="pow-display"]').forEach((el) => el.addEventListener("change", async () => {
+  // turning sharing off asks first, saying what changes; turning it back on
+  // saves at once
+  const confirmBox = /** @type {HTMLElement | null} */ (pane.querySelector('[data-confirm="hide"]'));
+  /** @param {"shown" | "hidden"} display */
+  const radio = (display) => /** @type {HTMLInputElement | null} */ (pane.querySelector(`input[name="pow-display"][value="${display}"]`));
+  confirmBox?.querySelector('[data-act="hide-no"]')?.addEventListener("click", () => {
+    confirmBox.hidden = true;
+    const on = radio("shown");
+    if (on) { on.checked = true; on.focus(); }
+    status.textContent = "Nothing changed: your pseudonym is still shared.";
+  });
+  confirmBox?.querySelector('[data-act="hide-yes"]')?.addEventListener("click", () => {
+    confirmBox.hidden = true;
+    void save("hidden");
+  });
+  pane.querySelectorAll('input[name="pow-display"]').forEach((el) => el.addEventListener("change", () => {
     const input = /** @type {HTMLInputElement} */ (el);
     if (!input.checked) return;
-    const display = input.value === "hidden" ? "hidden" : "shown";
+    if (input.value === "hidden" && confirmBox) {
+      confirmBox.hidden = false;
+      status.textContent = "";
+      /** @type {HTMLElement | null} */ (confirmBox.querySelector('[data-act="hide-yes"]'))?.focus();
+      return;
+    }
+    if (confirmBox) confirmBox.hidden = true;
+    void save(input.value === "hidden" ? "hidden" : "shown");
+  }));
+  /** @param {"shown" | "hidden"} display */
+  async function save(display) {
     status.textContent = "Saving your choice…";
     try {
       const res = await host.call("mutation", "placeChanges:setContributorDisplay", { display });
       const now = res && res.display === "hidden" ? "hidden" : "shown";
-      status.textContent = now === "hidden" ? "Saved: your pseudonym is hidden from lists of contributors." : "Saved: your pseudonym is shown in lists of contributors.";
+      status.textContent = now === "hidden" ? `Saved: from now on other contributors and the public see your changes as by "a contributor".` : "Saved: other contributors see your pseudonym on your changes again.";
       status.dataset.saved = now;
       const nameEl = pane.querySelector(".pow-page-name");
-      if (nameEl) nameEl.innerHTML = now === "hidden" ? "Your pseudonym is hidden from lists of contributors." : `Shown as <strong>${esc(data.pseudonym || host.pseudonym)}</strong>, your pseudonym; your name is never shown.`;
+      if (nameEl) nameEl.innerHTML = now === "hidden" ? HIDDEN_LINE : `Shown as <strong>${esc(data.pseudonym || host.pseudonym)}</strong>, your pseudonym; your name is never shown.`;
     } catch (err) {
       status.textContent = `Your choice was not saved: ${err instanceof Error ? err.message : String(err)}`;
-      const other = /** @type {HTMLInputElement | null} */ (pane.querySelector(`input[name="pow-display"][value="${display === "hidden" ? "shown" : "hidden"}"]`));
+      const other = radio(display === "hidden" ? "shown" : "hidden");
       if (other) other.checked = true;
     }
-  }));
+  }
   return pane;
 }

@@ -8,6 +8,12 @@
 // matches the deployment's PREVIEW_PASSPHRASE. the token is signed with the
 // deployment's PREVIEW_SIGNING_KEY (pkcs8, base64), whose public half the
 // kit put into the overlay's auth configuration; neither value is in code.
+//
+// the lead switches the passphrase stand-in off with PREVIEW_PASSPHRASE_OFF=1
+// on the deployment: the route then answers 403 to every request, so only
+// workos sign-in is left. GET /preview/config tells the sign-in page which
+// ways are open: the workos client id, only while the deployment switches
+// workos on (POW_AUTH_WORKOS=1), and whether the passphrase is accepted.
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 
@@ -65,6 +71,18 @@ async function mint(subject: string, keyBase64: string, kid: string): Promise<st
 
 const http = httpRouter();
 
+const passphraseOff = (): boolean => process.env.PREVIEW_PASSPHRASE_OFF === "1";
+
+http.route({
+  path: "/preview/config",
+  method: "GET",
+  handler: httpAction(async (_ctx, request) => {
+    const clientId = process.env.POW_AUTH_WORKOS === "1" ? process.env.WORKOS_CLIENT_ID || null : null;
+    const body = { workos_client_id: clientId, passphrase: !passphraseOff() };
+    return new Response(JSON.stringify(body), { status: 200, headers: headersFor(allowedOrigin(request.headers.get("origin"))) });
+  }),
+});
+
 http.route({
   path: "/preview/token",
   method: "OPTIONS",
@@ -83,6 +101,7 @@ http.route({
   handler: httpAction(async (_ctx, request) => {
     const headers = headersFor(allowedOrigin(request.headers.get("origin")));
     const reply = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers });
+    if (passphraseOff()) return reply(403, { error: "the passphrase sign-in is switched off on this backend" });
     const expected = process.env.PREVIEW_PASSPHRASE;
     const key = process.env.PREVIEW_SIGNING_KEY;
     const kid = process.env.PREVIEW_KEY_ID;

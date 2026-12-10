@@ -57,6 +57,11 @@ a.pow-prov:focus-visible { outline: 2px solid var(--action); outline-offset: 2px
 .pow-pin { width: 22px; height: 22px; border-radius: var(--r-pill); background: var(--caution); border: 3px solid var(--surface); box-shadow: var(--shadow-1); cursor: grab; }
 /* a card the panel opened never sits under the map's "Move Closer" hint */
 body.pow-signed-in.card-open #click-hint { visibility: hidden; }
+/* the panel's own cards (a candidate, a released place, a nomination) lay
+   out as the place card does: the title row, then a body that scrolls within
+   the height the map gives the card, so the editor's last buttons stay in
+   reach by wheel, keyboard and touch */
+.pow-candidate-popup .maplibregl-popup-content { display: flex; flex-direction: column; }
 /* on the phone a signed-in card fills the screen: the map's attribution is
    hidden while it is open (the card's own licence line stays), and the card
    is opaque so nothing on the map shows through it */
@@ -64,8 +69,27 @@ body.pow-signed-in.card-open #click-hint { visibility: hidden; }
   body.pow-signed-in.card-open .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
   body.pow-signed-in .place-card-popup .maplibregl-popup-content { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-.pow-sign-in-main { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; font-family: var(--font); }
-.pow-sign-in-main .pow-btn { margin: 4px 8px 4px 0; }
+/* the sign-in page: one card in the site's sheet, one pale Sign in */
+body.pow-sign-in { margin: 0; min-height: 100vh; height: auto; background: var(--surface); color: var(--ink); font-family: var(--font); }
+.pow-sign-in-main { box-sizing: border-box; max-width: 26rem; margin: 0 auto; padding: 12vh 16px 32px; }
+.pow-sign-in-mark { display: inline-block; margin: 0 0 10px 4px; color: var(--muted); font-size: var(--fs-chrome); font-weight: 600; text-decoration: none; }
+.pow-sign-in-mark:hover { color: var(--ink); }
+.pow-sign-in-card { padding: 20px 20px 14px; border: 1px solid var(--chrome-line); border-radius: var(--r-lg); background: var(--chrome-wash); box-shadow: var(--shadow-2); }
+.pow-sign-in-card h1 { margin: 0 0 6px; font-size: var(--fs-chrome-xl); font-weight: 600; }
+.pow-sign-in-card p { margin: 0 0 12px; }
+.pow-sign-in-lede { font-size: var(--fs-chrome); color: var(--ink); line-height: 1.4; }
+.pow-sign-in-state { font-size: var(--fs-chrome); font-weight: 600; }
+.pow-sign-in-state:empty { display: none; }
+.pow-sign-in-go { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 0 16px; border: 1px solid var(--ink); border-radius: var(--r-md); background: var(--ink); color: var(--surface); font: inherit; font-size: var(--fs-chrome-lg); font-weight: 600; text-decoration: none; cursor: pointer; }
+.pow-sign-in-go:hover { background: var(--muted); border-color: var(--muted); }
+.pow-sign-in-go:disabled { cursor: progress; }
+.pow-sign-in-note { font-size: var(--fs-chrome-xs); color: var(--muted); }
+.pow-sign-in-sub { margin: 4px 0 6px; font-size: var(--fs-chrome); font-weight: 600; }
+.pow-sign-in-accounts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.pow-sign-in-accounts .pow-btn { border-width: 1px; border-color: var(--chrome-line); background: var(--chrome-wash); font-weight: 600; }
+.pow-sign-in-back { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--chrome-line); font-size: var(--fs-chrome); }
+.pow-sign-in a#sign-in-return { color: var(--ink); }
+.pow-sign-in-card :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 /* the review queue: a sheet at the side on a laptop, the whole screen on a phone */
 .pow-queue { position: fixed; top: var(--safe-top); right: var(--safe-right); bottom: var(--safe-bottom); width: min(420px, 92vw); overflow-y: auto; z-index: 40; background: var(--surface-read); color: var(--ink); border: 1px solid var(--chrome-line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); padding: 10px 12px; font-size: var(--fs-chrome); }
 .pow-queue-head { justify-content: space-between; align-items: center; }
@@ -93,7 +117,7 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
   .pow-panel-ra > .pow-row { order: 2; }
   .pow-change { display: flex; flex-direction: column; }
   .pow-change > * { order: 3; }
-  .pow-change > h3, .pow-change > .pow-prov-line, .pow-change > .pow-proposal { order: 0; }
+  .pow-change > h3, .pow-change > .pow-prov-line, .pow-change > .pow-proposal, .pow-change > .pow-change-note { order: 0; }
   .pow-change > .pow-why-not { order: 1; }
   .pow-change > .pow-decide { order: 2; }
   .pow-change > .pow-checks { order: 4; }
@@ -151,3 +175,42 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
 /* a typed name, confirmed on its own before Accept */
 .pow-name-confirm { border: 1px solid var(--caution); border-radius: var(--r-md); padding: 4px 8px; margin: 6px 0; font-size: var(--fs-chrome); }
 .pow-name-confirm[data-name-confirm="confirmed"] { border-color: var(--action); }
+/* the backdrop menu after the switch to Satellite on sign-in: outlined in the
+   action blue until it is first opened or changed */
+#basemapSelect.pow-backdrop-auto { outline: 2px solid var(--action); outline-offset: 2px; border-radius: var(--r-sm); }
+
+/* a contribution card moves by its header on a laptop: a grip of dots at the
+   header's start shows it. the Focus switch beside it is batch review's
+   (batch-review.css). a phone's card is a sheet: neither shows */
+.pow-grip { flex: none; align-self: stretch; width: 12px; min-height: 20px; margin-right: 6px; cursor: grab; color: var(--muted); background-image: radial-gradient(circle, currentColor 1.3px, transparent 1.6px); background-size: 6px 6px; background-position: 0 center; }
+.popup-header .pow-focus-btn { min-height: 32px; margin-right: 26px; }
+.pow-queue-head .pow-focus-btn { margin-right: 6px; }
+.pow-page .pow-queue-head { cursor: grab; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .pow-grip, .pow-focus-btn { display: none; }
+  .pow-page .pow-queue-head { cursor: auto; }
+}
+/* Focus on a laptop: a signed-in card, or the contributions page, fills the
+   screen between the site's top bar and its bottom bar, as batch review's
+   card does, and stays put; the small map of the place sits at its top */
+@media (min-width: 641px) and (min-height: 481px) {
+  .maplibregl-popup.pow-focus { position: fixed !important; top: calc(var(--safe-top) + 60px) !important; right: var(--safe-right) !important; bottom: calc(var(--safe-bottom) + 64px) !important; left: var(--safe-left) !important; transform: none !important; max-width: none !important; z-index: 30; }
+  .maplibregl-popup.pow-focus .maplibregl-popup-tip { display: none; }
+  .maplibregl-popup.pow-focus .maplibregl-popup-content { height: 100%; max-height: 100% !important; box-sizing: border-box; cursor: auto; }
+  .maplibregl-popup.pow-focus .pow-grip { visibility: hidden; }
+  .pow-focus .pow-inset { margin: 4px 0 10px; }
+  .pow-page.pow-focus { top: calc(var(--safe-top) + 60px); right: var(--safe-right); bottom: calc(var(--safe-bottom) + 64px); left: var(--safe-left); width: auto; transform: none !important; }
+  .pow-page.pow-focus .pow-queue-head { cursor: auto; }
+  .pow-page.pow-focus .pow-grip { visibility: hidden; }
+}
+
+/* a field's definition in the contribution form: a small control under its
+   label that opens the wording */
+.pow-def { margin: 2px 0 6px; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.pow-def > summary { cursor: pointer; width: fit-content; min-height: 24px; text-decoration: underline; text-underline-offset: 2px; }
+.pow-def > summary:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.pow-def > p { margin: 4px 0 0; color: var(--ink); line-height: 1.4; }
+.pow-location .pow-field { margin: 0; }
+.pow-confirm { margin: 8px 0; padding: 10px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: var(--chrome-wash); }
+.pow-confirm[hidden] { display: none; }
+.pow-confirm p { margin: 0 0 8px; }

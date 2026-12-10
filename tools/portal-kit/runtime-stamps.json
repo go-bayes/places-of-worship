@@ -1,11 +1,23 @@
 {
-  "sw_version": "20261214i",
+  "sw_version": "20261214zg",
   "files": {
+    "apps/global/panel/batch-review.css": {
+      "stamps": [
+        "20261209r5c"
+      ],
+      "sha256": "0c4bc8b15de94193b5f4df491dca8f2bc80a6e5bd3a9b3fd94bf79ead9ce3f3a"
+    },
+    "apps/global/panel/batch-review.js": {
+      "stamps": [
+        "20261210t3b"
+      ],
+      "sha256": "37bc6ff2ab6b0d4ee6e118ab7e7e01f6dc2d1c712c03a5bbf3df9af961050bba"
+    },
     "apps/global/panel/contributions.js": {
       "stamps": [
-        "20261207d"
+        "20261209i"
       ],
-      "sha256": "735f04055677817c121d6d2053a034b0349eecebe042c259a1d71f2ab62ea985"
+      "sha256": "6b4a10f6483451919534ec30182a609585874d91d0d285bfff85b7a28b23204d"
     },
     "apps/global/panel/judging.js": {
       "stamps": [
@@ -15,21 +27,27 @@
     },
     "apps/global/panel/panel.css": {
       "stamps": [
-        "20261213d"
+        "20261210t3c"
       ],
-      "sha256": "1d70956bb59d0633b54c1ac26223a24b320449f319d2329cc60660a87054b088"
+      "sha256": "a3927d03a1c2d1dce90265ab49b445e10b8b3c8a32da06ac75c37c660c2a96bf"
     },
     "apps/global/panel/panel.js": {
       "stamps": [
-        "20261213l"
+        "20261211a"
       ],
-      "sha256": "a131f841ee3653e3e0036cd6b8582c836f53d378742266e5eb73548107de92de"
+      "sha256": "0ace09a3fbd591cd6d056bdbeb825633d984f552ffe1d071a6e34c9ed91dc77c"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
-        "20261213a"
+        "20261208r4b"
       ],
-      "sha256": "7887dfe6163dee56f0ba54afe90c79e1dc4708e9813ac8fa2bc1150c47794e3e"
+      "sha256": "c1c96efca1d8f2772854b805bcdf36b2942db6a322c349af44d6842f03b7d1c3"
+    },
+    "apps/global/panel/workos-renew.js": {
+      "stamps": [
+        "20261208a"
+      ],
+      "sha256": "bb63dd869e645afc29f991edc67ef11dbbb705420a88270ce47db60119a14458"
     },
     "apps/global/styles/maplibre-flat.min.css": {
       "stamps": [
@@ -69,9 +87,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261214i"
+        "20261214zg"
       ],
-      "sha256": "738c4e8377bdd381e5f2beb7b186132d52d97694a17a9f79ae75d884788ef082"
+      "sha256": "cfdc7c62555d3b5f7d85756dc084cac8fbd5c9fb5fe211cca2b34f00d22fbc40"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [

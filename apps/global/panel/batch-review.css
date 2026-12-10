@@ -1,0 +1,243 @@
+/* batch review on the preview (batch-review climb, round 4: one look with
+   the site). the pane is the site's sheet (.shell-sheet, .sheet-head,
+   .panel-close, .place-row from apps/shared/map-shell.css); the place
+   card's idioms that the shell scopes to the popup (.panel-action,
+   .card-more, .popup-actions, .place-facts) are repeated here under
+   .br-pane, in the same tokens. no colour, type size or radius here is
+   anything but a token */
+
+/* the sheet: at the right on a laptop, where the Places panel sits (under
+   the top bar, above the bottom bar, the map's controls stepped left of it);
+   below a strip of map on a phone, above the tab bar. opaque */
+.br-pane { position: fixed; top: calc(var(--safe-top) + 60px); right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); width: min(420px, calc(100vw - 24px)); z-index: 60; background: var(--surface); font-size: var(--fs-chrome); }
+@media (min-width: 701px) {
+  body.br-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(420px, calc(100vw - 24px)) + var(--safe-right) + 4px); }
+}
+.br-head { padding: 6px 4px 6px 14px; align-items: center; }
+/* the Focus switch, beside the close button: pressed, it is filled in the
+   action blue, as the views' control in force */
+.br-focus-btn { flex: none; min-height: 36px; margin-left: auto; padding: 0 12px; border: 1px solid var(--chrome-line); border-radius: var(--r-pill); background: var(--chrome-wash); color: var(--ink); font: inherit; font-size: var(--fs-chrome); font-weight: 600; cursor: pointer; }
+.br-focus-btn:hover { background: var(--chrome-line); }
+.br-focus-btn[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: #fff; }
+.br-focus-btn:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+
+/* Focus on: the sheet fills the screen between the site's top bar and its
+   bottom bar, at any width; the map's controls under it step out of the way,
+   and the load notice gives way to the sheet's own line with its Retry */
+body.br-focus .br-pane { top: calc(var(--safe-top) + 60px); right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); left: var(--safe-left); width: auto; }
+body.br-focus .map-chrome .maplibregl-ctrl-bottom-right, body.br-open.br-focus #map-banner { visibility: hidden; }
+
+/* the load notice's words and Retry, inside the sheet */
+.br-mapnote { flex: none; display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 11px; border-bottom: 1px solid var(--chrome-line); border-left: 3px solid var(--caution); }
+.br-mapnote[hidden] { display: none; }
+.br-mapnote-text { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-chrome-xs); color: var(--ink); }
+.br-mapnote-retry { flex: none; }
+
+/* the small map of the place at the card's top, with Focus on: a tap
+   returns to the big map. its credit lies over the map's top edge, so the
+   inset takes no more height than the map */
+.br-inset { --br-inset-h: 120px; position: relative; flex: none; width: min(200px, calc(100% - 28px)); margin: 8px 14px 0; }
+.br-inset[hidden] { display: none; }
+.br-inset-map { height: var(--br-inset-h); border-radius: var(--r-md); overflow: hidden; background: var(--chrome-wash); }
+.br-inset-go { position: absolute; top: 0; left: 0; display: flex; align-items: flex-end; justify-content: flex-end; width: 100%; height: var(--br-inset-h); padding: 6px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: transparent; font: inherit; cursor: pointer; }
+.br-inset-go:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.br-inset-label { padding: 2px 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--fs-chrome-xs); font-weight: 600; }
+.br-inset-text { margin: 0; padding: 10px; font-size: var(--fs-chrome); color: var(--ink); font-variant-numeric: tabular-nums; }
+.br-inset-credit { position: absolute; top: 0; left: 0; right: 0; margin: 0; padding: 1px 6px; border-radius: var(--r-md) var(--r-md) 0 0; background: var(--surface); font-size: var(--fs-chrome-xs); line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; pointer-events: none; }
+.br-inset-credit:empty { display: none; }
+.br-head h2 { margin: 0; font-size: var(--fs-chrome-lg); font-weight: 600; color: var(--ink); }
+.br-head h2:focus { outline: none; }
+.br-head h2:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.br-sub { margin: 2px 0 0; font-size: var(--fs-chrome-xs); color: var(--muted); overflow-wrap: anywhere; }
+.br-held { color: var(--caution); font-weight: 600; }
+
+/* the views: the way back to the batches, then the segmented control in the
+   basemap switch's idiom (the view in force filled in the action blue) */
+.br-views { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--chrome-line); }
+.br-views[hidden] { display: none; }
+.br-back { min-height: 36px; padding: 0 10px 0 6px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-chrome); font-weight: 600; cursor: pointer; }
+.br-back:hover { background: var(--chrome-wash); }
+.br-seg { display: inline-flex; gap: 2px; padding: 2px; margin-left: auto; border: 1px solid var(--chrome-line); border-radius: var(--r-pill); background: var(--chrome-wash); }
+.br-seg-btn { min-height: 34px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-chrome); font-weight: 600; cursor: pointer; }
+.br-seg-btn:hover { background: var(--chrome-line); }
+/* white on the action blue (4.6:1), as the shell's own headings use it */
+.br-seg-btn[aria-pressed="true"] { background: var(--action); color: #fff; }
+.br-seg-sub { margin: 0 0 8px; }
+.br-seg-sub .br-seg-btn { min-height: 32px; font-size: var(--fs-chrome-xs); }
+
+/* the batch's hold, in the Sign-off view */
+.br-hold { flex: none; padding: 8px 14px; border-bottom: 1px solid var(--chrome-line); }
+.br-hold[hidden] { display: none; }
+.br-hold-row { display: flex; align-items: center; gap: 10px; }
+.br-hold-row .br-action { flex: none; }
+.br-hold-line { flex: 1 1 auto; min-width: 0; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.br-hold-row[data-held="true"] .br-hold-line { color: var(--ink); font-weight: 600; }
+.br-hold-form .br-row { margin-top: 6px; }
+
+.br-status { flex: none; min-height: 1.4em; margin: 0; padding: 4px 14px; font-size: var(--fs-chrome-xs); color: var(--ink); background: var(--surface); border-bottom: 1px solid var(--chrome-line); }
+.br-status:empty { min-height: 0; padding: 0; border: 0; }
+.br-status[data-kind="error"] { border-left: 3px solid var(--caution); padding-left: 11px; }
+.br-status[data-kind="ok"] { border-left: 3px solid var(--action); padding-left: 11px; }
+
+.br-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px 0; scroll-padding-top: calc(var(--br-top-h, 0px) + 4px); scroll-padding-bottom: calc(var(--br-ask-h, 0px) + 8px); }
+.br-body::after { content: ""; display: block; height: 12px; }
+.br-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.br-hint, .br-pane .pow-muted { color: var(--muted); font-size: var(--fs-chrome-xs); }
+.br-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+/* buttons: the panel's action (wash fill, hairline, 600), one pale filled
+   primary in a row, links with a muted destination as on the place card */
+.br-action, .br-pane .pow-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--chrome-line); background: var(--chrome-wash); color: var(--ink); font: inherit; font-size: var(--fs-chrome); font-weight: 600; text-decoration: none; cursor: pointer; }
+.br-action:hover, .br-pane .pow-btn:hover { background: var(--chrome-line); }
+.br-primary, .br-pane .pow-btn:not(.pow-btn-quiet) { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.br-primary:hover, .br-pane .pow-btn:not(.pow-btn-quiet):hover { background: var(--muted); border-color: var(--muted); }
+.br-quiet { background: transparent; }
+.br-pane .pow-btn[aria-pressed="true"] { border: 2px solid var(--action); }
+.br-action:disabled, .br-action[aria-disabled="true"], .br-pane .pow-btn:disabled, .br-pane .pow-btn[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+/* a disabled primary drops its pale fill for the action's wash and hairline,
+   so its muted words keep 4.5:1 (as on every other disabled button) */
+.br-primary:disabled, .br-primary[aria-disabled="true"], .br-pane .pow-btn:not(.pow-btn-quiet):disabled, .br-pane .pow-btn:not(.pow-btn-quiet)[aria-disabled="true"],
+.br-primary:disabled:hover, .br-primary[aria-disabled="true"]:hover, .br-pane .pow-btn:not(.pow-btn-quiet):disabled:hover, .br-pane .pow-btn:not(.pow-btn-quiet)[aria-disabled="true"]:hover { background: var(--chrome-wash); border-color: var(--chrome-line); color: var(--muted); }
+.br-pane button kbd { display: none; }
+.br-link { min-height: 40px; padding: 0 12px; }
+.br-link .link-dest { font-weight: 400; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.br-link[aria-pressed="true"] { border-color: var(--action); background: var(--action); color: #fff; }
+.br-link[aria-pressed="true"] .link-dest { color: #fff; }
+
+/* the card: its name, the place's line and its position stay at the top */
+/* stuck at the scroll box's own top edge, over its padding, so nothing shows above it */
+.br-card-top { position: sticky; top: -10px; z-index: 2; margin: -10px -14px 0; padding: 10px 14px 6px; background: var(--surface); }
+.br-name { margin: 0; font-size: var(--fs-chrome-xl); font-weight: 600; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+.br-name:focus { outline: none; }
+.br-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+/* a card opened by a pointer: its name takes focus with no ring (batch-review.js) */
+.br-pane .br-name.br-focus-quiet:focus-visible { outline: none; }
+.br-place { margin: 2px 0 0; font-size: var(--fs-chrome); color: var(--muted); }
+.br-state { margin: 2px 0 0; font-size: var(--fs-chrome-xs); color: var(--ink); font-variant-numeric: tabular-nums; }
+.br-readonly { margin: 6px 0; padding: 6px 8px; border: 1px dashed var(--caution); border-radius: var(--r-sm); font-size: var(--fs-chrome-xs); }
+.br-go { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.br-guides { margin: 2px 0; }
+.br-guide h4, .br-checks legend { margin: 8px 0 2px; padding: 0; font-size: var(--fs-chrome); font-weight: 600; color: var(--ink); }
+.br-guide ul { margin: 0; padding-left: 1.1rem; }
+.br-guide li { margin: 1px 0; font-size: var(--fs-chrome); line-height: 1.35; color: var(--ink); }
+.br-draft, .br-legend-note { margin-left: 4px; font-size: var(--fs-chrome-xs); font-weight: 400; color: var(--muted); }
+.br-guide-loading { margin: 8px 0; padding: 8px; border: 1px dashed var(--chrome-line); border-radius: var(--r-sm); color: var(--ink); }
+.br-checks { margin: 0; padding: 0; border: 0; min-width: 0; }
+.br-check { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: var(--fs-chrome); line-height: 1.3; color: var(--ink); cursor: pointer; }
+.br-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--action); }
+
+/* the question, the answers, Later and the evidence stay at the foot of the
+   card's scroll, on the sheet's own colour */
+.br-ask { position: sticky; bottom: 0; z-index: 1; margin: 10px -14px 0; padding: 10px 14px 10px; background: var(--surface); border-top: 1px solid var(--chrome-line); }
+.br-question { margin: 0 0 8px; font-size: var(--fs-chrome-lg); font-weight: 600; color: var(--ink); }
+.br-answers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 6px; }
+.br-answer { padding: 0 8px; }
+.br-evidence-field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; margin: 8px 0 0; }
+.br-evidence-label { font-size: var(--fs-chrome-xs); color: var(--ink); line-height: 1.25; }
+.br-need-note { display: block; color: var(--muted); }
+.br-evidence-field textarea { box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px; resize: vertical; font: inherit; font-size: var(--fs-chrome); color: var(--ink); background: var(--chrome-wash); border: 1px solid var(--chrome-line); border-radius: var(--r-sm); }
+.br-evidence-field textarea.br-need { outline: 2px solid var(--caution); outline-offset: 1px; }
+.br-error { margin: 6px 0 0; color: var(--ink); font-weight: 600; font-size: var(--fs-chrome); }
+.br-error:empty { display: none; }
+
+/* "More about this card": the place card's More row */
+.br-more { margin: 12px 0 4px; }
+.br-more > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: var(--chrome-wash); color: var(--ink); font-size: var(--fs-chrome); font-weight: 600; list-style: none; cursor: pointer; }
+.br-more > summary::-webkit-details-marker { display: none; }
+.br-more > summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
+.br-more[open] > summary::after { content: "▴"; }
+.br-more-label { white-space: nowrap; }
+.br-more-what { flex: 1 1 0; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-chrome-xs); font-weight: 400; color: var(--muted); }
+.br-more-body { padding: 4px 2px 0; }
+.br-facts { margin: 8px 0; }
+.br-facts > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 2px 12px; padding: 5px 0; border-top: 1px solid var(--chrome-line); }
+.br-facts dt { color: var(--muted); font-size: var(--fs-chrome-xs); font-weight: 600; }
+.br-facts dd { margin: 0; font-size: var(--fs-chrome); }
+.br-inline { display: flex; flex-direction: column-reverse; gap: 2px; }
+.br-inline input { font: inherit; color: var(--ink); background: var(--chrome-wash); border: 1px solid var(--chrome-line); border-radius: var(--r-sm); min-height: 36px; padding: 0 8px; }
+.br-fix-open { min-height: 36px; margin-left: 4px; padding: 0 10px; font-size: var(--fs-chrome-xs); }
+.br-fix { margin: 6px 0; padding: 8px; border: 1px solid var(--action); border-radius: var(--r-md); }
+.br-fix .pow-field { flex: 1 1 10rem; }
+.br-licence { margin: 6px 0; font-size: var(--fs-chrome-xs); color: var(--ink); }
+.br-details-list { margin: 4px 0; }
+.br-details-list > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 2px 12px; font-size: var(--fs-chrome-xs); }
+.br-details-list dt { color: var(--muted); }
+.br-details-list dd { margin: 0; overflow-wrap: anywhere; }
+.br-keys { margin: 8px 0; font-size: var(--fs-chrome-xs); color: var(--muted); line-height: 1.6; }
+.br-pane kbd { font: inherit; font-size: var(--fs-chrome-xs); padding: 0 4px; border: 1px solid var(--chrome-line); border-radius: var(--r-sm); color: var(--ink); }
+
+/* the batch list: the Places list's rows, the counts at the right */
+.br-intro { margin: 0 0 6px; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.br-batches { list-style: none; margin: 0 -14px; padding: 0; border-top: 1px solid var(--chrome-line); }
+.br-batch.place-row { align-items: center; }
+.br-batch:hover { background: var(--chrome-wash); }
+.br-batch:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+.br-counts { display: grid; justify-items: end; gap: 2px; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.br-counts strong { color: var(--ink); font-size: var(--fs-chrome); }
+
+/* the end of Needs you, history and the sample */
+.br-pane .pow-h { margin: 4px 0 6px; font-size: var(--fs-chrome-lg); font-weight: 600; color: var(--ink); }
+.br-pane .pow-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.br-instruction { margin: 4px 0 8px; font-size: var(--fs-chrome); color: var(--ink); }
+.br-done { margin: 4px 0; }
+.br-open-history { min-height: 32px; margin-left: 6px; padding: 0 8px; font-size: var(--fs-chrome-xs); }
+.br-chain { font-weight: 600; margin: 4px 0; }
+.br-chain[data-chain="broken"] { border-left: 3px solid var(--caution); padding-left: 6px; }
+.br-chain[data-chain="ok"] { border-left: 3px solid var(--action); padding-left: 6px; }
+.br-timeline { list-style: none; margin: 6px 0; padding: 0; }
+.br-timeline li { padding: 6px 0 6px 10px; border-left: 2px solid var(--chrome-line); margin-left: 4px; font-size: var(--fs-chrome); overflow-wrap: anywhere; }
+.br-when, .br-hashes { font-size: var(--fs-chrome-xs); color: var(--muted); }
+.br-supersedes, .br-unsent, .br-sample-answer { font-size: var(--fs-chrome-xs); color: var(--ink); }
+.br-sample-answer { display: block; margin: 2px 0; }
+.br-sample { margin: 6px 0; padding-left: 1.4rem; }
+.br-sample li { margin: 6px 0; }
+.br-sample .pow-btn { min-height: 40px; }
+.br-sample-name { display: block; font-weight: 600; }
+.br-refusal { margin: 8px 0; }
+
+/* the selected place on the map */
+.br-marker, .br-inset-marker { box-sizing: border-box; width: 24px; height: 24px; border-radius: var(--r-pill); background: var(--action); border: 4px solid var(--ink); box-shadow: 0 0 0 2px var(--surface), var(--shadow-2); pointer-events: none; }
+
+/* a touch screen has no keys to name, and its rows take a finger */
+@media (hover: none) and (pointer: coarse) {
+  .br-keys { display: none; }
+}
+@media (pointer: coarse) {
+  .br-check { min-height: 44px; }
+  .br-seg-btn, .br-back { min-height: 44px; }
+}
+/* a phone: the sheet below a strip of map, its status line at the foot */
+@media (max-width: 700px) {
+  .br-pane { top: 168px; right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 4px); left: var(--safe-left); width: auto; }
+  body.br-open #corner-refresh, body.br-open .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
+  /* with Focus off the strip of map above the sheet shows the place: the
+     count pill and the load notice leave it (the sheet carries the notice
+     and its Retry) */
+  body.br-open:not(.br-focus) #counts-wrap, body.br-open #map-banner { visibility: hidden; }
+  body.br-focus .br-pane { bottom: calc(var(--bar-clear, 64px) + 4px); }
+  .br-mapnote, .br-inset { order: 1; }
+  /* compact on a phone, so the card has more room with Focus on than below
+     the strip of map with Focus off */
+  .br-inset { --br-inset-h: 88px; width: auto; margin: 4px 12px 0; }
+  .br-head { padding: 4px 4px 4px 12px; }
+  .br-views { padding: 4px 8px; gap: 4px; }
+  .br-seg-btn { padding: 0 10px; }
+  .br-status { order: 3; border-bottom: 0; border-top: 1px solid var(--chrome-line); }
+  .br-body { order: 2; padding: 8px 12px 0; }
+  .br-card-top { top: -8px; margin: -8px -12px 0; padding: 8px 12px 4px; }
+  .br-ask { margin: 8px -12px 0; padding: 8px 12px; }
+  .br-question { margin: 0 0 6px; font-size: var(--fs-chrome); }
+  .br-answer { padding: 0 4px; }
+  .br-later { padding: 0 10px; }
+  .br-facts > div, .br-details-list > div { grid-template-columns: minmax(0, 1fr); }
+  .br-batches { margin: 0 -12px; }
+}
+
+/* the batch's places on the big map: a hollow ring waits for a decision, a
+   filled disc with a tick is decided, the card on screen is larger with a
+   thicker ring; each is a button that opens its card */
+.br-mark { box-sizing: border-box; width: 18px; height: 18px; padding: 0; border: 2.5px solid var(--action, #1d4ed8); border-radius: 50%; background: rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 1.5px rgba(10, 11, 14, 0.6); cursor: pointer; display: grid; place-items: center; }
+.br-mark[data-state="decided"] { background: var(--action, #1d4ed8); }
+.br-mark[data-state="decided"]::after { content: ""; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.br-mark[data-current="true"] { width: 28px; height: 28px; border-width: 4px; z-index: 2; }
+.br-mark:focus-visible { outline: 3px solid var(--action, #1d4ed8); outline-offset: 2px; }

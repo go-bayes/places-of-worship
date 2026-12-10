@@ -117,11 +117,12 @@ assert.match(flat, /#resume-offer \.resume-forget \{\n  flex: none;[\s\S]*?borde
 assert.match(flat, /flex-wrap: nowrap;\n    justify-content: space-between;/);
 checks += 2;
 
-// the desktop card: Directions and the correction route, the rest under More
+// the desktop card: Street View and the correction route, the rest under More
 const actions = lift("placeActionsHtml");
 assert.match(actions, /<details class="card-more"><summary>More/);
 assert.ok(actions.indexOf("Open in OpenStreetMap") > actions.indexOf("const more = []"), "the record on openstreetmap is under More");
-checks += 2;
+assert.ok(actions.indexOf(">Directions") > actions.indexOf("const more = []") && actions.indexOf("sv-toggle") < actions.indexOf("const more = []"), "Street View is in view and Directions under More");
+checks += 3;
 
 // the edges: the area hint off a phone, the census button and the possible
 // row at 44 px, the country list's years at 13 px, the report banner in one

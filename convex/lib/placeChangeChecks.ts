@@ -161,6 +161,23 @@ export function withoutNames(text: string, names: readonly string[]): string {
   return out;
 }
 
+// a contributor's free-text note travels in the basis after this label, at
+// its start or after a blank line (the panel's joinNote writes it; the
+// panel's copy of the label in apps/global/panel/panel.js must stay identical,
+// which placeChangeChecks.node-test.mjs asserts)
+export const NOTE_LABEL = "In the contributor's words: ";
+
+const NOTE_AFTER_BLANK_LINE = new RegExp(`\\n[ \\t]*\\n[ \\t]*${NOTE_LABEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+
+// the part of a basis that names a source: the text before the note, so a
+// note alone names no source
+export function basisSource(basis: string | undefined): string {
+  const text = basis ?? "";
+  if (text.trimStart().startsWith(NOTE_LABEL)) return "";
+  const m = NOTE_AFTER_BLANK_LINE.exec(text);
+  return m ? text.slice(0, m.index) : text;
+}
+
 export function runChecks(input: CheckInput, at: number, bounds: CountryBounds = WORLD_INTAKE_BOUNDS): ChecklistEntry[] {
   const by = `rules:${RULES_VERSION}`;
   const out: ChecklistEntry[] = [];
@@ -171,7 +188,9 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
     const s = input.sourceClaim;
     add("C1", s && s.release && s.licence && s.attribution ? "pass" : "fail", s ? undefined : "an import must name its source record");
   } else {
-    const named = (input.basis ?? "").trim().length >= 3 || input.proposal.some((p) => (p.evidence ?? []).length > 0);
+    // the note is the contributor's own words, not a source: only the text
+    // before it counts
+    const named = basisSource(input.basis).trim().length >= 3 || input.proposal.some((p) => (p.evidence ?? []).length > 0);
     add("C1", named ? "pass" : "fail", named ? undefined : "say what you saw or read: a link, a document or a visit");
   }
   // c2 reasons: every proposed value has a reason or an evidence link

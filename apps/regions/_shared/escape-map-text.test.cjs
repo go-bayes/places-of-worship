@@ -116,7 +116,7 @@ const noRawMarkup = (html, message) => {
   assert.ok(!badId.includes("Open in OpenStreetMap") && !badId.includes("Edit in OSM") && !/<script/.test(badId), "a non-digit id yields no link");
   const good = ctx.datedPlacePopupHtml({ name: "Chapel", osm_type: "way", osm_id: 77, religion: "christian" }, [1, 2]);
   assert.ok(good.includes('href="https://www.openstreetmap.org/way/77"'), "a valid object links");
-  assert.ok(/href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=77"[^>]*>Edit in OSM</.test(good), "and opens in the editor at that object, ampersand escaped");
+  assert.ok(!good.includes("Edit in OSM") && !good.includes("openstreetmap.org/edit"), "and no card offers the openstreetmap editor");
   const phone = loadCard(DATED_CARD, { censusState: { enabled: true, year: 1900 }, IS_MOBILE: true });
   const onPhone = phone.datedPlacePopupHtml({ name: "Chapel", osm_type: "way", osm_id: 77 }, [1, 2]);
   assert.ok(onPhone.includes("Open in OpenStreetMap") && !onPhone.includes("Edit in OSM"), "a phone keeps the object link and gets no editor link");

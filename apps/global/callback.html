@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Signing in · religionmap.org</title>
+  <link href="../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
+  <link href="panel/panel.css?v=20261210t3c" rel="stylesheet">
+  <style>
+    body.pow-sign-in { height: auto; min-height: 100%; background: var(--surface); color: var(--ink); }
+    .pow-sign-in a { color: var(--ink); }
+  </style>
+</head>
+<body class="pow-sign-in map-chrome" data-pow-page="callback">
+  <main class="pow-sign-in-main">
+    <h1>Signing in</h1>
+    <p id="sign-in-state" role="status">Finishing your sign-in…</p>
+    <p><a id="sign-in-return" href="./">Back to the map</a></p>
+  </main>
+  <script src="panel/sign-in.js?v=20261208r4b"></script>
+</body>
+</html>

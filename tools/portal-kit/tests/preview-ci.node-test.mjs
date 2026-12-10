@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { checkPass, readTap, requiredTests } from "../preview/ci-check.mjs";
+import { BATCH_REVIEW_CRITERIA, checkPass, criteriaOf, readTap, requiredTests } from "../preview/ci-check.mjs";
 
 const repo = new URL("../../../", import.meta.url);
 const ci = readFileSync(new URL(".github/workflows/ci.yml", repo), "utf8");
@@ -26,7 +26,7 @@ test("p1: a skipped, failed or missing preview test fails the check", () => {
   const missing = tap("chromium").split("\n").filter((l) => !l.includes("a2 (chromium, 375 px)")).join("\n");
   assert.deepEqual(checkPass("chromium", missing), ["chromium: not run: a2 (chromium, 375 px):"]);
   // a pass in the other engine does not stand in for this one
-  assert.equal(checkPass("webkit", tap("chromium")).filter((p) => p.includes("not run")).length, 10);
+  assert.equal(checkPass("webkit", tap("chromium")).filter((p) => p.includes("not run")).length, 11);
   assert.equal(checkPass("webkit", "").length, requiredTests("webkit").length);
 });
 
@@ -59,6 +59,7 @@ test("p1: the portal-kit job runs the preview tests in chromium and webkit, and 
   assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/, "the step runs even after the main step fails");
   assert.match(step, /rm -rf tools\/portal-kit\/\.state\/backend/, "a fresh loopback backend");
   assert.match(step, /POW_KIT_ONLY=preview node tools\/portal-kit\/run\.mjs [^\n]*--preview/);
+  assert.match(step, /set -o pipefail/, "a failing kit run is not hidden by the log's tee");
   assert.match(step, /--engines chromium,webkit/);
   assert.match(step, /preview\/ci-check\.mjs chromium=tools\/portal-kit\/out\/browser-chromium\.tap webkit=tools\/portal-kit\/out\/browser-webkit\.tap/);
   assert.doesNotMatch(job, /bold-fly-61|pastel-goshawk|preview\/deploy\.mjs|CONVEX_DEPLOY_KEY|secrets\./, "the job names no hosted deployment and reads no secret");
@@ -68,7 +69,72 @@ test("p1: the portal-kit job runs the preview tests in chromium and webkit, and 
 test("p1: every existing job, the main step and the push triggers stay", () => {
   assert.match(ci, /^on:\n  push:\n    branches: \[main\]\n  pull_request:\n/m);
   for (const job of ["checks", "portal-kit", "rust"]) assert.match(ci, new RegExp(`^  ${job}:\\n    runs-on: ubuntu-latest`, "m"), job);
-  assert.match(ci, /run: node tools\/portal-kit\/run\.mjs --fresh --skip-existing --no-timings\n/, "the kit's main step, on a fresh kit state");
+  const main = ci.slice(ci.indexOf("- name: kit unit tests, sign-in on the local backend and browser tests"), ci.indexOf("- name: preview browser tests"));
+  assert.match(main, /\n          node tools\/portal-kit\/run\.mjs --fresh --skip-existing --no-timings 2>&1 \| tee tools\/portal-kit\/out\/kit-main\.log\n/, "the kit's main step, on a fresh kit state");
+  assert.match(main, /shell: bash\n        run: \|\n          set -o pipefail\n/, "the main step fails when the kit fails, its log kept");
   assert.match(boundary, /^on:\n  pull_request_target:\n  push:\n    branches: \[main\]\n/m, "the public boundary check still runs on push");
   assert.match(boundary, /^  scan:\n/m);
+});
+
+// the batch-review suite (round 1 of the batch-review climb, p4)
+const brTap = (engine, extra = []) => ["TAP version 13", ...BATCH_REVIEW_CRITERIA.map((c, i) => `ok ${i + 1} - ${c} (${engine}): the criterion's test`), ...extra].join("\n");
+
+test("p4: a batch-review pass with a test for each criterion, run and passed, is accepted in each engine", () => {
+  for (const engine of ["chromium", "webkit"]) assert.deepEqual(checkPass(engine, brTap(engine), "batch-review"), []);
+  // titles in capitals, and several tests for one criterion, are read alike
+  const upper = brTap("webkit").replace("ok 1 - a1 (webkit)", "ok 1 - A1 (webkit, 375 px)") + "\nok 9 - a3 (webkit): a second test";
+  assert.deepEqual(checkPass("webkit", upper, "batch-review"), []);
+  assert.deepEqual(requiredTests("chromium", "batch-review").map((s) => s.trim()), ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15", "a16", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "d1", "d2", "d3", "d4", "d5", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "s1", "s2", "s3", "s4"]);
+});
+
+test("p4: a batch-review test skipped, failed or missing fails the check; a10 does not stand in for a1", () => {
+  const skipped = brTap("webkit").replace(/^(ok 2 - .*)$/m, "$1 # SKIP no backend");
+  assert.match(checkPass("webkit", skipped, "batch-review").join("\n"), /skipped: a2 \(webkit\)/);
+  const failed = brTap("chromium").replace(/^ok 5 - /m, "not ok 5 - ");
+  assert.match(checkPass("chromium", failed, "batch-review").join("\n"), /failed: a5 \(chromium\)/);
+  const missing = brTap("chromium").split("\n").filter((l) => !l.includes("a7 (")).join("\n");
+  assert.deepEqual(checkPass("chromium", missing, "batch-review"), ["chromium: not run: a7"]);
+  const wrong = brTap("chromium").replace("ok 1 - a1 (chromium)", "ok 1 - a10 (chromium)");
+  assert.deepEqual(checkPass("chromium", wrong, "batch-review"), ["chromium: not run: a1"]);
+  assert.equal(checkPass("webkit", "", "batch-review").length, BATCH_REVIEW_CRITERIA.length);
+  assert.throws(() => requiredTests("webkit", "other"), /unknown suite/);
+});
+
+test("p4: the portal-kit job runs the batch-review tests in chromium and webkit and checks none was skipped", () => {
+  const job = ci.slice(ci.indexOf("\n  portal-kit:"), ci.indexOf("\n  rust:"));
+  const at = job.indexOf("- name: batch-review browser tests in chromium and webkit");
+  assert.ok(at > 0, "the batch-review step is in the portal-kit job");
+  const step = job.slice(at, job.indexOf("- name:", at + 10));
+  assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/);
+  assert.match(step, /set -o pipefail/);
+  assert.match(step, /rm -rf tools\/portal-kit\/\.state\/backend/);
+  assert.match(step, /POW_KIT_ONLY=batch-review node tools\/portal-kit\/run\.mjs --fresh --preview --engines chromium,webkit --no-timings/);
+  assert.match(step, /preview\/ci-check\.mjs --suite batch-review chromium=tools\/portal-kit\/out\/browser-chromium\.tap webkit=tools\/portal-kit\/out\/browser-webkit\.tap/);
+  assert.doesNotMatch(step, /bold-fly-61|pastel-goshawk|secrets\.|--real/, "synthetic only, no hosted deployment, no secret");
+});
+
+test("p3: the leak guard reads everything the kit wrote, last, whatever came before", () => {
+  const job = ci.slice(ci.indexOf("\n  portal-kit:"), ci.indexOf("\n  rust:"));
+  const at = job.indexOf("- name: leak guard over the kit's artefacts and logs");
+  assert.ok(at > job.indexOf("- name: batch-review browser tests"), "the guard runs after every kit step");
+  const step = job.slice(at);
+  assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/);
+  assert.match(step, /run: node tools\/portal-kit\/preview\/guard\.mjs scan tools\/portal-kit\/out\n/);
+  for (const log of ["kit-main.log", "kit-preview.log", "kit-batch-review.log"]) assert.ok(job.includes(`tee tools/portal-kit/out/${log}`), `${log} is kept for the guard`);
+});
+
+test("p4: a title's criteria are read from its opening list", () => {
+  assert.deepEqual(criteriaOf("a1 and a2 (chromium): the batch list's counts"), ["a1", "a2"]);
+  assert.deepEqual(criteriaOf("a4, a5 and a6 (webkit): Later and Hold batch"), ["a4", "a5", "a6"]);
+  assert.deepEqual(criteriaOf("A7 (webkit, 375 px): keyboard alone"), ["a7"]);
+  assert.deepEqual(criteriaOf("a10 (chromium): later criterion"), ["a10"]);
+  assert.deepEqual(criteriaOf("c7 and c2 (chromium): round 3's wording"), ["c7", "c2"]);
+  assert.deepEqual(criteriaOf("d1 and d2 (webkit, 375×812): round 4's map"), ["d1", "d2"]);
+  assert.deepEqual(criteriaOf("e2, e3, e6 and e7 on the map (webkit, 375×812): Focus"), ["e2", "e3", "e6", "e7"]);
+  assert.deepEqual(criteriaOf("s1 and s4 (chromium): the backdrop at sign-in"), ["s1", "s4"]);
+  assert.deepEqual(criteriaOf("the card, as in a2"), []);
+  // a pass whose titles list the criteria together still covers each
+  const listed = ["ok 1 - a1 and a2 (webkit): list and card", "ok 2 - a3 (webkit): optimistic", "ok 3 - a4, a5 and a6 (webkit): later, hold, history", "ok 4 - a7 (webkit, 375 px): access", "ok 5 - a8 and a9 (webkit): in view", "ok 6 - a10 and a13 (webkit): loading", "ok 7 - a11 and a12 (webkit): later on ready", "ok 8 - a14 and a15 (webkit): sample and history", "ok 9 - a16 (webkit): sign out", "ok 10 - c1 (webkit): first page", "ok 11 - c3 and c2 (webkit): the draw", "ok 12 - c4 (webkit): later", "ok 13 - c5 (webkit): in view", "ok 14 - c6 (webkit): axe", "ok 15 - c7 and c2 (webkit): wording", "ok 16 - c8 (webkit): release", "ok 17 - c9 (webkit): portal hints", "ok 18 - c10 (webkit): paging and Later", "ok 19 - d1 and d2 (webkit, 375×812): the map follows the card", "ok 20 - d3 and d4 (webkit): one look", "ok 21 - d5 (webkit): sign-in", "ok 22 - e1 (webkit): the Focus switch", "ok 23 - e2, e3, e6 and e7 on the map (webkit, 375×812): Focus on and off", "ok 24 - e4 (webkit, 375×812): the strip", "ok 25 - e5 (webkit): the small map goes", "ok 26 - e8 (webkit): the first view", "ok 27 - e9 (webkit): Satellite on sign-in", "ok 28 - e10 (webkit): a chosen backdrop holds", "ok 29 - e11 (webkit, 375×812): the phone's first lines", "ok 30 - e12 (webkit): the small map on Satellite", "ok 31 - e13 (webkit): closed while loading", "ok 32 - e14 (webkit, 375×812): the card's Satellite is a choice", "ok 33 - s1 and s4 (webkit): Satellite at sign-in", "ok 34 - s2 (webkit): the places stay clickable", "ok 35 - s3 (webkit): a chosen backdrop holds", "ok 36 - s4 (webkit): signed out unchanged"].join("\n");
+  assert.deepEqual(checkPass("webkit", listed, "batch-review"), []);
+  assert.deepEqual(checkPass("webkit", listed.replace("a4, a5 and a6", "a4 and a6"), "batch-review"), ["webkit: not run: a5"]);
 });

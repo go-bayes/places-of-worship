@@ -356,6 +356,106 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
   });
 }
 
+// the longest cards, a reviewer's place card and a candidate's card with the
+// editor open: the last control in each scrolls into view by wheel at
+// 1280 x 720 and by a finger at 375 px, the map neither pans nor zooms under
+// the card meanwhile, and the control takes the click or tap there
+const SHORT_LAPTOP = { viewport: { width: 1280, height: 720 } };
+async function cardEnd(page, sel) {
+  return page.evaluate((s) => {
+    const scroll = document.querySelector(s + " .card-scroll");
+    const controls = [...scroll.querySelectorAll("button, a[href], summary, select, input, textarea")].filter((e) => e.getClientRects().length && !e.disabled);
+    const last = controls[controls.length - 1];
+    if (!last.dataset.kitLast) {
+      last.dataset.kitLast = "1";
+      last.addEventListener("click", () => { window.__kitLastClicked = true; }, { capture: true, once: true });
+    }
+    const r = last.getBoundingClientRect();
+    const b = scroll.getBoundingClientRect();
+    const x = r.left + Math.min(r.width / 2, 24);
+    const y = r.top + r.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    return {
+      label: (last.textContent || last.getAttribute("aria-label") || last.tagName).trim().slice(0, 40),
+      top: scroll.scrollTop,
+      room: scroll.scrollHeight - scroll.clientHeight,
+      inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1 && r.bottom <= window.innerHeight,
+      hit: Boolean(hit && (hit === last || last.contains(hit))),
+      x, y,
+      box: { x: b.left, y: b.top, w: b.width, h: b.height },
+      camera: [map.getZoom(), map.getCenter().lng, map.getCenter().lat],
+    };
+  }, sel);
+}
+async function scrollCardToEnd(t, sel) {
+  let at = await cardEnd(t.page, sel);
+  const { box } = at;
+  if (!t.phone) {
+    await t.page.mouse.move(box.x + box.w / 2, box.y + box.h / 2);
+    for (let i = 0; i < 40 && at.top < at.room - 1; i += 1) {
+      await t.page.mouse.wheel(0, 120);
+      await t.page.waitForTimeout(40);
+      at = await cardEnd(t.page, sel);
+    }
+  } else {
+    // a finger drags up the card's body, from near its foot to near its top
+    const cdp = await t.ctx.newCDPSession(t.page);
+    const x = box.x + 40;
+    for (let i = 0; i < 12 && at.top < at.room - 1; i += 1) {
+      const from = box.y + box.h - 40;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: from }] });
+      for (let s = 1; s <= 10; s += 1) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from - s * ((box.h - 80) / 10) }] });
+        await t.page.waitForTimeout(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await t.page.waitForTimeout(300);
+      at = await cardEnd(t.page, sel);
+    }
+    await cdp.detach();
+  }
+  await t.page.waitForTimeout(200);
+  return cardEnd(t.page, sel);
+}
+async function reachCardEnd(t, sel, what) {
+  // the card grown by its editor is brought back above the bottom bar first
+  await t.page.waitForFunction((s) => document.querySelector(s + " .maplibregl-popup-content").getBoundingClientRect().bottom <= window.innerHeight, sel, { timeout: 5000 });
+  await t.page.waitForTimeout(300);
+  const start = await cardEnd(t.page, sel);
+  assert.ok(start.room > 0 && !start.inView, `${what}: the card is taller than the room, its last control (${start.label}) out of view at first`);
+  const end = await scrollCardToEnd(t, sel);
+  assert.ok(end.top > 0, `${what}: the card's body scrolled`);
+  assert.ok(end.inView, `${what}: the last control (${end.label}) is in view in the card`);
+  assert.ok(end.hit, `${what}: nothing covers the last control (${end.label})`);
+  for (const [i, v] of start.camera.entries()) assert.ok(Math.abs(v - end.camera[i]) < 1e-9, `${what}: the map did not pan or zoom under the card`);
+  if (t.phone) await t.page.touchscreen.tap(end.x, end.y);
+  else await t.page.mouse.click(end.x, end.y);
+  await t.page.waitForFunction(() => window.__kitLastClicked === true, null, { timeout: 5000 });
+  await t.page.evaluate(() => { window.__kitLastClicked = false; });
+}
+for (const [label, size] of [["1280 x 720", SHORT_LAPTOP], ["375 px", PHONE]]) {
+  test(`a card's last control is reached by ${size === PHONE ? "a finger" : "the wheel"} at ${label}: the reviewer's place card and a candidate's card, editor open`, { skip }, async () => {
+    const t = await open(size);
+    await signInAs(t.page, "kit-reviewer");
+    const card = await openPlaceByName(t, CATHEDRAL.name);
+    await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+    await editor(card);
+    await reachCardEnd(t, ".place-card-popup", "place card");
+    await t.page.keyboard.press("Escape");
+    await t.page.evaluate((c) => map.jumpTo({ center: [c.lon, c.lat], zoom: 17 }), CANDIDATE);
+    await t.page.waitForFunction(() => map.getLayer("pow-candidates-shape") && map.queryRenderedFeatures({ layers: ["pow-candidates-shape"] }).length > 0, null, { timeout: 30000 });
+    const pt = await t.page.evaluate((c) => { const p = map.project([c.lon, c.lat]); const r = map.getCanvas().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; }, CANDIDATE);
+    await tapAt(t, t.page, pt.x, pt.y);
+    const cand = t.page.locator(".pow-candidate-popup");
+    await cand.locator(".pow-panel").waitFor({ timeout: 30000 });
+    await editor(cand);
+    await reachCardEnd(t, ".pow-candidate-popup", "candidate card");
+    await t.page.screenshot({ path: join(ROOT, `tools/portal-kit/out/a-card-end-${t.phone ? "phone" : "laptop-720"}.png`) });
+    assert.deepEqual(quietErrors(t.errors), []);
+    await t.ctx.close();
+  });
+}
+
 test("nominate missing PoW by keyboard alone: the arrow keys move the pin, Enter places it, the nomination saves as a candidate", { skip }, async () => {
   const t = await open(LAPTOP);
   await signInAs(t.page, "kit-ra", "#map=16/-41.2900/174.7700");

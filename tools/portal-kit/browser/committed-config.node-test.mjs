@@ -13,7 +13,10 @@ import test from "node:test";
 import { LAPTOP, findPlace, guardedContext, launch, openMainMap, signInStored } from "../lib/browser.mjs";
 
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
-const BASE = process.env.POW_KIT_BUDGET_BASE || "45b037421e437cadbc0acada47b817c072694f75";
+// the base moves only with an intended change to what a signed-out visitor
+// sees: it is now the commit that put Street View first on a place's card,
+// moved Directions under More and removed the OpenStreetMap editor link
+const BASE = process.env.POW_KIT_BUDGET_BASE || "163090455cfc70bc11757206a47c2448ef062a43";
 const RUNTIME = "apps/regions/_shared/region-map.min.js";
 const runtimes = {
   committed: readFileSync(join(ROOT, RUNTIME)),

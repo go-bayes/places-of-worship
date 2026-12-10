@@ -43,10 +43,22 @@ async function callOnce(who, kind, path, args) {
 const attempt = async (fn) => { try { return { ok: true, v: await fn() }; } catch (e) { return { ok: false, err: String(e.message) }; } };
 const sid = () => `rr4-${randomUUID().replace(/-/g, "")}`;
 const osmKey = () => `osm:n${Math.floor(Math.random() * 1e12) + 1}`;
-let cell = 0;
-const rb = Math.floor(Math.random() * 300);
-// inland otago, a fresh 100 m cell for each new place
-const here = () => { cell++; return { lat: -45.2 - ((rb * 60 + cell) % 400) * 0.0013, lon: 168.9 + (Math.floor((rb * 60 + cell) / 400) % 100) * 0.005 }; };
+// a point in New Zealand far from every other test's points: each call a new
+// cell (about 120 m by 310 m), so nothing lies within 50 m of it. the band
+// -45.002 to -46.0 and 168.6 to 169.5 (apart from round 3's points) is split
+// into five strips of 45 cell columns, one for each suite that draws points
+// here (0 the scale release, 1 repair r5, 2 round 4, 3 round 5 b, 4 repair
+// r4), so two suites never share a cell; within a strip a run starts at a
+// random cell
+const SUITE_STRIP = 4; // repair r4
+const STRIP_CELLS = 900 * 45;
+let cellSeq = 0;
+const runBase = Math.floor(Math.random() * STRIP_CELLS);
+function here() {
+  cellSeq += 1;
+  const cell = (runBase + cellSeq) % STRIP_CELLS;
+  return { lat: -45.002 - (cell % 900) * 0.0011 - Math.random() * 0.0002, lon: 168.6 + (SUITE_STRIP * 45 + Math.floor(cell / 900)) * 0.004 + Math.random() * 0.0002 };
+}
 // every change these tests leave open is withdrawn at the end, so the other
 // files' queues read the kit's state as they expect it
 const mine = [];
@@ -138,7 +150,7 @@ test("r1: a lane-3 release at a generalised location carries no label, no name, 
     const addr = "14 Kowhai Street";
     const det = where === "label" || where === "name" ? `Home fellowship at ${addr} (${exact})` : exact;
     const p = await propose("kit-ra", {
-      placeKey: "new", placeLabel: where === "label" ? det : `Rr4 Home Fellowship ${cell}`, location: loc, nearbyKnown: [], basis: "visited",
+      placeKey: "new", placeLabel: where === "label" ? det : `Rr4 Home Fellowship ${cellSeq}`, location: loc, nearbyKnown: [], basis: "visited",
       proposal: [
         { facet: "worship_use", value: "in_use", reason: where === "reason" ? `meets in a private residence at ${exact}` : "meets in a private residence", ...(where === "evidence" ? { evidence: [`https://www.openstreetmap.org/?mlat=${loc.lat.toFixed(6)}&mlon=${loc.lon.toFixed(6)}#map=19/${loc.lat.toFixed(5)}/${loc.lon.toFixed(5)}`] } : {}) },
         ...(where === "name" ? [{ facet: "name", value: det, reason: "sign" }] : []),

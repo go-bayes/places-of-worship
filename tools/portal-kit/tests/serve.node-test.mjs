@@ -40,3 +40,20 @@ test("k1: the kit's server refuses .state/, out/ and any dot-directory, and bind
   assert.equal(refusedPath("/tools/portal-kit/output.txt"), false);
   assert.equal(refusedPath("/apps/global/index.html"), false);
 });
+
+test("the kit's server answers an html page at its extensionless address, as cloudflare pages does (the workos callback)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pow-kit-serve-"));
+  mkdirSync(join(root, "apps/global"), { recursive: true });
+  writeFileSync(join(root, "apps/global/callback.html"), "<p>callback</p>");
+  const server = await startServer({ root, port: 0, targets: localTargets() });
+  try {
+    const { port } = server.address();
+    const res = await fetch(`http://127.0.0.1:${port}/apps/global/callback?code=x&state=y`);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /callback/);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/apps/global/callback.html`)).status, 200);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/apps/global/absent`)).status, 404);
+  } finally {
+    server.close();
+  }
+});

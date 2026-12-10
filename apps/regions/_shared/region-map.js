@@ -586,6 +586,21 @@ function dotRingWidthExpression(width, hollow, later = null) {
   return ["interpolate", ["linear"], ["zoom"], 6, hollowAt(hollow * 0.55), 9, hollowAt(hollow * 0.8), 11, hollowAt(hollow)];
 }
 
+// development switch: the panels, the map's sign-in control and every backend
+// call stay inert unless the configured backend is the evidence kit's
+// loopback backend (the kit's server rewrites this address in the copy it
+// serves) or a backend named in POW_PANEL_BACKENDS. the committed list is
+// empty, and the live backend is refused even when listed. on cloudflare's
+// branch preview hosts alone (one label under places-of-worship.pages.dev)
+// the panel uses the preview backend, which holds synthetic places only;
+// every other host, religionmap.org included, keeps the committed backend
+const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
+const POW_PANEL_BACKENDS = [];
+// a branch alias host only: one label under places-of-worship.pages.dev that
+// is not an eight-hex deployment hash (cloudflare gives every deployment,
+// production included, such a hash host)
+const POW_PANEL_PREVIEW = { backend: "https://bold-fly-61.convex.cloud", host: /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/ };
+
 const basemapSelect = document.getElementById("basemapSelect");
 const hasMaptilerKey = Boolean(MAPTILER_API_KEY && !MAPTILER_API_KEY.includes("REPLACE_WITH_MAPTILER_KEY"));
 // keyless fallback basemap: openstreetmap standard tiles replaced the
@@ -665,9 +680,23 @@ const DEFAULT_BASEMAP_ID = "backdrop";
 const defaultBasemapId = hasMaptilerKey
   ? (basemapOptions.some((s) => s.id === DEFAULT_BASEMAP_ID) ? DEFAULT_BASEMAP_ID : BACKDROP_BASEMAP_ID)
   : cartoStyle.id;
-let activeBasemapId = defaultBasemapId;
+// the backdrop a signed-in person opens on: the one they chose while
+// signed in (the panel keeps it on this device), else Satellite where the
+// site offers it. signing in returns to a fresh page, so the choice is made
+// here, before the first style: the map never loads a second style under
+// the places at sign-in. signed out, the site's default
+const POW_BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
+function signedInBasemapId() {
+  if (!hasMaptilerKey || !powSessionSaved()) return null;
+  let chosen = null;
+  try { chosen = localStorage.getItem(POW_BACKDROP_CHOICE_KEY); } catch {}
+  if (chosen && basemapOptions.some((s) => s.id === chosen)) return chosen;
+  return basemapOptions.some((s) => s.id === "satellite") ? "satellite" : null;
+}
+const openingBasemapId = signedInBasemapId() || defaultBasemapId;
+let activeBasemapId = openingBasemapId;
 
-const initialBasemap = basemapOptions.find((s) => s.id === defaultBasemapId) || cartoStyle;
+const initialBasemap = basemapOptions.find((s) => s.id === openingBasemapId) || cartoStyle;
 const initialStyle = initialBasemap.style || initialBasemap.url || cartoStyle.style;
 
 // the layers of a basemap style that draw an icon or a pattern from its
@@ -1271,13 +1300,11 @@ function contributePortalMarkup(decision, idPrefix) {
   return `<span id="${idPrefix}-note" class="shell-panel-note" role="note">Zoom to a country to send evidence to the project.</span>`;
 }
 // the openstreetmap route for a view ({ zoom, lat, lng }, already rounded
-// for links): the editor on a computer, the view's map page on a phone
+// for links): the view's map page on every device. no route opens the
+// openstreetmap editor: contributors correct a record through the project
 function contributeOsmRouteMarkup(view, isMobile) {
   const at = `${view.zoom}/${view.lat}/${view.lng}`;
-  if (isMobile) {
-    return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>View on OpenStreetMap</strong><span>Anyone with an OpenStreetMap account can edit it. Editing works on a computer; this opens the view on openstreetmap.org. Edits reach this map at the next annual audit.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
-  }
-  return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/edit#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>Edit OpenStreetMap yourself</strong><span>Anyone with an OpenStreetMap account can. Edits reach this map at the next annual audit. Opens the OpenStreetMap editor.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
+  return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>View on OpenStreetMap</strong><span>The places on this map come from OpenStreetMap. This opens the same view on openstreetmap.org.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
 }
 let contributeOpener = null;
 // the portal a hand-off goes to for the view now, or "" where none applies
@@ -1857,47 +1884,48 @@ function placeActionsHtml(props, coords, opts = {}) {
     return parts.length ? `<div class="popup-actions">${parts.join("")}</div>` : "";
   }
   if (opts.compact) return placeMoreActionsHtml(props, latFixed, lngFixed, opts);
-  // a desktop card: Directions and the correction route in view, the other
-  // services, the editor, the coordinates and Share under one "More"
-  parts.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
+  // a desktop card: Street View (in the card, where the card has room for
+  // it) and the correction route in view; Directions, the record on
+  // openstreetmap, the coordinates and Share under one "More". no card links
+  // to the openstreetmap editor: contributors correct a record here
+  parts.push(opts.streetViewPanel
+    ? `<button type="button" class="sv-toggle" aria-expanded="false" aria-controls="${opts.streetViewPanel}">Street View</button>`
+    : `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`);
   if (opts.revise) parts.push(reviseLinkHtml(opts.name, latFixed, lngFixed, props));
   const more = [];
-  more.push(opts.streetViewPanel
-    ? `<button type="button" class="sv-toggle" aria-expanded="false" aria-controls="${opts.streetViewPanel}">Load Google Street View</button>`
-    : `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`);
+  more.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
   const osm = opts.osmHref !== undefined ? opts.osmHref : osmLinkHref(props, latFixed, lngFixed);
   if (osm) more.push(`<a href="${escText(osm)}" target="_blank" rel="noopener">Open in OpenStreetMap${LINK_OUT}</a>`);
-  more.push(osmEditLinkHtml(props, TOUCH_ONLY));
   if (opts.copy) more.push(`<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>`);
   more.push(placeShareButtonHtml(props));
   return `<div class="popup-actions">${parts.join("")}</div>` +
-    `<details class="card-more"><summary>More<span class="card-more-what">Street View, OpenStreetMap, Share</span></summary><div class="popup-actions">${more.filter(Boolean).join("")}</div></details>`;
+    `<details class="card-more"><summary>More<span class="card-more-what">Directions, OpenStreetMap, Share</span></summary><div class="popup-actions">${more.filter(Boolean).join("")}</div></details>`;
 }
-// a phone's card keeps its facts and ways on in reach: Directions beside
-// "Next nearest" in its first row, the correction route on its own row, and
-// the other outside services (street view, the record on openstreetmap) with
-// Share under one "More" row. a phone gets no link to the openstreetmap editor
+// a phone's card keeps its facts and ways on in reach: Street View (google's
+// own page) beside "Next nearest" in its first row, the correction route on
+// its own row, and the other outside services (directions, the record on
+// openstreetmap) with Share under one "More" row. no link to the editor
 function placeMoreActionsHtml(props, latFixed, lngFixed, opts = {}) {
   const more = [];
-  more.push(opts.streetViewPanel
-    ? `<button type="button" class="sv-toggle" aria-expanded="false" aria-controls="${opts.streetViewPanel}">Load Google Street View</button>`
-    : `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`);
+  more.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
   const osm = opts.osmHref !== undefined ? opts.osmHref : osmLinkHref(props, latFixed, lngFixed);
   if (osm) more.push(`<a href="${escText(osm)}" target="_blank" rel="noopener">View on OpenStreetMap${LINK_OUT}</a>`);
   more.push(placeShareButtonHtml(props));
   const revise = opts.revise ? reviseLinkHtml(opts.name, latFixed, lngFixed, props) : "";
   return (revise ? `<div class="popup-actions card-revise">${revise}</div>` : "") +
-    `<details class="card-more"><summary>More<span class="card-more-what">Street View, OpenStreetMap, Share</span></summary><div class="popup-actions">${more.filter(Boolean).join("")}</div></details>`;
+    `<details class="card-more"><summary>More<span class="card-more-what">Directions, OpenStreetMap, Share</span></summary><div class="popup-actions">${more.filter(Boolean).join("")}</div></details>`;
 }
 // a phone card's first row: the way on to the next nearest place and, for a
-// precisely located place, Directions beside it. onward is the html of the
-// card's ways on (or ""); coords is [lng, lat], or null for no Directions
+// precisely located place, Street View (google's page) beside it. onward is
+// the html of the card's ways on (or ""); coords is [lng, lat], or null for
+// no Street View. the link keeps the card-directions class, whose style is
+// the first row's outside link
 function cardFirstRowHtml(onward, coords) {
-  const directions = Array.isArray(coords)
-    ? `<a class="card-directions" href="${escText(directionsUrl(coords[1].toFixed(6), coords[0].toFixed(6)))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`
+  const streetView = Array.isArray(coords)
+    ? `<a class="card-directions card-streetview" href="${escText(streetViewPageUrl(coords[1].toFixed(6), coords[0].toFixed(6)))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`
     : "";
-  if (!onward && !directions) return "";
-  return `<div class="card-first-row">${onward || ""}${directions}</div>`;
+  if (!onward && !streetView) return "";
+  return `<div class="card-first-row">${onward || ""}${streetView}</div>`;
 }
 // "Share": a link that reopens this card, for a place with an openstreetmap
 // identity only
@@ -2806,7 +2834,7 @@ function initBasemapSelect() {
     option.textContent = style.label;
     basemapSelect.appendChild(option);
   });
-  basemapSelect.value = defaultBasemapId;
+  basemapSelect.value = openingBasemapId;
   // No need to setStyle here; initial style is already chosen above.
   basemapSelect.addEventListener("change", (event) => {
     const selected = basemapOptions.find((style) => style.id === event.target.value);
@@ -2886,20 +2914,8 @@ function coordsFromFeature(feature, fallbackLngLat) {
 // origin, by the contributor portal or the map's own sign-in page, loads the
 // panel module once the map is idle. signed out, nothing more loads and no
 // request is made; the card and its links stay as they are
-// development switch: the panels, the map's sign-in control and every backend
-// call stay inert unless the configured backend is the evidence kit's
-// loopback backend (the kit's server rewrites this address in the copy it
-// serves) or a backend named in POW_PANEL_BACKENDS. the committed list is
-// empty, and the live backend is refused even when listed. on cloudflare's
-// branch preview hosts alone (one label under places-of-worship.pages.dev)
-// the panel uses the preview backend, which holds synthetic places only;
-// every other host, religionmap.org included, keeps the committed backend
-const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
-const POW_PANEL_BACKENDS = [];
-// a branch alias host only: one label under places-of-worship.pages.dev that
-// is not an eight-hex deployment hash (cloudflare gives every deployment,
-// production included, such a hash host)
-const POW_PANEL_PREVIEW = { backend: "https://bold-fly-61.convex.cloud", host: /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/ };
+// (the development switch, POW_PANEL_BACKEND and the preview host, sit
+// above the basemaps, which read the saved session before the first style)
 // the session the map's panel keeps: on a branch preview host, its own key,
 // which the contributor portals (powConvexAuth:v1) never read, so a preview
 // token never reaches a portal page and the portals open signed out there
@@ -2924,7 +2940,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213l", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261211a", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
@@ -3012,7 +3028,10 @@ function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   // there; a move by hand afterwards carries it with the map as before
   const reclamp = (event) => {
     if (event && event.originalEvent) return;
-    if (popup.isOpen()) clampPopupToViewport(popup);
+    if (!popup.isOpen()) return;
+    clampPopupToViewport(popup);
+    // a card moved by hand holds the place the clamp gave it
+    if (cardContent && typeof cardContent._powRepin === "function") cardContent._powRepin();
   };
   const onResize = () => reclamp();
   const watchesResize = typeof window !== "undefined" && typeof window.addEventListener === "function";
@@ -3124,6 +3143,33 @@ function makePopupDraggable(popup) {
   // the pinned label's timer can remove the popup mid-drag: end the
   // gesture and restore the page then too
   popup.on("close", abortDrag);
+  // a dragged card stays where it was put on the screen while the map moves
+  // under it (a pan, a zoom, a change of backdrop), so a contributor can look
+  // round the map while working in its form; an undragged card follows its
+  // place as before
+  let pinned = null;
+  const holdPlace = () => {
+    if (!pinned || !popup.isOpen()) return;
+    const r = content.getBoundingClientRect();
+    const dx = pinned.left - r.left, dy = pinned.top - r.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    const base = resolvePopupOffset(popup);
+    popup.setOffset([base.x + dx, base.y + dy]);
+  };
+  // a card moved for another reason (kept on the screen as it grows) holds
+  // its new place from then on
+  content._powRepin = () => {
+    if (!pinned) return;
+    const r = content.getBoundingClientRect();
+    pinned = { left: r.left, top: r.top };
+  };
+  if (typeof map !== "undefined" && map && typeof map.on === "function") {
+    map.on("move", holdPlace);
+    popup.on("close", () => { if (typeof map.off === "function") map.off("move", holdPlace); });
+  }
+  // the room a drag may use: the card stays on the screen, its whole width
+  // and, where it fits, its whole height (its header always)
+  let room = null;
   content.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     const t = e.target;
@@ -3132,6 +3178,10 @@ function makePopupDraggable(popup) {
     if (t.closest("a, button, select, input, textarea, .streetview")) return;
     // a finger in a card's body scrolls it; the title row still drags
     if (e.pointerType === "touch" && t.closest(".card-scroll")) return;
+    // a signed-in card on a phone is a sheet, and a card in Focus fills the
+    // screen: neither moves
+    if (el.classList.contains("pow-focus")) return;
+    if (document.body.classList.contains("pow-signed-in") && typeof IS_MOBILE !== "undefined" && IS_MOBILE) return;
     // finger jitter overshoots the mouse threshold, so touch gets more slack
     dragThreshold = e.pointerType === "touch" ? 10 : 4;
     startX = e.clientX; startY = e.clientY;
@@ -3156,12 +3206,27 @@ function makePopupDraggable(popup) {
       const base = resolvePopupOffset(popup);
       baseX = base.x; baseY = base.y;
       document.body.style.userSelect = "none";
+      // the same room the card is kept in as it opens and grows (between
+      // the top and bottom chrome), so a drag and that clamp agree
+      const r = content.getBoundingClientRect();
+      const safe = typeof chromeSafeRect === "function" ? chromeSafeRect(12) : { left: 8, top: 8, right: window.innerWidth - 8, bottom: window.innerHeight - 8 };
+      const tall = Math.min(r.height, safe.bottom - safe.top);
+      room = {
+        minX: safe.left - r.left,
+        maxX: Math.max(safe.left - r.left, r.width <= safe.right - safe.left ? safe.right - r.right : safe.left - r.left),
+        minY: safe.top - r.top,
+        maxY: Math.max(safe.top - r.top, safe.bottom - tall - r.top),
+      };
     }
-    popup.setOffset([baseX + dx, baseY + dy]);
+    const cx = room ? Math.min(Math.max(dx, room.minX), room.maxX) : dx;
+    const cy = room ? Math.min(Math.max(dy, room.minY), room.maxY) : dy;
+    popup.setOffset([baseX + cx, baseY + cy]);
   });
   content.addEventListener("pointerup", (e) => {
     if (!dragging || e.pointerId !== pointerId) return;
     if (moved) {
+      const r = content.getBoundingClientRect();
+      pinned = { left: r.left, top: r.top };
       suppressClick = true; // a real drag: swallow the click it fires
       // a mouse drag fires its trailing click at once, but a touch or pen
       // drag fires none at all — disarm shortly after, or the stale flag
@@ -3387,8 +3452,10 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
   toggle.addEventListener("click", () => {
     const open = pane.hidden;
     pane.hidden = !open;
+    const fallback = pane.nextElementSibling;
+    if (fallback && fallback.classList.contains("sv-fallback")) fallback.hidden = !open;
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    toggle.textContent = open ? "Hide Street View" : "Load Google Street View";
+    toggle.textContent = open ? "Hide Street View" : "Street View";
     if (open && !svStarted) {
       svStarted = true;
       startStreetView();
@@ -3453,6 +3520,15 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     pane.textContent = "";
     pane.appendChild(frame);
     attachResizeHandle(pane, frame);
+    // google's embed answers with its own error page where its key does not
+    // allow this address, which this page cannot detect: google's own street
+    // view page is always one tap away beside it
+    if (!pane.nextElementSibling || !pane.nextElementSibling.classList.contains("sv-fallback")) {
+      const fallback = document.createElement("div");
+      fallback.className = "popup-actions sv-fallback";
+      fallback.innerHTML = `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Open in Google${LINK_TO_GOOGLE}</a>`;
+      pane.after(fallback);
+    }
   }
 }
 

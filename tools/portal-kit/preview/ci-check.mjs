@@ -5,15 +5,22 @@
 // run, so a step that only counted failures would pass on a run that tested
 // nothing; this check fails it instead.
 //
-//   node tools/portal-kit/preview/ci-check.mjs ENGINE=TAPFILE [ENGINE=TAPFILE ...]
+//   node tools/portal-kit/preview/ci-check.mjs [--suite preview|batch-review] ENGINE=TAPFILE [ENGINE=TAPFILE ...]
+//
+// the batch-review suite (round 1 of the batch-review climb, p4): the panel's
+// browser tests, titled by their acceptance criterion (a1 to a7), each run
+// and passed in every engine named, none skipped
 import { existsSync, readFileSync } from "node:fs";
 
 // the tests each engine's pass must run: no fallback to the portals' key on a
 // preview host and no attempt on the live backend (q1, a2) at both sizes, the
 // controls that see an attempt, the preview route's refusals, and the try-it
 // steps and the hosted no-fallback check (with its control) on a simulated
-// branch preview
-export function requiredTests(engine) {
+// branch preview, and the batch review's queued save (p7, round 2 of the
+// batch-review climb)
+export function requiredTests(engine, suite = "preview") {
+  if (suite === "batch-review") return BATCH_REVIEW_CRITERIA.map((c) => `${c} `);
+  if (suite !== "preview") throw new Error(`unknown suite: ${suite}`);
   return [
     `q1 (${engine}, laptop): `,
     `q1 (${engine}, 375 px): `,
@@ -27,7 +34,22 @@ export function requiredTests(engine) {
     `p5 (a4): the try-it steps find their change on a card already holding three open changes (${engine})`,
     `p6: the hosted no-fallback check at laptop and 375 px on a simulated branch preview (${engine})`,
     `p6 control (${engine}, laptop): `,
+    `p7: two decisions, the second made while the first's save is held 800 ms, both reach History once without further input (${engine})`,
   ];
+}
+
+// the batch-review panel's criteria: each engine's pass holds at least one
+// test whose title opens with the criterion, alone or in a list, as
+// "a3 (chromium): ...", "a1 and a2 (webkit): ..." or "a4, a5 and a6 ...",
+// case aside
+// round 3 added c1 to c10 (batch-review-r3.node-test.mjs), round 4 d1 to d5
+// (batch-review-r4.node-test.mjs), round 5 e1 to e7, the Focus switch
+// (batch-review-r5.node-test.mjs), and s1 to s4 the backdrop at sign-in
+// (batch-review-satellite-sign-in.node-test.mjs)
+export const BATCH_REVIEW_CRITERIA = Object.freeze(["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15", "a16", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "d1", "d2", "d3", "d4", "d5", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "s1", "s2", "s3", "s4"]);
+export function criteriaOf(title) {
+  const lead = /^\s*([acdes]\d+(?:\s*(?:,|and|&)\s*[acdes]\d+)*)(?![0-9])\b/i.exec(title);
+  return lead ? lead[1].toLowerCase().split(/\s*(?:,|and|&)\s*/) : [];
 }
 
 // reads one pass's tap text: each test's outcome by name
@@ -42,32 +64,35 @@ export function readTap(text) {
 }
 
 // the problems with one engine's pass; none means it passes
-export function checkPass(engine, text) {
+export function checkPass(engine, text, suite = "preview") {
   const tests = readTap(text);
   const problems = [];
   for (const t of tests) {
     if (t.skipped) problems.push(`${engine}: skipped: ${t.name}`);
     else if (!t.ok) problems.push(`${engine}: failed: ${t.name}`);
   }
-  for (const wanted of requiredTests(engine)) {
-    const found = tests.filter((t) => t.name.startsWith(wanted));
+  for (const wanted of requiredTests(engine, suite)) {
+    const found = suite === "batch-review" ? tests.filter((t) => criteriaOf(t.name).includes(wanted.trim())) : tests.filter((t) => t.name.startsWith(wanted));
     if (!found.length) problems.push(`${engine}: not run: ${wanted.trim()}`);
   }
   return problems;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const pairs = process.argv.slice(2).map((a) => a.split("="));
-  if (!pairs.length || pairs.some((p) => p.length !== 2)) {
-    console.error("usage: ci-check.mjs ENGINE=TAPFILE [ENGINE=TAPFILE ...]");
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--suite");
+  const suite = at >= 0 ? args[at + 1] : "preview";
+  const pairs = args.filter((a, i) => at < 0 || (i !== at && i !== at + 1)).map((a) => a.split("="));
+  if (!pairs.length || pairs.some((p) => p.length !== 2) || !["preview", "batch-review"].includes(suite)) {
+    console.error("usage: ci-check.mjs [--suite preview|batch-review] ENGINE=TAPFILE [ENGINE=TAPFILE ...]");
     process.exit(2);
   }
   const problems = [];
   for (const [engine, path] of pairs) {
     if (!existsSync(path)) problems.push(`${engine}: no tap file at ${path}`);
-    else problems.push(...checkPass(engine, readFileSync(path, "utf8")));
+    else problems.push(...checkPass(engine, readFileSync(path, "utf8"), suite));
   }
-  for (const p of problems) console.error(`preview tests: ${p}`);
+  for (const p of problems) console.error(`${suite} tests: ${p}`);
   if (problems.length) process.exit(1);
-  console.log(`preview tests: every preview test ran and passed in ${pairs.map((p) => p[0]).join(" and ")}, none skipped`);
+  console.log(`${suite} tests: every ${suite} test ran and passed in ${pairs.map((p) => p[0]).join(" and ")}, none skipped`);
 }

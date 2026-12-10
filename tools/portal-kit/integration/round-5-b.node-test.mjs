@@ -81,13 +81,20 @@ async function accepted(args = {}) {
 }
 
 // a point in New Zealand far from every other test's points: each call a new
-// 0.01-degree cell, so nothing lies within 50 m of it
+// cell (about 120 m by 310 m), so nothing lies within 50 m of it. the band
+// -45.002 to -46.0 and 168.6 to 169.5 (apart from round 3's points) is split
+// into five strips of 45 cell columns, one for each suite that draws points
+// here (0 the scale release, 1 repair r5, 2 round 4, 3 round 5 b, 4 repair
+// r4), so two suites never share a cell; within a strip a run starts at a
+// random cell
+const SUITE_STRIP = 3; // round 5 b
+const STRIP_CELLS = 900 * 45;
 let cellSeq = 0;
-const runBase = Math.floor(Math.random() * 200);
+const runBase = Math.floor(Math.random() * STRIP_CELLS);
 function here() {
   cellSeq += 1;
-  // inland southland and otago, -45.0 to -46.0 and 168.6 to 169.5, apart from round 3's points
-  return { lat: -45.0 - ((runBase * 1000 + cellSeq) % 900) * 0.0011 - Math.random() * 0.0002, lon: 168.6 + (Math.floor((runBase * 1000 + cellSeq) / 900) % 225) * 0.004 + Math.random() * 0.0002 };
+  const cell = (runBase + cellSeq) % STRIP_CELLS;
+  return { lat: -45.002 - (cell % 900) * 0.0011 - Math.random() * 0.0002, lon: 168.6 + (SUITE_STRIP * 45 + Math.floor(cell / 900)) * 0.004 + Math.random() * 0.0002 };
 }
 async function signedOffSource(source) {
   const licence = "CC BY 4.0";
@@ -307,3 +314,97 @@ test("a1 (backend): a contributor reads their own page: counts with the denomina
   await assert.rejects(call(null, "query", "placeChanges:contributorPage", {}), /./, "signed out: refused");
 });
 
+test("a1 (backend): a contributor turns sharing off, and back on: from then on another contributor sees their changes as by \"a contributor\", reviewers and the lead still see the pseudonym, the author sees their own, and no other account can change the choice", { skip }, async () => {
+  // the author here is the reviewer account (a reviewer may propose), so the
+  // kit's contributor account can read as another contributor; then the
+  // contributor account is the author, read by the reviewer and the lead
+  const rev = await key("kit-reviewer");
+  const ra = await key("kit-ra");
+  const placeKey = osmKey();
+  const p = await propose("kit-reviewer", { placeKey, proposal: [entry("tradition", "christian")] });
+  // released, so another contributor can read it
+  await call("kit-lead", "mutation", "placeChanges:decide", { serial: p.serial, outcome: "accepted", note: "" });
+  await call("kit-lead", "mutation", "placeChanges:release", { serial: p.serial, note: "" });
+  const authorFor = async (who, key = placeKey, serial = p.serial) => (await call(who, "query", "placeChanges:forPlace", { placeKey: key })).changes.find((c) => c.serial === serial).author;
+  const counted = async (who) => (await call(who, "query", "placeChanges:contributorCounts", {})).contributors.map((c) => c.pseudonym);
+  try {
+    // on
+    assert.equal(await authorFor("kit-ra"), rev);
+    // off: the owner's own call
+    assert.equal((await call("kit-reviewer", "mutation", "placeChanges:setContributorDisplay", { display: "hidden" })).display, "hidden");
+    assert.equal(await authorFor("kit-ra"), "a contributor", "another contributor sees \"a contributor\"");
+    assert.equal(JSON.stringify(await call("kit-ra", "query", "placeChanges:forPlace", { placeKey })).includes(rev), false, "the pseudonym is nowhere in another contributor's read of the place");
+    assert.equal(await authorFor("kit-lead"), rev, "the lead still sees who made the change");
+    assert.equal(await authorFor("kit-reviewer"), rev, "the author still sees their own pseudonym");
+    await assert.rejects(call(null, "query", "placeChanges:forPlace", { placeKey }), /./, "signed out: no read names the author");
+    // no other account can change it, in either direction
+    await assert.rejects(call("kit-ra", "mutation", "placeChanges:setContributorDisplay", { expectedUserKey: rev, display: "shown" }), /./, "a contributor cannot speak for another");
+    await assert.rejects(call("kit-lead", "mutation", "placeChanges:setContributorDisplay", { expectedUserKey: rev, display: "shown" }), /./, "nor can the lead");
+    await assert.rejects(call(null, "mutation", "placeChanges:setContributorDisplay", { expectedUserKey: rev, display: "shown" }), /./, "nor a signed-out caller");
+    assert.equal((await call("kit-reviewer", "query", "placeChanges:contributorPage", {})).display, "hidden");
+    // on again
+    assert.equal((await call("kit-reviewer", "mutation", "placeChanges:setContributorDisplay", { display: "shown" })).display, "shown");
+    assert.equal(await authorFor("kit-ra"), rev, "turned back on, the pseudonym shows again");
+    // the contributor account hides: the reviewer and the lead still see it, on cards and in the counts
+    const q = osmKey();
+    const mine = await propose("kit-ra", { placeKey: q, proposal: [entry("tradition", "christian")] });
+    assert.equal((await call("kit-ra", "mutation", "placeChanges:setContributorDisplay", { display: "hidden" })).display, "hidden");
+    assert.equal(await authorFor("kit-reviewer", q, mine.serial), ra, "a reviewer still sees who made the change");
+    assert.equal(await authorFor("kit-lead", q, mine.serial), ra, "so does the lead");
+    assert.ok((await counted("kit-lead")).includes(ra), "and in the contributor counts");
+    assert.equal(await authorFor("kit-ra", q, mine.serial), ra, "the author sees their own");
+  } finally {
+    await call("kit-reviewer", "mutation", "placeChanges:setContributorDisplay", { display: "shown" });
+    await call("kit-ra", "mutation", "placeChanges:setContributorDisplay", { display: "shown" });
+  }
+});
+
+test("a1 (backend): with sharing off, reviewers, the lead and the service account still see the author in a change's record and a place's history, another contributor sees \"a contributor\" in the history, portal work too, and a release bundle frozen from then on carries no pseudonym and verifies; a bundle frozen before keeps it", { skip, timeout: 300000 }, async () => {
+  const ra = await key("kit-ra");
+  const rev = await key("kit-reviewer");
+  // released while sharing is on: its bundle is frozen with the pseudonym
+  const before = await accepted();
+  const early = await call("kit-lead", "mutation", "placeChanges:release", { serial: before, note: "" });
+  const open = await accepted();
+  try {
+    assert.equal((await call("kit-ra", "mutation", "placeChanges:setContributorDisplay", { display: "hidden" })).display, "hidden");
+    // the change's record, as reviewer, lead and service read it: the author is named
+    for (const who of ["kit-reviewer", "kit-lead", "kit-service"]) {
+      const record = await call(who, "query", "placeChanges:record", { serial: open });
+      assert.equal(record.author.contributor_id, ra, who);
+      assert.ok(record.events.some((e) => e.action === "opened" && e.actor === ra), who);
+    }
+    // a place's history with portal work by the author (the kit's portal task there was claimed and submitted by kit-ra)
+    const portalOf = async (who) => (await call(who, "query", "placeChanges:history", { placeKey: "osm:w990000111" })).entries.find((e) => e.origin === "portal");
+    for (const who of ["kit-reviewer", "kit-lead", "kit-ra"]) {
+      assert.ok((await portalOf(who)).events.some((e) => e.kind === "submitted_for_review" && e.by === ra), who + " sees the author in the history");
+    }
+    // another contributor: the reviewer account as author of a released change, read by the contributor account
+    const hidden = await propose("kit-reviewer", { placeKey: osmKey(), proposal: [entry("tradition", "christian")] });
+    await call("kit-lead", "mutation", "placeChanges:decide", { serial: hidden.serial, outcome: "accepted", note: "" });
+    assert.equal((await call("kit-reviewer", "mutation", "placeChanges:setContributorDisplay", { display: "hidden" })).display, "hidden");
+    await call("kit-lead", "mutation", "placeChanges:release", { serial: hidden.serial, note: "" });
+    const seen = await call("kit-ra", "query", "placeChanges:history", { placeKey: hidden.place_key });
+    const entryOf = seen.entries.find((e) => e.serial === hidden.serial);
+    assert.equal(entryOf.author, "a contributor", "another contributor sees \"a contributor\" in the history");
+    assert.ok(entryOf.events.some((e) => e.kind === "opened" && e.by === "a contributor"));
+    assert.equal(JSON.stringify(seen).includes(rev), false, "the pseudonym is nowhere in another contributor's history");
+    assert.equal((await call("kit-lead", "query", "placeChanges:history", { placeKey: hidden.place_key })).entries.find((e) => e.serial === hidden.serial).author, rev, "the lead sees the author");
+    // a bundle frozen now names "a contributor", as author and on the author's events, and verifies
+    const late = await call("kit-lead", "mutation", "placeChanges:release", { serial: open, note: "" });
+    const { bundle, rows, text } = await bundleOf(late.bundle_id);
+    const row = rows.find((r) => r.change_serial === open);
+    assert.equal(row.author, "a contributor");
+    assert.ok(row.events.some((e) => e.kind === "opened" && e.by === "a contributor"));
+    assert.ok(row.events.some((e) => e.kind === "accepted" && e.by !== "a contributor"), "the reviewer's decision keeps its name");
+    assert.equal(text.includes(ra), false, "the pseudonym is nowhere in the new bundle");
+    const verdict = powExportVerify(materialiseBundle(bundle).dir);
+    assert.equal(verdict.valid, true, JSON.stringify(verdict.errors));
+    // the bundle frozen before is unchanged
+    const earlier = await bundleOf(early.bundle_id);
+    assert.equal(earlier.rows.find((r) => r.change_serial === before).author, ra, "a bundle frozen before the choice keeps the pseudonym");
+  } finally {
+    await call("kit-ra", "mutation", "placeChanges:setContributorDisplay", { display: "shown" });
+    await call("kit-reviewer", "mutation", "placeChanges:setContributorDisplay", { display: "shown" });
+  }
+});

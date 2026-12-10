@@ -74,6 +74,9 @@ export function startServer({ root, port = 8000, targets, onRequest = () => {}, 
       }
       path = join(path, "index.html");
     }
+    // an html page at its extensionless address, as cloudflare pages serves it
+    // (the preview's workos callback is sent there)
+    if (!existsSync(path) && !extname(path) && existsSync(`${path}.html`)) path = `${path}.html`;
     if (!existsSync(path) || !statSync(path).isFile()) {
       res.writeHead(404, { "content-type": "text/plain" }).end("not found");
       onRequest({ path: url.pathname, status: 404, bytes: 0 });

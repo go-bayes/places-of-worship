@@ -173,6 +173,8 @@ for (const engine of ENGINES) {
       if (ax) assert.deepEqual(ax.violations, [], `axe: ${JSON.stringify(ax.violations)}`);
       // the display choice: hidden, saved by the backend with the account's key
       await press(t, pane.locator('input[name="pow-display"][value="hidden"]'));
+      // turning sharing off asks first, saying what changes
+      await press(t, pane.locator('[data-confirm="hide"] [data-act="hide-yes"]'));
       await pane.locator('.pow-status[data-saved="hidden"]').waitFor({ timeout: 10000 });
       if (!real) {
         assert.equal(sent.length, 1);

@@ -386,6 +386,37 @@ function nameToConfirm(row: Doc<"place_changes">): string[] | null {
 const confirmFirst = (names: readonly string[]): string =>
   `Confirm the name first: "${names.join('", "')}". A reviewer confirms each name a person typed, as its own step, before the change is accepted.`;
 
+// a contributor who hides their pseudonym (their display choice, "hidden")
+// is named "a contributor" from then on to other contributors (the ra role)
+// and to the public: on change cards, in a place's history (portal work
+// too), in the contributor counts, and in release bundles frozen after the
+// choice. reviewers, the lead and the service account still see who made
+// each change, everywhere (cards, queues, a batch's sample, history, a
+// change's record). the author still sees their own pseudonym. the choice is
+// read once per request (loadHidden, in each query that names authors) and
+// kept with the viewer's record; an author is named as before where it was
+// not read. bundles frozen before the choice are left as they are; no hash is
+// of the names a bundle shows (the hashes are of stored account ids, which no
+// bundle carries). a reviewer's or the lead's own decisions, overrides and
+// releases keep the pseudonym: the choice covers authorship only
+export const HIDDEN_AUTHOR = "a contributor";
+const HIDDEN_AUTHORS = new WeakMap<object, Set<string>>();
+async function loadHidden(ctx: QueryCtx | MutationCtx, viewer: Doc<"users">): Promise<void> {
+  // reviewers, the lead and the service account see every author
+  if (canReview(viewer.roles)) { HIDDEN_AUTHORS.set(viewer, new Set()); return; }
+  const rows = await ctx.db.query("place_change_contributors").collect();
+  HIDDEN_AUTHORS.set(viewer, new Set(rows.filter((r) => r.display === "hidden").map((r) => String(r.user_id))));
+}
+// whether one person has turned sharing off (for a read that names one author)
+async function authorHidden(ctx: QueryCtx | MutationCtx, userId: Id<"users">): Promise<boolean> {
+  const pref = await ctx.db.query("place_change_contributors").withIndex("by_user", (q) => q.eq("user_id", userId)).unique();
+  return pref?.display === "hidden";
+}
+function authorName(userId: Id<"users"> | string, viewer: Doc<"users">): string {
+  if (String(userId) === String(viewer._id)) return pseudonymOf(userId);
+  return HIDDEN_AUTHORS.get(viewer)?.has(String(userId)) ? HIDDEN_AUTHOR : pseudonymOf(userId);
+}
+
 function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale | null = null) {
   const checklist = row.checklist as ChecklistEntry[];
   const generalised = row.release?.generalised ?? null;
@@ -423,7 +454,7 @@ function summaryWhole(row: Doc<"place_changes">, viewer: Doc<"users">, checklist
     // a change with a failed check is in no lane until it is fixed or overridden
     lane: hasFailure(checklist) ? null : row.lane,
     base_version: row.base_version,
-    author: pseudonymOf(row.author_user_id),
+    author: authorName(row.author_user_id, viewer),
     author_kind: row.author_kind,
     mine: row.author_user_id === viewer._id,
     basis: row.basis ?? null,
@@ -770,6 +801,7 @@ export const queue = query({
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, DECIDERS);
+    await loadHidden(ctx, user);
     if (args.blocked) return blockedPage(ctx, user, args.cursor ?? null, args.pageSize, !!(args.lane || args.state));
     const states = args.state ? [args.state] : (["open", "accepted"] as const);
     const lanes = args.lane ? [args.lane] : [1, 2, 3];
@@ -835,6 +867,7 @@ async function queueCounts(ctx: QueryCtx, user: Doc<"users">) {
 
 async function blockedPage(ctx: QueryCtx, user: Doc<"users">, cursor: string | null, pageSize: number | undefined, named: boolean) {
   if (named) throw new Error("The blocked list pages on its own: name no lane or state with it.");
+  await loadHidden(ctx, user);
   const size = Math.max(1, Math.min(MAX_PAGE, Math.round(pageSize ?? PAGE_SIZE)));
   let at: { phase: "blocked" | "own"; after: number | null };
   try {
@@ -944,6 +977,7 @@ export const prepareBatch = mutation({
   args: { expectedUserKey: v.string(), lane: v.literal(1), sampleSize: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const user = await requireDecider(ctx, RELEASERS, args.expectedUserKey);
+    await loadHidden(ctx, user);
     const candidates = await batchCandidates(ctx);
     const pinned = candidates.map((c) => c.row);
     const onRules = new Set(candidates.filter((c) => c.signoff).map((c) => c.row.change_serial));
@@ -1247,6 +1281,10 @@ export const batchRelease = query({
 // check notes and the source's verbatim claim stay on the backend
 async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<ReleasedChangeRow> {
   const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", row.change_serial)).collect();
+  // an author who has turned sharing off is "a contributor" in a bundle frozen
+  // from now on, as author and on their own events
+  const hide = await authorHidden(ctx, row.author_user_id);
+  const nameOf = (id: Id<"users">) => (hide && String(id) === String(row.author_user_id) ? HIDDEN_AUTHOR : pseudonymOf(id));
   return publicRow({
     change_serial: row.change_serial,
     place_key: row.place_key,
@@ -1256,7 +1294,7 @@ async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<R
     location: row.location ?? null,
     base_version: row.base_version,
     content_hash: row.content_hash,
-    author: pseudonymOf(row.author_user_id),
+    author: nameOf(row.author_user_id),
     author_kind: row.author_kind,
     proposal: row.proposal as ProposalEntry[],
     source_claim: (row.source_claim as Record<string, unknown> | undefined) ?? null,
@@ -1267,7 +1305,7 @@ async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<R
     ...(row.corrects !== undefined ? { corrects: row.corrects } : {}),
     decision: row.decision ? { outcome: row.decision.outcome, by: pseudonymOf(row.decision.by), at: row.decision.at, decision_hash: row.decision.decision_hash } : null,
     release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, release_hash: row.release.release_hash, ...(row.release.batch_id ? { batch_id: row.release.batch_id } : {}), ...(row.release.generalised ? { generalised: row.release.generalised } : {}) } : null,
-    events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.at, event_hash: e.event_hash })),
+    events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: nameOf(e.actor_user_id), role: e.actor_role, at: e.at, event_hash: e.event_hash })),
     created_at: row.created_at,
     names_cleared: namesConfirmed(row),
     new_place: isNewOrigin(row),
@@ -1317,6 +1355,7 @@ export const forPlace = query({
   args: { placeKey: v.string() },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, SIGNED_IN);
+    await loadHidden(ctx, user);
     const placeKey = await resolvePlaceKey(ctx, args.placeKey, false);
     const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", placeKey)).collect();
     const reviewer = canReview(user.roles);
@@ -1344,6 +1383,11 @@ export const forPlace = query({
 const TERMINAL_TASK = ["rejected", "exported", "pi_accepted", "cancelled", "superseded"];
 // portal work that counts as accepted or released in a place's history
 const PORTAL_DONE: Record<string, "accepted" | "released"> = { reviewed: "accepted", pi_accepted: "accepted", exported: "released" };
+// a portal task's events that are the contributor's own work (as the author
+// of a change): a contributor who has turned sharing off is "a contributor"
+// on these to other contributors; a reviewer's or the lead's events keep
+// their pseudonym
+const PORTAL_CONTRIBUTING: ReadonlySet<string> = new Set(["claimed", "unclaimed", "draft_saved", "row_copied", "skipped", "submitted_for_review", "submitted_unresolved_note", "provisionally_closed", "note_added", "draft_withdrawn", "comment_provided"]);
 
 async function portalTasksFor(ctx: QueryCtx, placeKey: string): Promise<Doc<"tasks">[]> {
   const osm = /^osm:([nwr])([1-9][0-9]*)$/.exec(placeKey);
@@ -1366,12 +1410,13 @@ export const history = query({
   args: { placeKey: v.string() },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, SIGNED_IN);
+    await loadHidden(ctx, user);
     const placeKey = await resolvePlaceKey(ctx, args.placeKey, false);
     const rows = (await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", placeKey)).collect()).filter((r) => r.state === "released");
     const entries: Array<{ origin: "change" | "portal"; at: number; [k: string]: unknown }> = [];
     for (const r of rows) {
       const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", r.change_serial)).collect();
-      entries.push({ origin: "change", ...summary(r, user), at: r.release!.at, events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.at })) });
+      entries.push({ origin: "change", ...summary(r, user), at: r.release!.at, events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: e.actor_user_id === r.author_user_id ? authorName(e.actor_user_id, user) : pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.at })) });
     }
     for (const t of await portalTasksFor(ctx, placeKey)) {
       const state = PORTAL_DONE[String(t.status)];
@@ -1383,7 +1428,7 @@ export const history = query({
         state,
         at: t.last_event_at ?? t.updated_at,
         summary: `${t.name}: portal work ${state === "released" ? "exported" : "accepted"}`,
-        events: events.map((e) => ({ kind: e.event_type, by: pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.occurred_at })),
+        events: events.map((e) => ({ kind: e.event_type, by: PORTAL_CONTRIBUTING.has(e.event_type) ? authorName(e.actor_user_id, user) : pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.occurred_at })),
       });
     }
     entries.sort((a, b) => a.at - b.at);
@@ -1491,6 +1536,7 @@ export const record = query({
     if (!canReview(user.roles) && row.author_user_id !== user._id) throw new Error("Project role does not permit this action.");
     const events = (await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", row.change_serial)).collect()).sort((a, b) => a.at - b.at);
     const batch = row.release?.batch_id ? await ctx.db.query("place_change_releases").withIndex("by_batch_id", (q) => q.eq("batch_id", row.release!.batch_id!)).unique() : null;
+    // its readers (reviewers, the lead, the service account, the author) see the author
     return toChangeRecord(row, events, batch?.released?.serials.length ?? batch?.pinned.length ?? 1);
   },
 });
@@ -1619,6 +1665,7 @@ export const contributorCounts = query({
   args: { mine: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, SIGNED_IN);
+    await loadHidden(ctx, user);
     // read from each author's counter rows ("author:<id>:<measure>"), moved with
     // every change, so the counts cost the same at any number of changes
     const prefix = canReview(user.roles) && !args.mine ? "author:" : `author:${String(user._id)}:`;
@@ -1639,7 +1686,7 @@ export const contributorCounts = query({
       // a lane-3 change the lead withheld was not judged wrong: counted in neither
       const declined = t.declined ?? 0;
       contributors.push({
-        pseudonym: pseudonymOf(author),
+        pseudonym: authorName(author, user),
         author_kind: first?.author_kind ?? "ra",
         proposed: t.proposed,
         accepted,

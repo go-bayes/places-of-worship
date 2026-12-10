@@ -99,19 +99,20 @@ export function addPreviewToOverlay(overlay, jwks) {
 
 // the overlay for the hosted preview: convex/ from the checkout, the
 // preview route and issuer, the kit's seed, and no loopback issuer
-export function preparePreviewOverlay(root, jwks) {
-  rmSync(PREVIEW_OVERLAY, { recursive: true, force: true });
-  mkdirSync(PREVIEW_OVERLAY, { recursive: true });
-  cpSync(join(root, "convex"), join(PREVIEW_OVERLAY, "convex"), { recursive: true });
-  cpSync(join(KIT_DIR, "backend", "kitSeed.ts"), join(PREVIEW_OVERLAY, "convex", "kitSeed.ts"));
-  addPreviewToOverlay(PREVIEW_OVERLAY, jwks);
-  for (const name of ["package.json", "convex.json", "tsconfig.json"]) cpSync(join(root, name), join(PREVIEW_OVERLAY, name));
-  for (const name of ["node_modules", "scripts", "apps"]) symlinkSync(join(root, name), join(PREVIEW_OVERLAY, name));
+// (a dry run or a test prepares it in a directory of its own)
+export function preparePreviewOverlay(root, jwks, overlay = PREVIEW_OVERLAY) {
+  rmSync(overlay, { recursive: true, force: true });
+  mkdirSync(overlay, { recursive: true });
+  cpSync(join(root, "convex"), join(overlay, "convex"), { recursive: true });
+  cpSync(join(KIT_DIR, "backend", "kitSeed.ts"), join(overlay, "convex", "kitSeed.ts"));
+  addPreviewToOverlay(overlay, jwks);
+  for (const name of ["package.json", "convex.json", "tsconfig.json"]) cpSync(join(root, name), join(overlay, name));
+  for (const name of ["node_modules", "scripts", "apps"]) symlinkSync(join(root, name), join(overlay, name));
   // the one place the target is named for `convex dev`, which takes no
   // deployment flag; every other command passes --deployment
-  writeFileSync(join(PREVIEW_OVERLAY, ".env.preview"), `CONVEX_DEPLOYMENT=${PREVIEW.target}\n`);
-  assertOverlayClean(PREVIEW_OVERLAY);
-  return PREVIEW_OVERLAY;
+  writeFileSync(join(overlay, ".env.preview"), `CONVEX_DEPLOYMENT=${PREVIEW.target}\n`);
+  assertOverlayClean(overlay);
+  return overlay;
 }
 
 // nothing in the overlay's own files names the live deployment, except the
@@ -144,15 +145,41 @@ export function checkOutput(text, { mustName = false } = {}) {
 }
 
 // one convex command against the preview, from the overlay directory.
-// `input` goes to stdin (secrets never go on the command line)
-export function previewCli(args, { input, mustName = false } = {}) {
+// `input` goes to stdin (secrets never go on the command line). `spawn`
+// and `env` are there for the tests, which run the guards with a stand-in
+// for the cli; the environment is stripped of the deployment variables
+// whatever is passed. `timeout` ends a streaming command (logs) and keeps
+// what it printed; `allowTimeout` reads that end as success
+export function previewCli(args, { input, mustName = false, spawn = spawnSync, env = process.env, timeout, allowTimeout = false, cwd = PREVIEW_OVERLAY } = {}) {
   if (!args.includes("--deployment") && !args.includes("--env-file")) throw new Error("preview: every command names its target");
   if (args.some((a) => LIVE.test(a))) throw new Error("preview: an argument names the live deployment");
-  const run = spawnSync(join(PREVIEW_OVERLAY, "node_modules", ".bin", "convex"), args, { cwd: PREVIEW_OVERLAY, env: previewEnv(), encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024 });
+  const at = args.indexOf("--deployment");
+  if (at >= 0 && args[at + 1] !== PREVIEW.name) throw new Error(`preview: a command names a deployment other than ${PREVIEW.name}`);
+  const run = spawn(join(cwd, "node_modules", ".bin", "convex"), args, { cwd, env: previewEnv(env), encoding: "utf8", input, maxBuffer: 256 * 1024 * 1024, timeout });
   const out = `${run.stdout || ""}${run.stderr || ""}`;
   checkOutput(out, { mustName });
-  if (run.status !== 0) throw new Error(`preview: convex ${args[0]} failed (${run.status})\n${out.slice(-2000)}`);
+  const timedOut = run.status === null && Boolean(timeout);
+  if (run.status !== 0 && !(timedOut && allowTimeout)) throw new Error(`preview: convex ${args[0]} failed (${run.status})\n${out.slice(-2000)}`);
   return out;
+}
+
+// the sign-in settings of the preview (round 1 of the batch-review climb,
+// p1): the Staging client's id and the reviewers' organisation come from the
+// environment the lead supplies when deploying, never from this repository;
+// workos sign-in is switched on with them. a missing or malformed value stops
+// the deploy before anything is run
+export const WORKOS_INPUTS = Object.freeze({ clientId: "POW_PREVIEW_WORKOS_CLIENT_ID", organisationId: "POW_PREVIEW_REVIEWERS_ORG_ID" });
+export function workosSettings(env = process.env) {
+  const clientId = String(env[WORKOS_INPUTS.clientId] || "").trim();
+  const organisationId = String(env[WORKOS_INPUTS.organisationId] || "").trim();
+  const missing = [[WORKOS_INPUTS.clientId, clientId], [WORKOS_INPUTS.organisationId, organisationId]].filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length) {
+    throw new Error(`preview: set ${missing.join(" and ")} before deploying (the Staging WorkOS client id and the reviewers' organisation id, from the WorkOS dashboard); nothing was run`);
+  }
+  const shaped = (value, prefix) => new RegExp(`^${prefix}_[0-9A-Za-z]{10,40}$`).test(value) && !/placeholder|example|changeme|xxxx/i.test(value);
+  if (!shaped(clientId, "client")) throw new Error(`preview: ${WORKOS_INPUTS.clientId} is not a WorkOS client id (client_ followed by its identifier); nothing was run`);
+  if (!shaped(organisationId, "org")) throw new Error(`preview: ${WORKOS_INPUTS.organisationId} is not a WorkOS organisation id (org_ followed by its identifier); nothing was run`);
+  return { WORKOS_CLIENT_ID: clientId, POW_AUTH_WORKOS: "1", POW_REVIEWERS_ORG_ID: organisationId };
 }
 
 // the kit's seed with the fixture's users keyed to the preview issuer, so a
@@ -185,4 +212,65 @@ export function enableLocalPreview(fixture, key, passphrase) {
   cli(["env", "set", "PREVIEW_PASSPHRASE"], passphrase);
   cli(["env", "set", "PREVIEW_EXTRA_ORIGINS", `${KIT_PREVIEW_ORIGIN},${KIT_PREVIEW_ORIGIN.replace(/^http:/, "https:")}`]);
   return cli(["run", "kitSeed:seed", JSON.stringify(previewSeedPayload(fixture, { tasks: false }))]).trim();
+}
+
+// ---- the batch review's queued saves (round 2 of the batch-review climb, p7) ----
+// shared by timings.mjs and browser/preview-br-queued-save.node-test.mjs. the
+// panel's selectors (apps/global/panel/batch-review.js)
+export const SAVE_DELAY_MS = 800;
+const BR_CARD = ".br-pane article.br-card";
+const BR_EVIDENCE = "#br-evidence";
+const SETTLE_WAIT_MS = 400;
+// a yes on the card shown, with evidence typed first, once the panel's
+// 300 ms settle guard has passed since the card appeared; returns its ref
+async function decideYes(page) {
+  const ref = await page.locator(BR_CARD).first().getAttribute("data-ref");
+  await page.fill(BR_EVIDENCE, "https://example.org/kit-timing evidence line");
+  await page.keyboard.press("Escape");
+  // no answer is taken before the guide shows, and the guard restarts when it paints
+  await page.locator(`${BR_CARD}[data-full="true"]`).first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(SETTLE_WAIT_MS);
+  await page.keyboard.press("y");
+  await page.waitForFunction((was) => document.querySelector(".br-pane article.br-card")?.getAttribute("data-ref") !== was, ref, { polling: 16, timeout: 15000 });
+  return ref;
+}
+// every batchReview:decide held delayMs; a yes, then a yes on the next card
+// while the first is still held. brQueued: the second key to both saved, with
+// no key, click or reload after it (null when they were not both saved within
+// timeoutMs, or when the first was already saved at the second key).
+// brQueuedRefs: the two cards decided
+export async function queuedSaves(page, { delayMs = SAVE_DELAY_MS, timeoutMs = 6000 } = {}) {
+  const held = [];
+  const handler = async (route) => {
+    const body = route.request().postData() || "";
+    if (!/"batchReview:decide"/.test(body)) return route.continue();
+    held.push(Date.now());
+    await new Promise((r) => setTimeout(r, delayMs));
+    return route.continue();
+  };
+  await page.route("**/api/mutation", handler);
+  try {
+    const savedBefore = Number(await page.locator(".br-pane").getAttribute("data-saved") || 0);
+    const first = await decideYes(page);
+    await page.evaluate((target) => {
+      window.__q2 = {};
+      const pane = document.querySelector(".br-pane");
+      document.addEventListener("keydown", (e) => { if (!window.__q2.key) { window.__q2.key = e.timeStamp; window.__q2.savedAtKey = Number(pane.dataset.saved || 0); } }, { capture: true, once: true });
+      new MutationObserver((_, obs) => {
+        if (Number(pane.dataset.saved || 0) >= target && !window.__q2.saved) { window.__q2.saved = performance.now(); obs.disconnect(); }
+      }).observe(pane, { attributes: true, attributeFilter: ["data-saved"] });
+    }, savedBefore + 2);
+    const second = await decideYes(page);
+    let both = null;
+    try {
+      await page.waitForFunction((n) => Number(document.querySelector(".br-pane")?.dataset.saved || 0) >= n, savedBefore + 2, { polling: 16, timeout: timeoutMs });
+      both = await page.evaluate(() => window.__q2.saved - window.__q2.key);
+    } catch {}
+    // the first save must still be held when the second key is pressed, or the run timed no queue
+    const unsavedAtSecond = (await page.evaluate(() => window.__q2.savedAtKey)) === savedBefore;
+    if (!unsavedAtSecond) both = null;
+    return { brQueued: both, brQueuedRefs: [first, second], brQueuedUnsavedAtSecond: unsavedAtSecond, brQueuedHeld: held.length };
+  } finally {
+    await page.unroute("**/api/mutation", handler);
+  }
 }

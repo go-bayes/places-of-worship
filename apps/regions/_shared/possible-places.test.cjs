@@ -280,7 +280,7 @@ function interpolate(expr, z) {
   assert.match(html, /OpenStreetMap maps a church, mosque, temple, synagogue or chapel building here without tagging it as a place of worship, so it may be a former, converted or unconfirmed place, and it is not counted in the totals\./);
   assert.equal((consts.POSSIBLE_KIND_NOTE.match(/\. |\.$/g) || []).length, 1, "one sentence");
   assert.match(html, /href="https:\/\/www\.openstreetmap\.org\/way\/42"[^>]*>Open in OpenStreetMap</, "the osm record itself");
-  assert.match(html, /href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=42"[^>]*>Edit in OSM</, "and the editor at that record");
+  assert.doesNotMatch(html, /Edit in OSM|openstreetmap\.org\/edit/, "and no link to the editor");
   assert.doesNotMatch(html, /Revise this place|popup-revise/);
   assert.match(html, />Street View</);
   assert.doesNotMatch(html, /From you|From pin/, "no distance that assumes a place in use");
@@ -488,7 +488,7 @@ function interactiveMap(rendered, isMobile) {
     requestAnimationFrame: (fn) => fn(),
     setTimeout: (fn) => queued.push(fn),
     basemapSelect: select, basemapOptions: [{ id: "light" }, { id: "satellite", style: {} }],
-    defaultBasemapId: "light", activeBasemapId: "light", setTerrainStateFromBasemap() {},
+    defaultBasemapId: "light", openingBasemapId: "light", activeBasemapId: "light", setTerrainStateFromBasemap() {},
     watchBasemapStyle() {}, maptilerFallbackDone: false,
     updateTerrainToggleAvailability() {}, filtersBootstrapped: false,
     censusState: { enabled: true, year: 2000 }, activeDomainId: "religion", censusPanelOpen: false, censusLayerOff: () => false,
@@ -633,8 +633,7 @@ function interactiveMap(rendered, isMobile) {
     assert.match(lastPopup().html, /popup-title" dir="auto">Unnamed place</);
     assert.match(lastPopup().html, /class="popup-revise" href="[^"]*osm_type=way&amp;osm_id=269736970"/);
     assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/way\/269736970"[^>]*>(Open in|View on) OpenStreetMap</);
-    if (isMobile) assert.doesNotMatch(lastPopup().html, /Edit in OSM/, "the phone card is built without an editor link");
-    else assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=269736970"[^>]*>Edit in OSM</, "the desktop popup opens the editor at the record");
+    assert.doesNotMatch(lastPopup().html, /Edit in OSM|openstreetmap\.org\/edit/, "no card, on a phone or a desktop, links to the editor");
     click(90, 100);
     assert.match(lastPopup().html, /openstreetmap\.org\/way\/814470552/);
     assert.doesNotMatch(lastPopup().html, /popup-revise/);

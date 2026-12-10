@@ -1,5 +1,18 @@
 import { receiptRow } from "./lib/submissionReceiptModel";
 import { defineSchema, defineTable } from "convex/server";
+import {
+  actorValidator as batchReviewActor,
+  cardValidator as batchReviewCard,
+  dispositionValidator as batchReviewDisposition,
+  groupValidator as batchReviewGroup,
+  kindValidator as batchReviewKind,
+  licenceValidator as batchReviewLicence,
+  policyValidator as batchReviewPolicy,
+  cardPolicyValidator as batchReviewCardPolicy,
+  reviewLocationValidator as batchReviewLocation,
+  sampleValidator as batchReviewSample,
+  screenCodeValidator as batchReviewScreenCode,
+} from "./lib/batchReviewChain";
 import { v } from "convex/values";
 import {
   agentReviewAgreement,
@@ -1511,6 +1524,72 @@ export default defineSchema({
   // the model toggle of each place and each model reading (convex/lib/judgements.ts)
   ...judgementTables,
 
+
+  // batch review on the preview (docs/development/batch-review.md): frozen
+  // review batches, their redacted cards and one append-only hash chain of
+  // entries per batch. new tables only; decisions return to the batch's own
+  // decision record through a private tool
+  batch_review_batches: defineTable({
+    batch_id: v.string(),
+    source_id: v.string(),
+    label: v.string(),
+    manifest_hash: v.string(),
+    screen_code: batchReviewScreenCode,
+    card_count: v.number(),
+    licence: batchReviewLicence,
+    review_location: batchReviewLocation,
+    prior_draws: v.number(),
+    policy: batchReviewPolicy,
+    hold: v.union(v.null(), v.object({ reason: v.string(), entry_hash: v.string(), at: v.number(), actor: batchReviewActor })),
+    signoff: v.union(v.null(), v.object({ entry_hash: v.string(), at: v.number(), draw: v.number() })),
+    imported_at: v.union(v.number(), v.null()),
+    import_digest: v.string(),
+    head_hash: v.union(v.string(), v.null()),
+    entry_count: v.number(),
+    counts: v.object({ needs_you: v.number(), ready: v.number(), other: v.number(), decided: v.number(), later: v.number() }),
+  }).index("by_batch_id", ["batch_id"]),
+
+  batch_review_cards: defineTable({
+    batch_id: v.string(),
+    candidate_ref: v.string(),
+    seq: v.number(),
+    card_hash: v.string(),
+    preview_card_digest: v.string(),
+    card: batchReviewCard,
+    group: batchReviewGroup,
+    flags: v.array(v.string()),
+    holds: v.array(v.string()),
+    needs_evidence_on_yes: v.boolean(),
+    release_on_yes: v.boolean(),
+    sample: batchReviewSample,
+    policy: batchReviewCardPolicy,
+    // the card's standing state, kept from its entries
+    decided: v.union(batchReviewDisposition, v.null()),
+    standing_hash: v.union(v.string(), v.null()),
+    later: v.boolean(),
+  })
+    .index("by_batch_ref", ["batch_id", "candidate_ref"])
+    .index("by_batch_seq", ["batch_id", "seq"])
+    .index("by_batch_sample", ["batch_id", "sample"]),
+
+  batch_review_entries: defineTable({
+    batch_id: v.string(),
+    seq: v.number(),
+    candidate_ref: v.union(v.string(), v.null()),
+    kind: batchReviewKind,
+    payload: v.any(),
+    parent_hash: v.union(v.string(), v.null()),
+    entry_hash: v.string(),
+    actor: batchReviewActor,
+    at: v.number(),
+    client_key: v.union(v.string(), v.null()),
+    // the request the client key first named, so a repeat is recognised
+    request_hash: v.union(v.string(), v.null()),
+  })
+    .index("by_batch_seq", ["batch_id", "seq"])
+    .index("by_batch_card", ["batch_id", "candidate_ref", "seq"])
+    .index("by_batch_client_key", ["batch_id", "client_key"])
+    .index("by_entry_hash", ["entry_hash"]),
 
   // shared source register: one row per reusable source (a phonebook pdf, a
   // directory), cited from many drafts by source_id while the drafts keep

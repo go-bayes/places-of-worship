@@ -14,11 +14,13 @@ const overlay = new URL("../.state/preview/", import.meta.url);
 
 test("p2: deploy.mjs --check stops before any convex command, passphrase or network call", () => {
   const source = readFileSync(deploy, "utf8");
-  const check = source.indexOf('argv.includes("--check")');
-  assert.ok(check > 0);
-  const exit = source.indexOf("process.exit(0);", check);
-  for (const later of ["readOrCreatePassphrase(passphraseFile)", "previewCli(", "fetch("]) {
-    assert.ok(source.indexOf(later) > exit, `${later} comes after the check's exit`);
+  const body = source.indexOf("export async function runDeploy(");
+  const check = source.indexOf('argv.includes("--check")', body);
+  assert.ok(body > 0 && check > body);
+  const exit = source.indexOf('return { mode: "check", head };', check);
+  assert.ok(exit > check);
+  for (const later of ["workosSettings(env)", "readOrCreatePassphrase(", "cli([", "fetchImpl("]) {
+    assert.ok(source.indexOf(later, body) > exit, `${later} comes after the check's return`);
   }
 });
 
