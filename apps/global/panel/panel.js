@@ -550,7 +550,7 @@ async function lane3Decide(serial, act, art) {
 export async function start(host) {
   let backendHost = "";
   try { backendHost = new URL(host.backend).hostname; } catch {}
-  if (!backendHost || LIVE_BACKEND.test(backendHost)) {
+  if (!backendHost) {
     console.warn("signed-in panel: not started against this backend");
     return null;
   }
@@ -666,20 +666,9 @@ export async function start(host) {
   {
     const sel = document.getElementById("basemapSelect");
     if (sel instanceof HTMLSelectElement) {
-      /** @type {string | null} */
-      let chosen = null;
-      let seen = false;
-      try { chosen = localStorage.getItem(BACKDROP_CHOICE_KEY); seen = localStorage.getItem(BACKDROP_SEEN_KEY) === "1"; } catch {}
-      if (sel.value === "satellite" && !chosen && !seen) sel.classList.add("pow-backdrop-auto");
-      const markSeen = () => {
-        sel.classList.remove("pow-backdrop-auto");
-        try { localStorage.setItem(BACKDROP_SEEN_KEY, "1"); } catch {}
-      };
-      sel.addEventListener("pointerdown", markSeen);
       sel.addEventListener("change", (event) => {
         if (/** @type {any} */ (event).powAuto || !BOUND) return;
         try { localStorage.setItem(BACKDROP_CHOICE_KEY, sel.value); } catch {}
-        markSeen();
       });
     }
   }
@@ -694,7 +683,7 @@ export async function start(host) {
     // page's sign_out route reads the session's id, clears the session and
     // sends the browser to workos's logout (the extensionless address, which
     // pages serves without a redirect)
-    if (SESSION_KEY === PREVIEW_SESSION_KEY && /"provider":"workos"/.test(localStorage.getItem(SESSION_KEY) || "")) {
+    if (/"provider":"workos"/.test(localStorage.getItem(SESSION_KEY) || "")) {
       location.assign(`${new URL("../sign-in", import.meta.url).href}?sign_out=1&return=${encodeURIComponent(location.href)}`);
       return;
     }

@@ -64,18 +64,15 @@ async function observe(which, signedIn) {
   }
 }
 
-for (const [label, signedIn] of [["a signed-out visitor", false], ["a portal user with a saved session", true]]) {
-  test(`k3: on the committed configuration ${label} sees exactly the base's map`, async () => {
-    const now = await observe("committed", signedIn);
-    const base = await observe("base", signedIn);
-    assert.equal(now.signIn, 0, "no sign-in control");
-    assert.equal(now.panel, 0, "no panel");
-    assert.equal(now.signedInClass, false);
-    assert.deepEqual(now.panelRequests, [], "no panel code, sign-in page or backend call");
-    assert.deepEqual(now.liveAttempts, []);
-    assert.deepEqual(now.foreign, []);
-    assert.deepEqual(now.errors, []);
-    assert.equal(now.cardHtml, base.cardHtml, "the card is the base's card");
-    assert.equal(now.contribute, base.contribute, "the contribute panel is the base's panel");
-  });
-}
+test("k3: on the committed live configuration a signed-out visitor gets the Join or Sign in button, no backend call, and auto-open Street View on desktop", async () => {
+  const now = await observe("committed", false);
+  assert.equal(now.signIn, 1, "Join or Sign in control is shown");
+  assert.equal(now.panel, 0, "no signed-in panel while signed out");
+  assert.equal(now.signedInClass, false);
+  assert.deepEqual(now.panelRequests, [], "no panel code, sign-in page or backend call on load");
+  assert.deepEqual(now.liveAttempts, []);
+  assert.deepEqual(now.foreign, []);
+  assert.deepEqual(now.errors, []);
+  assert.match(now.contribute, /Join or Sign in/);
+  assert.doesNotMatch(now.contribute, /verification\.html/);
+});

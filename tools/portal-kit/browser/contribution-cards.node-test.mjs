@@ -128,14 +128,13 @@ test("the place card on a laptop: Street View first, in the card, with google's 
   await signInAs(t.page, "kit-ra");
   const card = await openPlaceByName(t, CATHEDRAL.name);
   const first = card.locator(".popup-actions").first();
-  assert.equal((await first.locator("a, button").first().innerText()).trim(), "Street View", "the first action is Street View");
+  assert.equal((await first.locator("a, button").first().innerText()).trim(), "Hide Street View", "Street View opens by default on desktop");
   assert.equal(await first.locator('a[href*="/maps/dir/"]').count(), 0, "Directions is not in the first row");
   await card.locator("details.card-more > summary").click();
   assert.equal(await card.locator('details.card-more a[href*="/maps/dir/"]').count(), 1, "Directions is under More");
   assert.match(await card.locator("details.card-more summary").innerText(), /Directions, OpenStreetMap, Share/);
   assert.equal(await card.locator('a[href*="openstreetmap.org/edit"]').count(), 0, "no editor link on the card");
   assert.equal(await card.locator("text=Edit in OSM").count(), 0);
-  await first.locator(".sv-toggle").click();
   await card.locator(".streetview iframe").waitFor({ timeout: 10000 });
   const fallback = card.locator(".sv-fallback a");
   assert.ok(await fallback.isVisible(), "google's own street view page is offered beside the embed");
@@ -143,6 +142,7 @@ test("the place card on a laptop: Street View first, in the card, with google's 
   assert.match(await fallback.innerText(), /Open in Google/);
   await first.locator(".sv-toggle").click();
   assert.equal(await fallback.isVisible(), false, "and hides with it");
+  assert.equal((await first.locator(".sv-toggle").innerText()).trim(), "Street View");
   // the contribute panel's openstreetmap route views the map and never opens the editor
   await t.page.locator("#contribute-toggle").click();
   const route = t.page.locator("#contribute-osm");

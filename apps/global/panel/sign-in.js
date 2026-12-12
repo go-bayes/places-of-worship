@@ -66,8 +66,9 @@
   // to the live backend. nothing here runs on religionmap.org
   const PREVIEW_SITE = "https://bold-fly-61.convex.site";
   const PREVIEW_CLOUD = "https://bold-fly-61.convex.cloud";
+  const LIVE_CLOUD = "https://pastel-goshawk-398.convex.cloud";
   const WORKOS_API = "https://api.workos.com";
-  const PKCE_KEY = "powWorkosPkce:preview:v1";
+  const PKCE_KEY = PREVIEW_HOST ? "powWorkosPkce:preview:v1" : "powWorkosPkce:v1";
   /** @param {Uint8Array} bytes */
   function base64url(bytes) {
     let text = "";
@@ -117,8 +118,24 @@
     return null;
   }
 
-  async function preview() {
-    const config = await previewConfig();
+  /** @param {string} backendUrl */
+  async function liveConfig(backendUrl) {
+    try {
+      const res = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/query`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: "authConfig:publicConfig", args: {}, format: "json" }),
+      });
+      if (!res.ok) return null;
+      const json = await res.json().catch(() => null);
+      if (json && json.status === "success" && json.value) return { workos_client_id: json.value.workos_client_id || null, passphrase: false };
+    } catch {}
+    return null;
+  }
+
+  /** @param {Promise<{ workos_client_id?: string | null, passphrase?: boolean } | null>} configPromise */
+  async function runWorkosFlow(configPromise) {
+    const config = await configPromise;
     const clientId = config && typeof config.workos_client_id === "string" && config.workos_client_id ? config.workos_client_id : null;
     if (CALLBACK_PAGE) return void finishCallback(clientId);
     const saved = savedSession();
@@ -267,26 +284,35 @@
     const lede = document.getElementById("sign-in-lede");
     if (lede) lede.textContent = "This contributor workspace is still in progress; invited contributors and reviewers can sign in below.";
     wireInterestForm(PREVIEW_CLOUD);
-    void preview();
-    return;
-  }
-  // the callback page serves the preview's workos sign-in only
-  if (CALLBACK_PAGE) {
-    state.textContent = "This page finishes a sign-in on a preview of the site only. Go back to the map.";
+    void runWorkosFlow(previewConfig());
     return;
   }
 
   // @ts-ignore set by convex-config.js
   const cfg = window.POW_CONVEX_CONFIG;
   const local = Boolean(cfg && typeof cfg.url === "string" && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(cfg.url));
-  if (!local) return;
-  wireInterestForm(cfg.url);
-  const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-test"));
-  section.hidden = false;
-  offerAccounts(/** @type {HTMLElement} */ (document.getElementById("sign-in-test-users")), async (subject) => {
-    const res = await fetch(`/__kit/token?subject=${encodeURIComponent(subject)}`);
-    if (!res.ok) throw new Error(`the kit refused (${res.status})`);
-    const { token } = await res.json();
-    return token;
-  });
+  if (local) {
+    if (CALLBACK_PAGE) {
+      state.textContent = "This page finishes a WorkOS sign-in. Go back to the map.";
+      return;
+    }
+    wireInterestForm(cfg.url);
+    const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-test"));
+    section.hidden = false;
+    offerAccounts(/** @type {HTMLElement} */ (document.getElementById("sign-in-test-users")), async (subject) => {
+      const res = await fetch(`/__kit/token?subject=${encodeURIComponent(subject)}`);
+      if (!res.ok) throw new Error(`the kit refused (${res.status})`);
+      const { token } = await res.json();
+      return token;
+    });
+    return;
+  }
+
+  // live religionmap.org: same WorkOS AuthKit + email-verification waitlist flow
+  const portalRow = document.getElementById("sign-in-portal-row");
+  if (portalRow) portalRow.hidden = true;
+  const lede = document.getElementById("sign-in-lede");
+  if (lede) lede.textContent = "This contributor workspace is still in progress; invited contributors and reviewers can sign in below.";
+  wireInterestForm(LIVE_CLOUD);
+  void runWorkosFlow(liveConfig(LIVE_CLOUD));
 })();

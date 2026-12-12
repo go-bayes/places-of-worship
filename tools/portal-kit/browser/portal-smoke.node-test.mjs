@@ -25,52 +25,44 @@ test("both portals open, signed out", async () => {
   }
 });
 
-async function followCorrectThisRecord(page) {
-  await openMainMap(page);
-  const target = await findPlace(page);
-  assert.ok(target, "the test place is not rendered");
-  await page.mouse.click(target.x, target.y);
-  const revise = page.locator(".place-card-popup a.popup-revise").first();
-  await revise.waitFor({ state: "visible", timeout: 10000 });
-  await revise.click();
-  await page.waitForURL(/verification\.html\?.*revise=1/, { timeout: 15000 });
-  return new URL(page.url());
-}
-
-test("\"Correct this record\" opens the ra portal for that place, signed out", async () => {
+test("\"Correct this record\" opens the map sign-in page when signed out", async () => {
   const browser = await launch();
   try {
     const { context, record } = await guardedContext(browser, LAPTOP);
     const page = await context.newPage();
-    const url = await followCorrectThisRecord(page);
-    assert.equal(url.searchParams.get("osm_type"), "way");
-    assert.ok(url.searchParams.get("osm_id"));
-    await page.locator(`text=Sign in to revise`).first().waitFor({ timeout: 15000 });
-    assert.match(await page.locator("body").innerText(), new RegExp(MAIN_PLACE));
+    await openMainMap(page);
+    const target = await findPlace(page);
+    assert.ok(target, "the test place is not rendered");
+    await page.mouse.click(target.x, target.y);
+    const revise = page.locator(".place-card-popup a.popup-revise").first();
+    await revise.waitFor({ state: "visible", timeout: 10000 });
+    await revise.click();
+    await page.waitForURL(/sign-in\.html/, { timeout: 15000 });
+    assert.equal(await page.locator("h1").innerText(), "Sign in");
     assert.deepEqual(record.liveAttempts, []);
   } finally {
     await browser.close();
   }
 });
 
-test("\"Correct this record\" reaches an editable form for the seeded ra on the local backend", { skip: !HAS_BACKEND && "no local backend" }, async () => {
+test("\"Correct this record\" stays on the map and opens the inline editor when signed in", { skip: !HAS_BACKEND && "no local backend" }, async () => {
   const browser = await launch();
   try {
     const { context, record } = await guardedContext(browser, LAPTOP);
     await signInStored(context, mintToken(loadOrCreateKeys(KEYS_PATH), "kit-ra"));
     const page = await context.newPage();
-    await followCorrectThisRecord(page);
-    // signed in, the portal offers the place for revision; the evidence form
-    // follows the location step
-    await page.locator("#reviseWithEvidenceButton").waitFor({ state: "visible", timeout: 20000 });
-    await page.locator("#reviseWithEvidenceButton").click();
-    await page.locator("#pinLocationMode").waitFor({ state: "visible", timeout: 10000 });
-    await page.locator("#pinConfirmButton").click();
-    await page.locator("#pinNameInput").waitFor({ state: "visible", timeout: 10000 });
+    await openMainMap(page);
+    const target = await findPlace(page);
+    assert.ok(target, "the test place is not rendered");
+    await page.mouse.click(target.x, target.y);
+    const card = page.locator(".place-card-popup").first();
+    await card.locator(".pow-panel").waitFor({ state: "visible", timeout: 20000 });
+    await card.locator("a.popup-revise").first().click();
+    assert.doesNotMatch(page.url(), /verification\.html/);
     assert.deepEqual(record.liveAttempts, []);
     assert.deepEqual(record.foreignBackendCalls, []);
     const backendCalls = record.requests.filter((r) => isBackendCall(r.url, TARGETS));
-    assert.ok(backendCalls.length > 0, "the portal made no backend call");
+    assert.ok(backendCalls.length > 0, "the panel made no backend call");
     assert.ok(backendCalls.every((r) => r.host === new URL(TARGETS.cloud).host), JSON.stringify(backendCalls));
   } finally {
     await browser.close();

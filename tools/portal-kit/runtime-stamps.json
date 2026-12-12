@@ -35,13 +35,13 @@
       "stamps": [
         "20261212a"
       ],
-      "sha256": "121cb0fae26e0c85123695ade0b1123f763f63562493a19729228f3b75602c09"
+      "sha256": "fc9d72969fc4d74f3ed54d7dfce8a06c96f6da93f22d30c079c338108106f560"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
         "20261212a"
       ],
-      "sha256": "7977524c5049bfcc6b0c47b12fbbd7723fbadf407d8ea620636166a292a9b8ed"
+      "sha256": "7dc40e4589b0060df9f8b28d94049ff97e07ae8664a46bbc5b3e72a4ee77f6f5"
     },
     "apps/global/panel/workos-renew.js": {
       "stamps": [
@@ -89,7 +89,7 @@
       "stamps": [
         "20261214zj"
       ],
-      "sha256": "c7e97c903b77b94e0ceef08070a7b4a3ca302e62050f470445ff64bfca0db8db"
+      "sha256": "4d4161df17879d36f08ae0bf7141ac87dd182108aead71ee313c74ab70f3eaf9"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [
@@ -305,7 +305,7 @@
       "stamps": [
         "20261212e"
       ],
-      "sha256": "fbd11e051828155e97c8cbd6a59116c39f517f2717ccd4ff27b4a9413ffabbbf"
+      "sha256": "857491e2ad26ca0ed6f15ea454cba1751693bce642071e029293ad973e265067"
     },
     "apps/shared/region-resolve.js": {
       "stamps": [

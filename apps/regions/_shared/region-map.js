@@ -595,7 +595,7 @@ function dotRingWidthExpression(width, hollow, later = null) {
 // the panel uses the preview backend, which holds synthetic places only;
 // every other host, religionmap.org included, keeps the committed backend
 const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
-const POW_PANEL_BACKENDS = [];
+const POW_PANEL_BACKENDS = [POW_PANEL_BACKEND];
 // a branch alias host only: one label under places-of-worship.pages.dev that
 // is not an eight-hex deployment hash (cloudflare gives every deployment,
 // production included, such a hash host)
@@ -690,8 +690,7 @@ function signedInBasemapId() {
   if (!hasMaptilerKey || !powSessionSaved()) return null;
   let chosen = null;
   try { chosen = localStorage.getItem(POW_BACKDROP_CHOICE_KEY); } catch {}
-  if (chosen && basemapOptions.some((s) => s.id === chosen)) return chosen;
-  return basemapOptions.some((s) => s.id === "satellite") ? "satellite" : null;
+  return chosen && basemapOptions.some((s) => s.id === chosen) ? chosen : null;
 }
 const openingBasemapId = signedInBasemapId() || defaultBasemapId;
 let activeBasemapId = openingBasemapId;
@@ -1329,7 +1328,7 @@ function renderContributeRoutes() {
   const about = CONTRIBUTE_ROUTES.repo
     ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
     : "";
-  if (!RC.countryCode && powPanelOn()) {
+  if (powPanelOn()) {
     if (osmHost) osmHost.innerHTML = "";
     if (reportBlock) reportBlock.hidden = true;
     if (routesHost) routesHost.innerHTML = powSessionSaved() ? "" : `<a id="contribute-sign-in" href="${escText(powSignInHref())}">Join or Sign in</a>`;
@@ -2148,7 +2147,7 @@ function countryForPlace(props, lat, lng) {
 // portal opens for the country the place belongs to. a nominate link needs a
 // country under the point, so at sea (the "zz" fallback) it gets no link
 function portalReviseHref(name, latFixed, lngFixed, props, mode = "revise") {
-  if (typeof powPanelBackend === "function" && !RC.countryCode && powPanelBackend() === POW_PANEL_PREVIEW.backend && !powSessionSaved()) return powSignInHref();
+  if (typeof powPanelOn === "function" && powPanelOn() && !powSessionSaved()) return powSignInHref();
   const configPortal = CONTRIBUTE_ROUTES.portal;
   let base = configPortal ? configPortal.href : "";
   if (!base) {
@@ -2941,7 +2940,6 @@ function powPanelBackend() {
 }
 function powPanelOn() {
   const url = powPanelBackend();
-  if (/pastel-goshawk-398\./.test(url)) return false;
   return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url) || POW_PANEL_BACKENDS.includes(url) || url === POW_PANEL_PREVIEW.backend;
 }
 function powSessionSaved() {
@@ -3461,8 +3459,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
   const pane = popupEl.querySelector(`#${panoId}`);
   if (!toggle || !pane) return;
   let svStarted = false;
-  toggle.addEventListener("click", () => {
-    const open = pane.hidden;
+  function setStreetViewOpen(open) {
     pane.hidden = !open;
     const fallback = pane.nextElementSibling;
     if (fallback && fallback.classList.contains("sv-fallback")) fallback.hidden = !open;
@@ -3473,7 +3470,9 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
       startStreetView();
     }
     requestAnimationFrame(() => clampPopupToViewport(popup));
-  });
+  }
+  toggle.addEventListener("click", () => setStreetViewOpen(pane.hidden));
+  if (!IS_MOBILE && !TOUCH_ONLY) setStreetViewOpen(true);
 
   function attachResizeHandle(target, frame) {
     if (!target || target.querySelector(".sv-resize-handle")) return;
