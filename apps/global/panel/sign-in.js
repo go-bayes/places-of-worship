@@ -293,7 +293,7 @@
   const local = Boolean(cfg && typeof cfg.url === "string" && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(cfg.url));
   if (local) {
     if (CALLBACK_PAGE) {
-      state.textContent = "This page finishes a WorkOS sign-in. Go back to the map.";
+      state.textContent = "This page finishes a sign-in on a preview of the site only. Go back to the map.";
       return;
     }
     wireInterestForm(cfg.url);

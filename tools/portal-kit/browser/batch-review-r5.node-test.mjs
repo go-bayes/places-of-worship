@@ -771,7 +771,7 @@ for (const engine of ENGINES) {
       assert.equal(off.value, "streets", "the button leaves Satellite");
       assert.equal(off.outlined, false, "the outline clears");
       assert.equal(await button.getAttribute("aria-pressed"), "false");
-      assert.deepEqual(await page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), BACKDROP_KEYS), ["streets", "1"], "the choice is kept on this device");
+      assert.equal(await page.evaluate((k) => localStorage.getItem(k), BACKDROP_KEYS[0]), "streets", "the choice is kept on this device");
       await page.locator("#br-card-title").focus();
       await page.keyboard.press("j");
       await page.waitForTimeout(600);

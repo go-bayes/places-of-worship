@@ -1467,6 +1467,7 @@ export async function openBatchReview(host) {
       frame.title = `Street View near ${card.name}`;
       frame.src = url;
       frame.allowFullscreen = true;
+      frame.allow = "accelerometer; gyroscope";
       frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
       svHost.textContent = "";
       svHost.appendChild(frame);

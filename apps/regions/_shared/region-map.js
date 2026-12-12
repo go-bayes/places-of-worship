@@ -3524,6 +3524,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     frame.title = `Street View near ${name}`;
     frame.src = streetViewEmbedUrl(latFixed, lngFixed);
     frame.allowFullscreen = true;
+    frame.allow = "accelerometer; gyroscope";
     // google's frame may run its own scripts and open "view on google maps"
     // in a new tab, but may not navigate this page
     frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
