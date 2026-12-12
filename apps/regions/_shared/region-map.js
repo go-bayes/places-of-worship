@@ -1332,7 +1332,7 @@ function renderContributeRoutes() {
     if (osmHost) osmHost.innerHTML = "";
     if (reportBlock) reportBlock.hidden = true;
     if (routesHost) routesHost.innerHTML = powSessionSaved() ? "" : `<a id="contribute-sign-in" href="${escText(powSignInHref())}">Join or Sign in</a>`;
-    if (minorHost) minorHost.innerHTML = contributeOsmRouteMarkup(view, true) + about;
+    if (minorHost) minorHost.innerHTML = about;
     return;
   }
   if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(view);
@@ -2950,7 +2950,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261212a", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261212b", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too

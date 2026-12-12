@@ -206,9 +206,9 @@ function sameAccount() {
 
 /** @param {"query"|"mutation"} kind @param {string} path @param {object} args */
 async function call(kind, path, args) {
-  // a preview workos session is renewed before it lapses; sameAccount then
-  // adopts the renewed token, which names the same subject
-  if (SESSION_KEY === PREVIEW_SESSION_KEY && /"provider":"workos"/.test(localStorage.getItem(SESSION_KEY) || "")) {
+  // a workos session is renewed before it lapses; sameAccount then adopts the
+  // renewed token, which names the same subject
+  if (/"provider":"workos"/.test(localStorage.getItem(SESSION_KEY) || "")) {
     try { await (await import(WORKOS_RENEW_MODULE)).renewIfDue({ storage: localStorage, key: SESSION_KEY }); } catch {}
   }
   if (!sameAccount() || !BOUND) throw new Error("The account on this browser changed in another tab. Nothing was sent.");
@@ -557,6 +557,9 @@ export async function start(host) {
   }
   BACKEND = host.backend;
   SESSION_KEY = PREVIEW_HOST.test(location.hostname) ? PREVIEW_SESSION_KEY : (host.sessionKey || SESSION_KEY);
+  if (/"provider":"workos"/.test(localStorage.getItem(SESSION_KEY) || "")) {
+    try { await (await import(WORKOS_RENEW_MODULE)).renewIfDue({ storage: localStorage, key: SESSION_KEY }); } catch {}
+  }
   const token = savedToken();
   const map = host.map;
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
@@ -597,6 +600,8 @@ export async function start(host) {
     session = await send(token, "query", "placeChanges:session", {});
   } catch (err) {
     console.warn("signed-in panel: the backend refused this session", err);
+    const routes = document.getElementById("contribute-routes");
+    if (routes) routes.innerHTML = `<a id="contribute-sign-in" href="${esc(signInHref())}">Sign in again</a>`;
     sessionProblem(err instanceof Error ? err.message : String(err));
     return null;
   }
