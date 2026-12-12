@@ -65,8 +65,10 @@
   // can switch off. the portal link is hidden here, because the portal talks
   // to the live backend. nothing here runs on religionmap.org
   const PREVIEW_SITE = "https://bold-fly-61.convex.site";
+  const PREVIEW_CLOUD = "https://bold-fly-61.convex.cloud";
+  const LIVE_CLOUD = "https://pastel-goshawk-398.convex.cloud";
   const WORKOS_API = "https://api.workos.com";
-  const PKCE_KEY = "powWorkosPkce:preview:v1";
+  const PKCE_KEY = PREVIEW_HOST ? "powWorkosPkce:preview:v1" : "powWorkosPkce:v1";
   /** @param {Uint8Array} bytes */
   function base64url(bytes) {
     let text = "";
@@ -116,8 +118,24 @@
     return null;
   }
 
-  async function preview() {
-    const config = await previewConfig();
+  /** @param {string} backendUrl */
+  async function liveConfig(backendUrl) {
+    try {
+      const res = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/query`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: "authConfig:publicConfig", args: {}, format: "json" }),
+      });
+      if (!res.ok) return null;
+      const json = await res.json().catch(() => null);
+      if (json && json.status === "success" && json.value) return { workos_client_id: json.value.workos_client_id || null, passphrase: false };
+    } catch {}
+    return null;
+  }
+
+  /** @param {Promise<{ workos_client_id?: string | null, passphrase?: boolean } | null>} configPromise */
+  async function runWorkosFlow(configPromise) {
+    const config = await configPromise;
     const clientId = config && typeof config.workos_client_id === "string" && config.workos_client_id ? config.workos_client_id : null;
     if (CALLBACK_PAGE) return void finishCallback(clientId);
     const saved = savedSession();
@@ -222,30 +240,79 @@
     }
   }
 
+  /** @param {string} backendUrl */
+  function wireInterestForm(backendUrl) {
+    if (CALLBACK_PAGE) return;
+    const section = document.getElementById("sign-in-interest");
+    const form = /** @type {HTMLFormElement | null} */ (document.getElementById("sign-in-interest-form"));
+    const emailEl = /** @type {HTMLInputElement | null} */ (document.getElementById("sign-in-interest-email"));
+    const noteEl = /** @type {HTMLInputElement | null} */ (document.getElementById("sign-in-interest-note"));
+    const submitBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById("sign-in-interest-submit"));
+    const statusEl = document.getElementById("sign-in-interest-status");
+    if (!section || !form || !emailEl || !submitBtn || !statusEl) return;
+    section.hidden = false;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = emailEl.value.trim();
+      const note = noteEl ? noteEl.value.trim() : "";
+      if (!email) { emailEl.focus(); return; }
+      submitBtn.disabled = true;
+      statusEl.textContent = "Recording your email…";
+      try {
+        const res = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/mutation`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ path: "contributorInterest:register", args: note ? { email, note } : { email }, format: "json" }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json.status === "error") throw new Error(json.errorMessage || `Request failed (${res.status})`);
+        const val = json.value || {};
+        if (val.ok !== true) throw new Error(val.error || "Could not record your email.");
+        statusEl.textContent = "Recorded. We will contact you for verification once we are accepting contributors.";
+        form.reset();
+      } catch (err) {
+        statusEl.textContent = err instanceof Error ? err.message : String(err);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
   if (PREVIEW_HOST) {
     const portalRow = document.getElementById("sign-in-portal-row");
     if (portalRow) portalRow.hidden = true;
     const lede = document.getElementById("sign-in-lede");
-    if (lede) lede.textContent = "This preview of the map is for invited reviewers; nothing done here reaches religionmap.org.";
-    void preview();
-    return;
-  }
-  // the callback page serves the preview's workos sign-in only
-  if (CALLBACK_PAGE) {
-    state.textContent = "This page finishes a sign-in on a preview of the site only. Go back to the map.";
+    if (lede) lede.textContent = "This contributor workspace is still in progress; invited contributors and reviewers can sign in below.";
+    wireInterestForm(PREVIEW_CLOUD);
+    void runWorkosFlow(previewConfig());
     return;
   }
 
   // @ts-ignore set by convex-config.js
   const cfg = window.POW_CONVEX_CONFIG;
-  const local = Boolean(cfg && typeof cfg.url === "string" && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(cfg.url));
-  if (!local) return;
-  const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-test"));
-  section.hidden = false;
-  offerAccounts(/** @type {HTMLElement} */ (document.getElementById("sign-in-test-users")), async (subject) => {
-    const res = await fetch(`/__kit/token?subject=${encodeURIComponent(subject)}`);
-    if (!res.ok) throw new Error(`the kit refused (${res.status})`);
-    const { token } = await res.json();
-    return token;
-  });
+  const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) || Boolean(cfg && typeof cfg.url === "string" && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(cfg.url));
+  if (local) {
+    if (CALLBACK_PAGE) {
+      state.textContent = "This page finishes a sign-in on a preview of the site only. Go back to the map.";
+      return;
+    }
+    if (cfg && typeof cfg.url === "string") wireInterestForm(cfg.url);
+    const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-test"));
+    section.hidden = false;
+    offerAccounts(/** @type {HTMLElement} */ (document.getElementById("sign-in-test-users")), async (subject) => {
+      const res = await fetch(`/__kit/token?subject=${encodeURIComponent(subject)}`);
+      if (!res.ok) throw new Error(`the kit refused (${res.status})`);
+      const { token } = await res.json();
+      return token;
+    });
+    return;
+  }
+
+  // live religionmap.org: same WorkOS AuthKit + email-verification waitlist flow
+  const portalRow = document.getElementById("sign-in-portal-row");
+  if (portalRow) portalRow.hidden = true;
+  const lede = document.getElementById("sign-in-lede");
+  if (lede) lede.textContent = "This contributor workspace is still in progress; invited contributors and reviewers can sign in below.";
+  wireInterestForm(LIVE_CLOUD);
+  void runWorkosFlow(liveConfig(LIVE_CLOUD));
 })();

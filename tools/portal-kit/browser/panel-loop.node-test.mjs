@@ -141,7 +141,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     const hosts = new Set(t.sent.filter((r) => !servedByStub(r)).map((r) => r.url()).filter((u) => /^(https?|wss?):/.test(u)).map((u) => new URL(u).host));
     const schemes = new Set(t.requests.map((u) => new URL(u).protocol));
     for (const s of schemes) assert.ok(["http:", "https:", "ws:", "wss:", "data:", "blob:"].includes(s), `unexpected scheme ${s}`);
-    for (const h of hosts) assert.ok(["localhost:8000", "tiles.placemap.org"].includes(h) || h.startsWith("localhost:"), `unexpected host ${h}`);
+    for (const h of hosts) assert.ok(["localhost:8000", "tiles.placemap.org", "www.google.com"].includes(h) || h.startsWith("localhost:") || h.endsWith(".gstatic.com") || h.endsWith(".googleapis.com") || h.endsWith(".google.com"), `unexpected host ${h}`);
     assert.deepEqual(quietErrors(t.errors), []);
     await t.ctx.close();
   });

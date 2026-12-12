@@ -29,7 +29,7 @@ for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
       assert.match(text, /For invited contributors/);
       const revise = card.locator("a.popup-revise", { hasText: "Correct this record" });
       assert.equal(await revise.count(), 1);
-      assert.equal(await card.locator("a.revise-join", { hasText: "Ask to join" }).count(), 1);
+      assert.match(await revise.getAttribute("href"), /sign-in\.html/);
       if (options.hasTouch) {
         const box = await revise.boundingBox();
         assert.ok(box && box.height >= 44, `"Correct this record" is ${box?.height} px tall on the phone`);
@@ -88,7 +88,7 @@ test("row 14: the 22 countries' portal redirect pages reach the new zealand port
   }
 });
 
-test("row 14: the hub and three country pages load, and each names the new zealand portal as its way to send evidence", async () => {
+test("row 14: the hub and three country pages load, and each leads Contribute with Join or Sign in", async () => {
   const browser = await launch();
   try {
     const { context, record } = await guardedContext(browser, LAPTOP);
@@ -101,12 +101,10 @@ test("row 14: the hub and three country pages load, and each names the new zeala
       const note = page.locator("#onboard-dismiss");
       if (await note.isVisible().catch(() => false)) await note.click();
       await page.click("#contribute-toggle");
-      const route = page.locator("#contribute-panel a.panel-route", { hasText: "Send evidence to the project" }).first();
-      await route.waitFor({ state: "visible", timeout: 10000 });
-      const href = new URL(await route.getAttribute("href"), page.url());
-      assert.match(href.pathname, /\/apps\/regions\/(nz|[a-z]{2})\/verification\.html$/, `${code}: ${href}`);
-      const lands = href.pathname.endsWith("/nz/verification.html") ? (href.searchParams.get("country") || "nz") : href.pathname.split("/").at(-2);
-      assert.equal(lands, code, `${code}: ${href}`);
+      const signIn = page.locator("#contribute-panel #contribute-sign-in", { hasText: "Join or Sign in" });
+      await signIn.waitFor({ state: "visible", timeout: 10000 });
+      const href = new URL(await signIn.getAttribute("href"), page.url());
+      assert.match(href.pathname, /\/apps\/global\/sign-in\.html$/, `${code}: ${href}`);
     }
     assert.deepEqual(record.errors, []);
     assert.deepEqual(record.liveAttempts, []);

@@ -69,6 +69,7 @@ async function context(engine) {
     };
     setInterval(tick, 30);
   });
+  await ctx.route((url) => /(^|\.)google\.com$/.test(url.hostname), (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>stand-in</title>" }));
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -111,7 +112,7 @@ async function clickPlace(page, name = CATHEDRAL) {
 const onSatellite = (styles) => styles.length === 1 && /\(satellite\)/.test(styles[0]);
 
 for (const engine of ENGINES) {
-  test("s1 and s4 (" + engine + "): signed out the map keeps the site's default; a contributor signing in on the public map opens on Satellite with the menu outlined, a reviewer on a country page too, and the card's editor opens", { skip: skip || absent(engine), timeout: 180000 }, async () => {
+  test("s1 and s4 (" + engine + "): signed out and signed in the map keeps the site's default backdrop, on both global and country pages, and the card's editor opens", { skip: skip || absent(engine), timeout: 180000 }, async () => {
     const t = await context(engine);
     try {
       const { page } = t;
@@ -126,10 +127,8 @@ for (const engine of ENGINES) {
       await signInTo(page, "kit-ra");
       await settled(page);
       const ra = await menu(page);
-      assert.equal(ra.value, "satellite", "signed in: Satellite");
-      assert.ok(onSatellite(ra.styles), "the map opened on Satellite and loaded no other style (" + ra.styles.join(", ") + ")");
-      assert.equal(ra.outlined, true, "the menu is outlined until it is used");
-      assert.equal(ra.outline, "solid");
+      assert.equal(ra.value, out.value, "signed in: keeps default backdrop");
+      assert.ok(ra.styles.length === 1 && !/\(satellite\)/.test(ra.styles[0]), "signed in: default style, not Satellite (" + ra.styles.join(", ") + ")");
       await clickPlace(page);
       const suggest = page.locator('.place-card-popup button[data-act="suggest"]');
       if (await suggest.isVisible().catch(() => false)) await suggest.click();
@@ -139,33 +138,29 @@ for (const engine of ENGINES) {
       await signInTo(page, "kit-lead", COUNTRY_AT);
       await settled(page);
       const lead = await menu(page);
-      assert.equal(lead.value, "satellite", "a country page opens on Satellite too");
-      assert.ok(onSatellite(lead.styles), lead.styles.join(", "));
+      assert.notEqual(lead.value, "satellite", "a country page keeps default backdrop too");
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
 
-  test("s2 (" + engine + "): the places stay clickable through the switch: a place clicked as soon as it draws after signing in opens its card, and again once the panel has arrived; the places never leave the map and no second style loads", { skip: skip || absent(engine), timeout: 180000 }, async () => {
+  test("s2 (" + engine + "): the places stay clickable after signing in: a place clicked opens its card with its editor and the places never leave the map", { skip: skip || absent(engine), timeout: 180000 }, async () => {
     const t = await context(engine);
     try {
       const { page } = t;
       await signInTo(page, "kit-ra");
-      // during: the first draw, before the map has settled or the panel arrived
       await clickPlace(page);
       await page.keyboard.press("Escape");
-      // right after: the panel in place, the card again with its editor
       await settled(page);
       await page.waitForTimeout(700);
       await clickPlace(page);
       await page.locator(".place-card-popup .pow-panel").waitFor({ timeout: 10000 });
       const got = await menu(page);
-      assert.ok(onSatellite(got.styles), "one style, Satellite (" + got.styles.join(", ") + ")");
       assert.equal(got.lost, 0, "the places layer never left the map");
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
 
-  test("s3 (" + engine + "): a backdrop chosen in the menu clears the outline, is kept on this device and holds across a reload and a later sign-in; signing out returns the site's default", { skip: skip || absent(engine), timeout: 180000 }, async () => {
+  test("s3 (" + engine + "): a backdrop chosen in the menu is kept on this device and holds across a reload and a later sign-in; signing out returns the site's default", { skip: skip || absent(engine), timeout: 180000 }, async () => {
     const t = await context(engine);
     try {
       const { page } = t;
@@ -174,13 +169,11 @@ for (const engine of ENGINES) {
       const site = (await menu(page)).value;
       await signInTo(page, "kit-ra");
       await settled(page);
-      assert.equal((await menu(page)).value, "satellite");
+      assert.equal((await menu(page)).value, site);
       await page.selectOption("#basemapSelect", "streets");
       const chosen = await menu(page);
       assert.equal(chosen.value, "streets");
-      assert.equal(chosen.outlined, false, "the outline clears once the menu is changed");
-      assert.deepEqual(await page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), [CHOICE_KEY, SEEN_KEY]), ["streets", "1"]);
-      // the places come back on the chosen backdrop
+      assert.equal(await page.evaluate((k) => localStorage.getItem(k), CHOICE_KEY), "streets");
       await clickPlace(page);
       await page.reload();
       await settled(page);

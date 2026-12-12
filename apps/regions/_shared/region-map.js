@@ -595,7 +595,7 @@ function dotRingWidthExpression(width, hollow, later = null) {
 // the panel uses the preview backend, which holds synthetic places only;
 // every other host, religionmap.org included, keeps the committed backend
 const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
-const POW_PANEL_BACKENDS = [];
+const POW_PANEL_BACKENDS = [POW_PANEL_BACKEND];
 // a branch alias host only: one label under places-of-worship.pages.dev that
 // is not an eight-hex deployment hash (cloudflare gives every deployment,
 // production included, such a hash host)
@@ -690,8 +690,7 @@ function signedInBasemapId() {
   if (!hasMaptilerKey || !powSessionSaved()) return null;
   let chosen = null;
   try { chosen = localStorage.getItem(POW_BACKDROP_CHOICE_KEY); } catch {}
-  if (chosen && basemapOptions.some((s) => s.id === chosen)) return chosen;
-  return basemapOptions.some((s) => s.id === "satellite") ? "satellite" : null;
+  return chosen && basemapOptions.some((s) => s.id === chosen) ? chosen : null;
 }
 const openingBasemapId = signedInBasemapId() || defaultBasemapId;
 let activeBasemapId = openingBasemapId;
@@ -1302,9 +1301,10 @@ function contributePortalMarkup(decision, idPrefix) {
 // the openstreetmap route for a view ({ zoom, lat, lng }, already rounded
 // for links): the view's map page on every device. no route opens the
 // openstreetmap editor: contributors correct a record through the project
-function contributeOsmRouteMarkup(view, isMobile) {
-  const at = `${view.zoom}/${view.lat}/${view.lng}`;
-  return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>View on OpenStreetMap</strong><span>The places on this map come from OpenStreetMap. This opens the same view on openstreetmap.org.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
+function contributeOsmRouteMarkup(view, minor) {
+  const href = escText(`https://www.openstreetmap.org/#map=${view.zoom}/${view.lat}/${view.lng}`);
+  const title = "View on OpenStreetMap";
+  return `<a id="contribute-osm" class="${minor ? "shell-panel-minor" : "panel-route"}" href="${href}" target="_blank" rel="noopener">${minor ? `${title} ↗` : `<span class="route-text"><strong>${title}</strong><span>The places on this map come from OpenStreetMap. This opens the same view on openstreetmap.org.</span></span><span class="route-go" aria-hidden="true">↗</span>`}</a>`;
 }
 let contributeOpener = null;
 // the portal a hand-off goes to for the view now, or "" where none applies
@@ -1322,8 +1322,20 @@ function contributeIsOpen() {
 function renderContributeRoutes() {
   const osmHost = document.getElementById("contribute-osm-route");
   const routesHost = document.getElementById("contribute-routes");
+  const reportBlock = document.getElementById("contribute-report");
   const minorHost = document.getElementById("contribute-minor");
-  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(viewForLinks(), TOUCH_ONLY);
+  const view = viewForLinks();
+  const about = CONTRIBUTE_ROUTES.repo
+    ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
+    : "";
+  if (powPanelOn()) {
+    if (osmHost) osmHost.innerHTML = "";
+    if (reportBlock) reportBlock.hidden = true;
+    if (routesHost) routesHost.innerHTML = powSessionSaved() ? "" : `<a id="contribute-sign-in" href="${escText(powSignInHref())}">Join or Sign in</a>`;
+    if (minorHost) minorHost.innerHTML = contributeOsmRouteMarkup(view, true) + about;
+    return;
+  }
+  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(view);
   const decision = contributeDecision();
   if (routesHost) routesHost.innerHTML = contributePortalMarkup(decision, "contribute");
   // "Ask to join" sits beside the report button, before any pin is placed
@@ -1336,11 +1348,7 @@ function renderContributeRoutes() {
     const review = (decision.kind === "config" || decision.kind === "country") && decision.review
       ? `<a id="contribute-review" class="shell-panel-minor" href="${escText(decision.review)}">Review evidence</a>`
       : "";
-    const about = CONTRIBUTE_ROUTES.repo
-      ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
-      : "";
-    const signIn = !powPanelOn() || powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in</a>`;
-    minorHost.innerHTML = signIn + review + about;
+    minorHost.innerHTML = review + about;
   }
 }
 function setContributeOpen(open, opener = null) {
@@ -2139,6 +2147,7 @@ function countryForPlace(props, lat, lng) {
 // portal opens for the country the place belongs to. a nominate link needs a
 // country under the point, so at sea (the "zz" fallback) it gets no link
 function portalReviseHref(name, latFixed, lngFixed, props, mode = "revise") {
+  if (typeof powPanelOn === "function" && powPanelOn() && !powSessionSaved()) return powSignInHref();
   const configPortal = CONTRIBUTE_ROUTES.portal;
   let base = configPortal ? configPortal.href : "";
   if (!base) {
@@ -2750,7 +2759,8 @@ function clearPin() {
 
 map.on("contextmenu", (e) => {
   if (e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault();
-  setPin(e.lngLat);
+  if (typeof powPanelOn === "function" && powPanelOn() && !powSessionSaved()) return;
+  pinLocation ? clearPin() : setPin(e.lngLat);
 });
 
 // long-press for touch, cancelled by panning or a second finger
@@ -2771,6 +2781,7 @@ function releasePinHold() {
 map.on("touchstart", (e) => {
   // a hold whose release never arrived does not block later taps
   pinHoldDown = false;
+  if (typeof powPanelOn === "function" && powPanelOn() && !powSessionSaved()) return;
   if (!e.lngLat || (e.points && e.points.length > 1)) {
     cancelLongPress();
     return;
@@ -2929,7 +2940,6 @@ function powPanelBackend() {
 }
 function powPanelOn() {
   const url = powPanelBackend();
-  if (/pastel-goshawk-398\./.test(url)) return false;
   return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url) || POW_PANEL_BACKENDS.includes(url) || url === POW_PANEL_PREVIEW.backend;
 }
 function powSessionSaved() {
@@ -2940,7 +2950,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261211a", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261212a", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
@@ -3449,8 +3459,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
   const pane = popupEl.querySelector(`#${panoId}`);
   if (!toggle || !pane) return;
   let svStarted = false;
-  toggle.addEventListener("click", () => {
-    const open = pane.hidden;
+  function setStreetViewOpen(open) {
     pane.hidden = !open;
     const fallback = pane.nextElementSibling;
     if (fallback && fallback.classList.contains("sv-fallback")) fallback.hidden = !open;
@@ -3461,7 +3470,9 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
       startStreetView();
     }
     requestAnimationFrame(() => clampPopupToViewport(popup));
-  });
+  }
+  toggle.addEventListener("click", () => setStreetViewOpen(pane.hidden));
+  if (!IS_MOBILE && !TOUCH_ONLY) setStreetViewOpen(true);
 
   function attachResizeHandle(target, frame) {
     if (!target || target.querySelector(".sv-resize-handle")) return;
@@ -3513,6 +3524,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     frame.title = `Street View near ${name}`;
     frame.src = streetViewEmbedUrl(latFixed, lngFixed);
     frame.allowFullscreen = true;
+    frame.allow = "accelerometer; gyroscope";
     // google's frame may run its own scripts and open "view on google maps"
     // in a new tab, but may not navigate this page
     frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");

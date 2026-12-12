@@ -67,6 +67,46 @@ test("a1: without the backend's page query the page says what is missing and off
 });
 
 const TSC = join(REPO, "node_modules/.bin/tsc");
+test("submissionsHtml lists own submissions in plain language with state filter and reviewer outcome", () => {
+  const subs = [
+    { serial: 41, place_key: "osm:n10", place_label: "St Mary's Church", country_code: "NZ", state: "released", facets: ["tradition", "worship_use"], place_id: "NZ-12-34-56789", location: { lat: -41.28, lon: 174.77 }, created_at: Date.UTC(2026, 11, 1), updated_at: Date.UTC(2026, 11, 2), released_at: Date.UTC(2026, 11, 3), outcome: { status: "accepted", note: "Confirmed against parish roll", at: Date.UTC(2026, 11, 2) } },
+    { serial: 42, place_key: "change:42", place_label: "New Chapel", country_code: "VU", state: "open", facets: ["name"], location: null, created_at: Date.UTC(2026, 11, 5), updated_at: Date.UTC(2026, 11, 5), outcome: null },
+    { serial: 43, place_key: "osm:n11", place_label: "Sensitive Site", country_code: "NZ", state: "declined", facets: ["location"], location: null, created_at: Date.UTC(2026, 11, 6), updated_at: Date.UTC(2026, 11, 6), outcome: { status: "declined", note: "withheld: community request", at: Date.UTC(2026, 11, 6), withheld: true } },
+  ];
+  const all = m.submissionsHtml(subs);
+  assert.match(all, /St Mary&#39;s Church/);
+  assert.match(all, /Confirmed against parish roll/);
+  assert.match(all, /Tradition, Worship use/);
+  assert.match(all, /Show on map/);
+  assert.match(all, /All \(3\)/);
+  assert.match(all, /Open \(1\)/);
+  assert.match(all, /Withheld/);
+  const onlyOpen = m.submissionsHtml(subs, { filter: "open" });
+  assert.match(onlyOpen, /New Chapel/);
+  assert.doesNotMatch(onlyOpen, /St Mary&#39;s Church/);
+  assert.match(m.submissionsHtml(null), /data-submissions="unavailable"/);
+});
+
+test("batchNominationsHtml renders own uploads, upload form, withdraw control and reviewer intake queue", () => {
+  const own = [
+    { nomination_id: "bn-1", title: "Vanuatu 1967", country_code: "VU", source_name: "Yearbook", licence_note: "Author permission", file_name: "vanuatu.pdf", content_type: "application/pdf", byte_size: 2048, sha256: "abc", status: "submitted", triage: null, created_at: Date.UTC(2026, 11, 10), updated_at: Date.UTC(2026, 11, 10) },
+    { nomination_id: "bn-2", title: "NZ roll", country_code: "NZ", source_name: "Archive", licence_note: "CC BY 4.0", file_name: "nz.csv", content_type: "text/csv", byte_size: 512, sha256: "def", status: "queued_for_review", triage: { status: "queued_for_review", by: "lead-1", at: Date.UTC(2026, 11, 11), note: "Extracted 40 rows", batch_id: "nz-roll-01" }, created_at: Date.UTC(2026, 11, 9), updated_at: Date.UTC(2026, 11, 11) },
+  ];
+  const contribView = m.batchNominationsHtml(own, { canTriage: false });
+  assert.match(contribView, /Vanuatu 1967/);
+  assert.match(contribView, /2\.0 KB/);
+  assert.match(contribView, /data-act="withdraw-ask" data-nom-id="bn-1"/);
+  assert.doesNotMatch(contribView, /data-act="withdraw-ask" data-nom-id="bn-2"/);
+  assert.match(contribView, /Extracted 40 rows/);
+  assert.match(contribView, /Nominate a PDF or spreadsheet batch/);
+  assert.doesNotMatch(contribView, /Batch nominations for intake/);
+  const reviewerView = m.batchNominationsHtml(own, { intake: own.map((x) => ({ ...x, author: "ra-7f3a" })), canTriage: true });
+  assert.match(reviewerView, /Batch nominations for intake/);
+  assert.match(reviewerView, /Prepare download link/);
+  assert.match(reviewerView, /Save triage/);
+  assert.match(m.batchNominationsHtml(null), /data-batch-nominations="unavailable"/);
+});
+
 test("a1: the page's module type-checks under strict", { skip: existsSync(TSC) ? false : "the repository's typescript is not installed" }, () => {
   const r = spawnSync(TSC, ["--noEmit", "--allowJs", "--checkJs", "--strict", "--lib", "es2022,dom,dom.iterable", "--target", "es2022", "--module", "esnext", "--moduleResolution", "bundler", "apps/global/panel/contributions.js", "apps/global/panel/judging.js"], { cwd: REPO, encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);

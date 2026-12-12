@@ -376,6 +376,13 @@ function detailsList(rows) {
 export function streetViewUrl(loc) {
   return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${loc.latitude.toFixed(6)},${loc.longitude.toFixed(6)}`;
 }
+/** @param {Location} loc */
+function streetViewEmbedUrl(loc) {
+  const key = typeof window !== "undefined" ? String(/** @type {any} */ (window).GOOGLE_MAPS_API_KEY || "") : "";
+  if (!key) return "";
+  const params = new URLSearchParams({ key, location: `${loc.latitude.toFixed(6)},${loc.longitude.toFixed(6)}`, radius: "1120", source: "outdoor", heading: "0", pitch: "0" });
+  return `https://www.google.com/maps/embed/v1/streetview?${params.toString()}`;
+}
 /** @param {{ latitude: number, longitude: number }} loc */
 function osmUrl(loc) {
   const lat = loc.latitude.toFixed(6);
@@ -447,8 +454,9 @@ export function cardHtml(card, at) {
 <section class="br-guide" id="br-how">${checks}</section>`;
   const parked = card.later;
   // Street View and Satellite where the map may show the point
+  const hasEmbed = Boolean(map.tiles && card.location && streetViewEmbedUrl(card.location));
   const go = map.tiles && card.location
-    ? `<div class="br-go" id="br-go"><a class="br-action br-link" data-link="streetview" href="${esc(streetViewUrl(card.location))}" target="_blank" rel="noopener noreferrer">Street View <span class="link-dest">Google ↗</span></a>${at.satellite === null || at.satellite === undefined ? "" : `<button type="button" class="br-action br-link" data-act="satellite" aria-pressed="${at.satellite}">Satellite</button>`}</div>`
+    ? `<div class="br-go" id="br-go">${hasEmbed ? '<button type="button" class="br-action br-link" data-act="streetview-inline" aria-expanded="false">Show Street View</button>' : ""}<a class="br-action br-link" data-link="streetview" href="${esc(streetViewUrl(card.location))}" target="_blank" rel="noopener noreferrer">Street View <span class="link-dest">Google ↗</span></a>${at.satellite === null || at.satellite === undefined ? "" : `<button type="button" class="br-action br-link" data-act="satellite" aria-pressed="${at.satellite}">Satellite</button>`}</div>${hasEmbed ? '<div class="br-sv-host" id="br-sv-host" hidden></div>' : ""}`
     : "";
   const more = [
     whyCut ? `<section class="br-guide" id="br-why-full"><h4>Why, in full</h4>${list(why.map((w) => w.text))}</section>` : why.length > 2 ? `<section class="br-guide"><h4>Also why</h4>${list(why.slice(2).map((w) => w.text))}</section>` : "",
@@ -1442,6 +1450,31 @@ export async function openBatchReview(host) {
     body.querySelector('[data-act="save-fix"]')?.addEventListener("click", () => void answer("corrected", true));
     body.querySelector('[data-act="open-fix"]')?.addEventListener("click", () => openFix());
     body.querySelector('[data-act="satellite"]')?.addEventListener("click", () => toggleSatellite());
+    body.querySelector('[data-act="streetview-inline"]')?.addEventListener("click", (event) => {
+      const btn = /** @type {HTMLButtonElement} */ (event.currentTarget);
+      const svHost = /** @type {HTMLElement | null} */ (body.querySelector("#br-sv-host"));
+      if (!svHost || !card.location) return;
+      if (!svHost.hidden) {
+        svHost.hidden = true;
+        svHost.textContent = "";
+        btn.setAttribute("aria-expanded", "false");
+        btn.textContent = "Show Street View";
+        return;
+      }
+      const url = streetViewEmbedUrl(card.location);
+      if (!url) return;
+      const frame = document.createElement("iframe");
+      frame.title = `Street View near ${card.name}`;
+      frame.src = url;
+      frame.allowFullscreen = true;
+      frame.allow = "accelerometer; gyroscope";
+      frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+      svHost.textContent = "";
+      svHost.appendChild(frame);
+      svHost.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      btn.textContent = "Hide Street View";
+    });
     body.querySelector('[data-act="cancel-fix"]')?.addEventListener("click", () => { const f = /** @type {HTMLElement} */ (body.querySelector("#br-fix")); f.hidden = true; say("Correction cancelled; nothing was saved."); });
     body.querySelector("#br-details")?.addEventListener("toggle", (e) => { try { localStorage.setItem(DETAILS_KEY, /** @type {HTMLDetailsElement} */ (e.target).open ? "open" : "closed"); } catch {} });
     // typing is kept for the card while the reviewer moves about

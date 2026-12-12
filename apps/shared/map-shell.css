@@ -45,7 +45,7 @@
   --chrome-wash: rgba(255, 255, 255, 0.08);
   --ink: #f1f5f9;
   --muted: #b8c2d0;
-  --action: #2b6fe6;
+  --action: #1d5fd1;
   --caution: #fcd34d;
   --fs-chrome-xs: 13px;
   --fs-chrome: 14px;
@@ -1018,9 +1018,11 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* "Ask to join" first, "Try placing a pin" second, on one row where both fit */
 #contribute-report .invited-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 0 10px; }
 #contribute-report .invited-actions #report-missing { flex: 1 1 10rem; }
-#contribute-report #report-missing-join a {
+#contribute-report #report-missing-join a,
+#contribute-sign-in {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 0 14px;
   border-radius: var(--r-md);
@@ -1029,8 +1031,11 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font-weight: 600;
   text-decoration: none;
 }
-#contribute-report #report-missing-join a:hover { background: #2563eb; }
-#contribute-report #report-missing-join a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--action); }
+#contribute-sign-in { display: flex; margin: 4px 10px; }
+#contribute-report #report-missing-join a:hover,
+#contribute-sign-in:hover { background: #2563eb; }
+#contribute-report #report-missing-join a:focus-visible,
+#contribute-sign-in:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--action); }
 #contribute-report #report-missing-join:empty { display: none; }
 #contribute-report .invited-note { margin: 0 10px; }
 #contribute-report .invited-note a { display: inline; padding: 0; color: #93c5fd; text-decoration: underline; }

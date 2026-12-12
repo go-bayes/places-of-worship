@@ -12,24 +12,20 @@ const repo = new URL("../../../", import.meta.url);
 const source = readFileSync(new URL("apps/regions/_shared/region-map.js", repo), "utf8");
 
 
-test("k3: the committed switch is off, with an empty allowlist", () => {
-  assert.equal(switchFrom(source), false);
-  assert.match(source, /^const POW_PANEL_BACKENDS = \[\];$/m);
+test("k3: the committed switch is on for live religionmap.org", () => {
+  assert.equal(switchFrom(source), true);
+  assert.match(source, /^const POW_PANEL_BACKENDS = \[POW_PANEL_BACKEND\];$/m);
   assert.match(source, /^const POW_PANEL_BACKEND = "https:\/\/pastel-goshawk-398\.convex\.cloud";$/m);
-  // the backend it names is the one the portals' committed config names
   const config = readFileSync(new URL("apps/regions/nz/js/convex-config.js", repo), "utf8");
   assert.ok(config.includes("https://pastel-goshawk-398.convex.cloud"));
 });
 
-test("k3: the kit's served copy turns the switch on; the live backend stays refused when listed", () => {
+test("k3: the kit's served copy keeps the switch on for loopback and preview backends", () => {
   assert.equal(switchFrom(rewriteServed(source, localTargets())), true);
-  const listed = source.replace(/^const POW_PANEL_BACKENDS = \[\];$/m, 'const POW_PANEL_BACKENDS = ["https://pastel-goshawk-398.convex.cloud"];');
-  assert.equal(switchFrom(listed), false);
   const preview = source
     .replace(/^const POW_PANEL_BACKEND = .*$/m, 'const POW_PANEL_BACKEND = "https://example-preview-123.convex.cloud";')
-    .replace(/^const POW_PANEL_BACKENDS = \[\];$/m, 'const POW_PANEL_BACKENDS = ["https://example-preview-123.convex.cloud"];');
+    .replace(/^const POW_PANEL_BACKENDS = \[POW_PANEL_BACKEND\];$/m, 'const POW_PANEL_BACKENDS = ["https://example-preview-123.convex.cloud"];');
   assert.equal(switchFrom(preview), true);
-  // the minified runtime carries the same switch
   const min = readFileSync(new URL("apps/regions/_shared/region-map.min.js", repo), "utf8");
   assert.ok(min.includes("pastel-goshawk-398"));
 });

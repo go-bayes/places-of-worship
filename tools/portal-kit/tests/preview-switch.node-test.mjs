@@ -41,12 +41,12 @@ test("p3: on a branch preview host the panel is on and uses the preview backend"
   }
 });
 
-test("p3: on every other host the committed switch is off and names the live backend, as at 45b03742", () => {
+test("p3: on every other host the committed switch is on and names the live backend", () => {
   for (const host of otherHosts) {
-    assert.equal(switchFrom(source, "", host), false, host);
+    assert.equal(switchFrom(source, "", host), true, host);
     assert.equal(switchFrom(source, "", host, "powPanelBackend()"), LIVE, host);
   }
-  assert.equal(switchFrom(source, "", null), false, "no location");
+  assert.equal(switchFrom(source, "", null), true, "no location");
 });
 
 test("p3: the minified runtime carries the same preview switch", () => {
@@ -63,7 +63,7 @@ test("p3: the security policy of the map and the sign-in page admits the preview
   }
 });
 
-test("p3: the sign-in page offers the preview route only on a preview host, and never to the live backend", () => {
+test("p3: the sign-in page offers the preview route only on a preview host, and live WorkOS on religionmap.org", () => {
   const js = read("apps/global/panel/sign-in.js");
   // the same host rule as the map's (region-map.js), branch aliases only
   const rule = /const PREVIEW_HOST = (\/.*\/)\.test\(location\.hostname\);/.exec(js)?.[1];
@@ -74,7 +74,7 @@ test("p3: the sign-in page offers the preview route only on a preview host, and 
   for (const host of previewHosts) assert.equal(re.test(host), true, host);
   for (const host of otherHosts) assert.equal(re.test(host), false, host);
   assert.match(js, /const PREVIEW_SITE = "https:\/\/bold-fly-61\.convex\.site";/);
-  assert.doesNotMatch(js, /pastel-goshawk/);
+  assert.match(js, /const LIVE_CLOUD = "https:\/\/pastel-goshawk-398\.convex\.cloud";/);
   const html = read("apps/global/sign-in.html");
   assert.match(html, /<section id="sign-in-preview" hidden/);
 });

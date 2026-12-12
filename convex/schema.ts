@@ -122,6 +122,7 @@ import {
 } from "./lib/agentJudgments";
 import { objectStorage } from "./lib/objectReceipts";
 import { judgementTables, modelJudgementField } from "./lib/judgements";
+import { batchNominationTables } from "./lib/batchNominations";
 
 // the gzip codec record carried beside every stored export file (pr l1,
 // ruling 3; convex/lib/bundleCodec.ts)
@@ -1524,6 +1525,9 @@ export default defineSchema({
   // the model toggle of each place and each model reading (convex/lib/judgements.ts)
   ...judgementTables,
 
+  // contributor batch nominations awaiting extraction and licence review (convex/lib/batchNominations.ts)
+  ...batchNominationTables,
+
 
   // batch review on the preview (docs/development/batch-review.md): frozen
   // review batches, their redacted cards and one append-only hash chain of
@@ -1624,4 +1628,15 @@ export default defineSchema({
       searchField: "title",
       filterFields: ["status", "country_code"],
     }),
+
+  // emails left by prospective contributors while the workspace is in progress,
+  // held privately for verification once contributor accounts open
+  contributor_interest: defineTable({
+    email: v.string(),
+    note: v.optional(v.string()),
+    created_at: v.number(),
+    updated_at: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_created_at", ["created_at"]),
 });

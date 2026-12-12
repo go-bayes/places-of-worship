@@ -7,6 +7,7 @@
 // and no reviewer or lead note.
 import { objectHash, withoutUndefined } from "./canonicalJson";
 import { sha256 } from "./sha256";
+import { shaFinal, shaInit, shaUpdate } from "./sha256Stream";
 
 export const PLACE_CHANGE_BUNDLE_CONTRACT = "pow-export-bundle.v1" as const;
 export const PLACE_CHANGES_FILE = "place_changes.jsonl" as const;
@@ -121,4 +122,70 @@ export function composeBundleManifest(args: {
   const files: BundleFile[] = V1_MEMBERS.map((filename) => ({ filename, content_type: filename.endsWith(".csv") ? "text/csv" : "application/x-ndjson", text: "" }));
   files.push({ filename: "export_manifest.json", content_type: "application/json", text: JSON.stringify(manifest, null, 2) + "\n" });
   return { manifest, manifestHash, files, frozenAt: args.frozenAt };
+}
+
+// verifies a reassembled bundle on read: export_manifest.json must parse,
+// its canonical object hash must equal expectedManifestHash, and every
+// member listed in manifest.files must exist with matching sha256 and UTF-8
+// byte length (with no missing or unlisted members)
+export function verifyPlaceChangeBundleFiles(files: readonly BundleFile[], expectedManifestHash: string): void {
+  const byName = new Map<string, BundleFile>();
+  for (const f of files) {
+    if (byName.has(f.filename)) throw new Error(`Bundle integrity check failed: duplicate member ${f.filename}.`);
+    byName.set(f.filename, f);
+  }
+  const manifestFile = byName.get("export_manifest.json");
+  if (!manifestFile) throw new Error("Bundle integrity check failed: export_manifest.json is missing.");
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(manifestFile.text) as Record<string, unknown>;
+  } catch {
+    throw new Error("Bundle integrity check failed: export_manifest.json is not valid JSON.");
+  }
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new Error("Bundle integrity check failed: export_manifest.json is not an object.");
+  }
+  const { manifest_hash: recordedHash, ...withoutHash } = manifest;
+  if (typeof recordedHash !== "string" || recordedHash !== expectedManifestHash) {
+    throw new Error("Bundle integrity check failed: manifest_hash disagrees with the bundle record.");
+  }
+  if (objectHash(withoutHash) !== expectedManifestHash) {
+    throw new Error("Bundle integrity check failed: export_manifest.json hash does not match manifest_hash.");
+  }
+  const entries = Array.isArray(manifest.files) ? manifest.files : null;
+  if (!entries) throw new Error("Bundle integrity check failed: manifest files list is missing.");
+  const expectedNames = new Set<string>(["export_manifest.json"]);
+  for (const raw of entries) {
+    const e = (raw ?? {}) as { filename?: unknown; sha256?: unknown; byte_length?: unknown };
+    if (typeof e.filename !== "string" || typeof e.sha256 !== "string" || typeof e.byte_length !== "number") {
+      throw new Error("Bundle integrity check failed: malformed manifest file entry.");
+    }
+    const member = byName.get(e.filename);
+    if (!member) throw new Error(`Bundle integrity check failed: member ${e.filename} is missing.`);
+    expectedNames.add(e.filename);
+    // stream in 64 KiB slices (preserving UTF-16 surrogate pairs) so verifying
+    // large bundles stays well within Convex's 64 MB isolate memory limit
+    let state = shaInit();
+    let i = 0;
+    while (i < member.text.length) {
+      let end = Math.min(member.text.length, i + 65536);
+      if (end < member.text.length) {
+        const code = member.text.charCodeAt(end - 1);
+        if (code >= 0xd800 && code <= 0xdbff) end += 1;
+      }
+      state = shaUpdate(state, member.text.slice(i, end));
+      i = end;
+    }
+    if (state.length !== e.byte_length) {
+      throw new Error(`Bundle integrity check failed: ${e.filename} byte length disagrees with manifest.`);
+    }
+    if (shaFinal(state) !== e.sha256) {
+      throw new Error(`Bundle integrity check failed: ${e.filename} sha256 disagrees with manifest.`);
+    }
+  }
+  for (const name of byName.keys()) {
+    if (!expectedNames.has(name)) {
+      throw new Error(`Bundle integrity check failed: unlisted member ${name} present.`);
+    }
+  }
 }

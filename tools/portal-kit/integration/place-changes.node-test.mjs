@@ -140,3 +140,115 @@ test("the candidate list holds the fixture's candidate absent from the tiles and
   assert.ok(rows.some((r) => r.place_key.startsWith("task:") && r.location));
   assert.ok(rows.some((r) => !r.location));
 });
+
+test("hardening: an author cannot accept their own change, while a lead-authored change accepted by an independent reviewer releases cleanly", { skip }, async () => {
+  const ownKey = placeKey();
+  const own = await call("kit-lead", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: ownKey, baseVersion: "v0", basis: "visited", proposal: tradition("christian") });
+  await assert.rejects(call("kit-lead", "mutation", "placeChanges:decide", { serial: own.serial, outcome: "accepted", note: "" }), /someone other than its author/);
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: own.serial, outcome: "accepted", note: "checked independently" });
+  const rel = await call("kit-lead", "mutation", "placeChanges:release", { serial: own.serial, note: "" });
+  assert.equal(rel.released, 1);
+});
+
+test("contributorPage and mySubmissions return the contributor's own submissions with state, reviewer outcome, and no restricted coordinates", { skip }, async () => {
+  const key = placeKey();
+  const created = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, placeLabel: "St Jude's Chapel", countryCode: "NZ", location: { lat: -41.28, lon: 174.77 }, baseVersion: "v0", basis: "visited", proposal: tradition("christian") });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: created.serial, outcome: "accepted", note: "Verified on street view" });
+  const restricted = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: "Restricted Site", countryCode: "NZ", location: { lat: -41.2912, lon: 174.7812 }, baseVersion: "v0", basis: "sacred site, do not publish", proposal: tradition("maori") });
+  const page = await call("kit-ra", "query", "placeChanges:contributorPage", {});
+  assert.ok(Array.isArray(page.submissions));
+  const row = page.submissions.find((s) => s.serial === created.serial);
+  assert.ok(row, "contributorPage includes the caller's submission");
+  assert.equal(row.state, "accepted");
+  assert.equal(row.place_label, "St Jude's Chapel");
+  assert.equal(row.outcome?.note, "Verified on street view");
+  assert.deepEqual(row.location, { lat: -41.28, lon: 174.77 });
+  const restRow = page.submissions.find((s) => s.serial === restricted.serial);
+  assert.ok(restRow);
+  assert.equal(restRow.location, null, "restricted lane-3 coordinates are never returned to Show on map");
+  const filtered = await call("kit-ra", "query", "placeChanges:mySubmissions", { state: "accepted" });
+  assert.ok(filtered.submissions.some((s) => s.serial === created.serial));
+  const leadOwn = await call("kit-lead", "query", "placeChanges:mySubmissions", {});
+  assert.equal(leadOwn.submissions.some((s) => s.serial === created.serial), false, "another user never sees the caller's submission under mySubmissions");
+});
+
+test("batch nominations upload to private storage, delete rejected blobs atomically, stay isolated per author, and allow reviewer download and triage", { skip }, async () => {
+  const { upload_url } = await call("kit-ra", "mutation", "batchNominations:generateUploadUrl", {});
+  assert.ok(upload_url);
+  const uploadRes = await fetch(upload_url, { method: "POST", headers: { "content-type": "text/csv" }, body: "name,tradition\nSt Luke,christian\n" });
+  assert.equal(uploadRes.status, 200);
+  const { storageId } = await uploadRes.json();
+  const created = await call("kit-ra", "mutation", "batchNominations:submit", {
+    storageId,
+    fileName: "parishes.csv",
+    title: "Test parish spreadsheet",
+    countryCode: "NZ",
+    sourceName: "Archival directory",
+    licenceNote: "Public domain",
+    notes: "Synthetic batch nomination test",
+  });
+  assert.equal(created.ok, true);
+  assert.equal(created.status, "submitted");
+  assert.ok(created.sha256);
+
+  // rejected upload returns { ok: false } and deletes the blob cleanly
+  const badUp = await call("kit-ra", "mutation", "batchNominations:generateUploadUrl", {});
+  const badRes = await fetch(badUp.upload_url, { method: "POST", headers: { "content-type": "text/html" }, body: "<html>bad</html>" });
+  const { storageId: badSid } = await badRes.json();
+  const rejected = await call("kit-ra", "mutation", "batchNominations:submit", {
+    storageId: badSid,
+    fileName: "bad.html",
+    title: "Bad file",
+    sourceName: "Archival directory",
+    licenceNote: "Public domain",
+  });
+  assert.equal(rejected.ok, false);
+
+  // another user cannot attach or delete an existing nomination's storage blob
+  const crossUser = await call("kit-lead", "mutation", "batchNominations:submit", {
+    storageId,
+    fileName: "bad.html",
+    title: "Cross-user overwrite attempt",
+    sourceName: "Archival directory",
+    licenceNote: "Public domain",
+  });
+  assert.equal(crossUser.ok, false);
+  assert.match(crossUser.error, /already attached/);
+
+  const mine = await call("kit-ra", "query", "batchNominations:mine", {});
+  assert.ok(mine.nominations.some((n) => n.nomination_id === created.nomination_id));
+  await assert.rejects(call("kit-ra", "query", "batchNominations:list", {}), /role does not permit/);
+  await assert.rejects(call("kit-ra", "query", "batchNominations:downloadUrl", { nominationId: created.nomination_id }), /role does not permit/);
+
+  const intake = await call("kit-reviewer", "query", "batchNominations:list", { status: "submitted" });
+  assert.ok(intake.nominations.some((n) => n.nomination_id === created.nomination_id));
+  const dl = await call("kit-reviewer", "query", "batchNominations:downloadUrl", { nominationId: created.nomination_id });
+  assert.ok(dl.url);
+  const fetched = await fetch(dl.url);
+  assert.equal(fetched.status, 200);
+  assert.match(await fetched.text(), /St Luke,christian/);
+
+  const triaged = await call("kit-reviewer", "mutation", "batchNominations:triage", {
+    nominationId: created.nomination_id,
+    status: "in_intake",
+    note: "Licence checked; extracting rows",
+    batchId: "nz-test-01",
+  });
+  assert.equal(triaged.status, "in_intake");
+  await assert.rejects(call("kit-ra", "mutation", "batchNominations:withdraw", { nominationId: created.nomination_id }), /only a submitted nomination can be withdrawn/);
+
+  // a second nomination withdrawn before triage succeeds and removes the blob
+  const up2 = await call("kit-ra", "mutation", "batchNominations:generateUploadUrl", {});
+  const res2 = await fetch(up2.upload_url, { method: "POST", headers: { "content-type": "application/pdf" }, body: "%PDF-1.4\n%%EOF\n" });
+  const { storageId: sid2 } = await res2.json();
+  const nom2 = await call("kit-ra", "mutation", "batchNominations:submit", {
+    storageId: sid2,
+    fileName: "draft.pdf",
+    title: "Withdrawn PDF test",
+    sourceName: "Archival scan",
+    licenceNote: "Permission granted",
+  });
+  assert.equal(nom2.ok, true);
+  const withdrawn = await call("kit-ra", "mutation", "batchNominations:withdraw", { nominationId: nom2.nomination_id });
+  assert.equal(withdrawn.status, "withdrawn");
+});

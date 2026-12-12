@@ -687,7 +687,7 @@ async function openCard(page, size = LAPTOP) {
 }
 
 for (const engine of ENGINES) {
-  test("e9 (" + engine + "): signed out the map keeps the site's default backdrop; signing in opens it on Satellite with the backdrop menu outlined; batch review's first located card stays on Satellite with the card's Satellite pressed; closing the panel keeps Satellite; signing out returns the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+  test("e9 (" + engine + "): signed out and signed in the map keeps the site's default backdrop; batch review's first located card switches to Satellite with the card's Satellite pressed; signing out returns the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
     const t = await mapPage(engine);
     try {
       const { page } = t;
@@ -700,9 +700,8 @@ for (const engine of ENGINES) {
       await signIn(page);
       await page.waitForTimeout(800);
       const signed = await menu(page);
-      assert.equal(signed.value, "satellite", "a signed-in page opens on Satellite");
-      assert.equal(signed.outlined, true, "the menu is outlined from the switch");
-      // a card at street zoom on Satellite: its button pressed; the tile requests it makes, counted
+      assert.equal(signed.value, out.value, "a signed-in page keeps the site's default map instead of forcing Satellite");
+      // a card at street zoom in batch review switches to Satellite
       const tiles = [];
       const count = (r) => { if (isMaptilerUrl(r.url()) && /\/tiles\//.test(r.url())) tiles.push(r.url().split("?")[0]); };
       page.context().on("request", count);
@@ -710,15 +709,11 @@ for (const engine of ENGINES) {
       await page.waitForTimeout(2500);
       page.context().off("request", count);
       const on = await menu(page);
-      assert.equal(on.value, "satellite", "the first located card is on Satellite");
-      assert.equal(on.outlined, true, "the menu stays outlined until it is used");
-      assert.equal(on.outline, "solid");
+      assert.equal(on.value, "satellite", "the first located batch-review card is on Satellite");
       assert.equal(await page.locator('[data-act="satellite"]').getAttribute("aria-pressed"), "true");
       writeFileSync(join(OUT, "batch-review-r5-satellite-tiles-" + engine + ".txt"), "basemap tile requests from opening batch review to the first located card at zoom 17, Satellite (kit stand-in, 1280x800): " + tiles.length + " (" + new Set(tiles).size + " distinct)\n" + [...new Set(tiles)].join("\n") + "\n");
-      // closing the panel: the backdrop the page opened on
+      // closing the panel
       await page.click('.br-head [data-act="close"]');
-      const closed = await menu(page);
-      assert.equal(closed.value, "satellite");
       // signing out: the page opens on the site's default
       await page.click("#contribute-toggle");
       await page.locator("#pow-sign-out").click();
@@ -742,8 +737,7 @@ for (const engine of ENGINES) {
       await page.selectOption("#basemapSelect", "streets");
       const chosen = await menu(page);
       assert.equal(chosen.value, "streets");
-      assert.equal(chosen.outlined, false, "the outline clears once the menu is changed");
-      assert.deepEqual(await page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), BACKDROP_KEYS), ["streets", "1"]);
+      assert.equal(await page.evaluate((k) => localStorage.getItem(k), BACKDROP_KEYS[0]), "streets");
       await page.click('.br-head [data-act="close"]');
       assert.equal((await menu(page)).value, "streets", "closing the panel keeps the choice");
       await page.reload();
@@ -777,7 +771,7 @@ for (const engine of ENGINES) {
       assert.equal(off.value, "streets", "the button leaves Satellite");
       assert.equal(off.outlined, false, "the outline clears");
       assert.equal(await button.getAttribute("aria-pressed"), "false");
-      assert.deepEqual(await page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), BACKDROP_KEYS), ["streets", "1"], "the choice is kept on this device");
+      assert.equal(await page.evaluate((k) => localStorage.getItem(k), BACKDROP_KEYS[0]), "streets", "the choice is kept on this device");
       await page.locator("#br-card-title").focus();
       await page.keyboard.press("j");
       await page.waitForTimeout(600);
