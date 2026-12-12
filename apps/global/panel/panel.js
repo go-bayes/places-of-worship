@@ -806,7 +806,7 @@ export async function start(host) {
   function openCandidateCard(c, lngLat) {
     const where = c.location ? placeLinks(c.location) : '<p class="pow-why-not" data-why="no-location">No location yet, so there is no map, Directions or Street View for this case. To give it one, a reviewer or the author drops a pin with "Nominate missing PoW".</p>';
     const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${esc(c.label)}</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-candidate">Candidate</span> not on the public map${c.tradition ? ` · ${esc(labelOf("tradition", c.tradition))}` : ""}${c.location ? "" : " · no location yet"}</p><p class="pow-prov-line">${provenanceHtml(c.source_claim ? [claimSource(c.source_claim)] : [PROJECT_SOURCE], "not yet reviewed")}</p>${where}<div class="pow-slot"></div></div>`;
-    const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
+    const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: window.matchMedia(PHONE_CARD).matches ? "360px" : "480px", className: "place-popup pow-candidate-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
     ownPopups.push(popup);
     host.trackPlacePopup(popup, {});
     // never request zoom-17 inset tiles at a restricted candidate's exact point
@@ -848,7 +848,7 @@ export async function start(host) {
     const facts = [p.tradition ? labelOf("tradition", p.tradition) : "", p.denomination ? labelOf("denomination", p.denomination) : "", p.worship_use ? labelOf("worship_use", p.worship_use) : ""].filter(Boolean).join(" · ");
     const sources = (p.sources || []).map((/** @type {any} */ s) => claimSource({ record_ref: `${s.source}:`, licence: s.licence, attribution: s.attribution }));
     const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${esc(p.label || "Unnamed place")}</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-released">Released</span> ${esc(p.place_id || "")} · not yet on the public tiles${p.precision && p.precision !== "exact" ? ` · shown at ${esc(p.precision)}` : ""}</p>${facts ? `<p class="pow-muted">${esc(facts)}</p>` : ""}<p class="pow-prov-line">${provenanceHtml(sources.length ? sources : [PROJECT_SOURCE], p.review_state || "not yet reviewed")}</p>${where}<div class="pow-slot"></div></div>`;
-    const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup pow-released-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
+    const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: window.matchMedia(PHONE_CARD).matches ? "360px" : "480px", className: "place-popup pow-candidate-popup pow-released-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
     ownPopups.push(popup);
     host.trackPlacePopup(popup, {});
     decorateCard(popup, p.location || null);
@@ -925,7 +925,7 @@ export async function start(host) {
       marker.remove();
       const loc = { lat: Number(at.lat.toFixed(6)), lon: Number(at.lng.toFixed(6)) };
       const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title">Nominate missing PoW</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-draft">Draft</span> a nomination, not on the public map</p>${placeLinks(loc)}<div class="pow-slot"></div></div>`;
-      const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup pow-nomination-popup" }).setLngLat(at).setHTML(html).addTo(map);
+      const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: window.matchMedia(PHONE_CARD).matches ? "360px" : "480px", className: "place-popup pow-candidate-popup pow-nomination-popup" }).setLngLat(at).setHTML(html).addTo(map);
       ownPopups.push(popup);
       host.trackPlacePopup(popup, {});
       decorateCard(popup, loc);
@@ -1751,62 +1751,12 @@ export async function start(host) {
     head.append(btn);
     return btn;
   }
-  /** @param {any} popup @param {{ lat: number, lon: number } | null} loc */
-  function decorateCard(popup, loc) {
+  /** @param {any} popup @param {{ lat: number, lon: number } | null} _loc */
+  function decorateCard(popup, _loc) {
     const el = /** @type {HTMLElement | null} */ (popup.getElement && popup.getElement());
     const head = /** @type {HTMLElement | null} */ (el && el.querySelector(".popup-header"));
-    if (!el || !head || head.querySelector(".pow-focus-btn")) return;
-    loadBatchReviewCss();
+    if (!el || !head) return;
     addGrip(head, "card");
-    const btn = addFocusButton(head);
-    // the small map at the card's top, as batch review's (its look and its
-    // "Big map", which turns Focus off)
-    const inset = document.createElement("div");
-    inset.className = "br-inset pow-inset";
-    inset.hidden = true;
-    inset.innerHTML = '<div class="br-inset-map" aria-hidden="true"></div><button type="button" class="br-inset-go" aria-label="Show this place on the big map"><span class="br-inset-label">Big map</span></button><p class="br-inset-credit"></p>';
-    const scroll = el.querySelector(".card-scroll") || el.querySelector(".maplibregl-popup-content");
-    scroll?.prepend(inset);
-    const mapEl = /** @type {HTMLElement} */ (inset.querySelector(".br-inset-map"));
-    const creditEl = /** @type {HTMLElement} */ (inset.querySelector(".br-inset-credit"));
-    /** @type {{ map: any, marker: any } | null} */
-    let small = null;
-    const at = loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lon) ? /** @type {[number, number]} */ ([loc.lon, loc.lat]) : null;
-    const asText = () => {
-      if (!at) return;
-      creditEl.textContent = "";
-      mapEl.innerHTML = `<p class="br-inset-text">${esc(at[1].toFixed(5))}, ${esc(at[0].toFixed(5))}</p>`;
-    };
-    const phone = () => window.matchMedia(PHONE_CARD).matches;
-    /** @param {boolean} on */
-    const apply = (on) => {
-      const focus = on && !phone();
-      el.classList.toggle("pow-focus", focus);
-      document.body.classList.toggle("pow-card-focus", focus);
-      btn.setAttribute("aria-pressed", String(on));
-      inset.hidden = !(focus && at);
-      if (inset.hidden || !at) return;
-      if (!small) {
-        const style = insetStyle(map);
-        try {
-          small = makeInsetMap({ gl: host.maplibregl, container: mapEl, style, at, zoom: 17, markerClass: "br-inset-marker", onFail: () => { try { small?.map?.remove(); } catch {} small = null; asText(); } });
-          creditEl.textContent = style ? creditOf(style) : "";
-        } catch { asText(); }
-      }
-      if (small && small.map) requestAnimationFrame(() => { try { small?.map?.resize(); } catch {} });
-    };
-    apply(readFocus() === true);
-    btn.addEventListener("click", () => {
-      const on = btn.getAttribute("aria-pressed") !== "true";
-      writeFocus(on);
-      apply(on);
-    });
-    inset.querySelector(".br-inset-go")?.addEventListener("click", () => { writeFocus(false); apply(false); btn.focus(); });
-    popup.on("close", () => {
-      if (el.classList.contains("pow-focus")) document.body.classList.remove("pow-card-focus");
-      try { small?.map?.remove(); } catch {}
-      small = null;
-    });
   }
   // the contributions page: the same grip and switch in its header; it moves
   // by its header on a laptop while Focus is off, and stays on the screen

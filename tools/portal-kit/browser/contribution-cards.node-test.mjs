@@ -284,40 +284,14 @@ test("a candidate's card moves by its header by touch on a laptop-size touch scr
 });
 
 
-test("Focus on a contribution card: batch review's switch fills the screen with a small map of the place, is kept on this device under batch review's key, and a card in Focus does not move", { skip }, async () => {
+test("a contribution card stays one roomy draggable card with no Focus toggle or inset map", { skip }, async () => {
   const t = await open(LAPTOP);
   await signInAs(t.page, "kit-ra");
-  let card = await openPlaceByName(t, CATHEDRAL.name);
+  const card = await openPlaceByName(t, CATHEDRAL.name);
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
-  let btn = card.locator(".popup-header .pow-focus-btn");
-  assert.equal(await btn.innerText(), "Focus");
-  assert.equal(await btn.getAttribute("aria-pressed"), "false", "off until pressed");
-  await btn.click();
-  assert.equal(await btn.getAttribute("aria-pressed"), "true");
-  assert.equal(await t.page.evaluate((k) => localStorage.getItem(k), FOCUS_KEY), "on", "kept under batch review's key");
-  await t.page.waitForTimeout(300);
-  const content = card.locator(".maplibregl-popup-content");
-  const r = await rectOf(content);
-  assert.ok(r.width >= r.W * 0.8 && r.height >= r.H * 0.75, `the card fills the screen (${Math.round(r.width)} x ${Math.round(r.height)} of ${r.W} x ${r.H})`);
-  const inset = card.locator(".pow-inset");
-  assert.ok(await inset.isVisible(), "the small map of the place is at the card's top");
-  await t.page.waitForFunction(() => document.querySelector(".pow-inset .br-inset-map canvas, .pow-inset .br-inset-text"), null, { timeout: 15000 });
-  await dragBy(t.page, card.locator(".popup-header"), -200, 80);
-  const still = await rectOf(content);
-  assert.ok(Math.abs(still.left - r.left) <= 1 && Math.abs(still.top - r.top) <= 1, "a card in Focus does not move");
-  await t.page.screenshot({ path: join(ROOT, "tools/portal-kit/out/contribution-card-focus.png") });
-  // the next card opens in Focus; Big map turns it off
-  await t.page.keyboard.press("Escape");
-  await t.page.waitForTimeout(300);
-  if (await t.page.locator(".place-card-popup").count()) await t.page.locator(".place-card-popup .maplibregl-popup-close-button").click();
-  card = await openPlaceByName(t, CATHEDRAL.name);
-  await card.locator(".pow-panel").waitFor({ timeout: 30000 });
-  btn = card.locator(".popup-header .pow-focus-btn");
-  assert.equal(await btn.getAttribute("aria-pressed"), "true", "remembered on this device");
-  await card.locator(".pow-inset .br-inset-go").click();
-  assert.equal(await btn.getAttribute("aria-pressed"), "false");
-  assert.equal(await t.page.evaluate((k) => localStorage.getItem(k), FOCUS_KEY), "off");
-  assert.equal(await card.locator(".pow-inset").isVisible(), false);
+  assert.equal(await card.locator(".popup-header .pow-focus-btn").count(), 0, "no Focus toggle on place cards");
+  assert.equal(await card.locator(".pow-inset").count(), 0, "no inset mini-map on place cards");
+  assert.ok(await card.locator(".popup-header .pow-grip").isVisible(), "card remains draggable");
   assert.deepEqual(quietErrors(t.errors), []);
   await t.ctx.close();
 });

@@ -2950,7 +2950,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261212c", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261212d", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
@@ -3409,7 +3409,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
   // nothing is reserved for it until it is asked for. a phone, or a page
   // without the embed key, links to google's own street view page instead
   const panoId = !IS_MOBILE && GOOGLE_MAPS_KEY ? `pano-${Date.now()}` : "";
-  const popup = new maplibregl.Popup({ maxWidth: IS_MOBILE ? "340px" : "420px", closeOnClick: true, className: "place-card-popup" })
+  const popup = new maplibregl.Popup({ maxWidth: IS_MOBILE ? "340px" : "480px", closeOnClick: true, className: "place-card-popup" })
     .setLngLat(coords)
     // a phone's card keeps "Next nearest" alone as its way on, so it fits the screen
     .setHTML(placeCardHtml(props, coords, { name, copy: !IS_MOBILE, compact: IS_MOBILE, streetViewPanel: panoId, fromList, onwardHtml: onwardHtml(IS_MOBILE && onward ? { ...onward, same: [] } : onward, traditionWords(props.religion, countLabels)) }))
