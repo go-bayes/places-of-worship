@@ -122,3 +122,56 @@ export function composeBundleManifest(args: {
   files.push({ filename: "export_manifest.json", content_type: "application/json", text: JSON.stringify(manifest, null, 2) + "\n" });
   return { manifest, manifestHash, files, frozenAt: args.frozenAt };
 }
+
+// verifies a reassembled bundle on read: export_manifest.json must parse,
+// its canonical object hash must equal expectedManifestHash, and every
+// member listed in manifest.files must exist with matching sha256 and UTF-8
+// byte length (with no missing or unlisted members)
+export function verifyPlaceChangeBundleFiles(files: readonly BundleFile[], expectedManifestHash: string): void {
+  const byName = new Map<string, BundleFile>();
+  for (const f of files) {
+    if (byName.has(f.filename)) throw new Error(`Bundle integrity check failed: duplicate member ${f.filename}.`);
+    byName.set(f.filename, f);
+  }
+  const manifestFile = byName.get("export_manifest.json");
+  if (!manifestFile) throw new Error("Bundle integrity check failed: export_manifest.json is missing.");
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(manifestFile.text) as Record<string, unknown>;
+  } catch {
+    throw new Error("Bundle integrity check failed: export_manifest.json is not valid JSON.");
+  }
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new Error("Bundle integrity check failed: export_manifest.json is not an object.");
+  }
+  const { manifest_hash: recordedHash, ...withoutHash } = manifest;
+  if (typeof recordedHash !== "string" || recordedHash !== expectedManifestHash) {
+    throw new Error("Bundle integrity check failed: manifest_hash disagrees with the bundle record.");
+  }
+  if (objectHash(withoutHash) !== expectedManifestHash) {
+    throw new Error("Bundle integrity check failed: export_manifest.json hash does not match manifest_hash.");
+  }
+  const entries = Array.isArray(manifest.files) ? manifest.files : null;
+  if (!entries) throw new Error("Bundle integrity check failed: manifest files list is missing.");
+  const expectedNames = new Set<string>(["export_manifest.json"]);
+  for (const raw of entries) {
+    const e = (raw ?? {}) as { filename?: unknown; sha256?: unknown; byte_length?: unknown };
+    if (typeof e.filename !== "string" || typeof e.sha256 !== "string" || typeof e.byte_length !== "number") {
+      throw new Error("Bundle integrity check failed: malformed manifest file entry.");
+    }
+    const member = byName.get(e.filename);
+    if (!member) throw new Error(`Bundle integrity check failed: member ${e.filename} is missing.`);
+    expectedNames.add(e.filename);
+    if (utf8Length(member.text) !== e.byte_length) {
+      throw new Error(`Bundle integrity check failed: ${e.filename} byte length disagrees with manifest.`);
+    }
+    if (sha256(member.text) !== e.sha256) {
+      throw new Error(`Bundle integrity check failed: ${e.filename} sha256 disagrees with manifest.`);
+    }
+  }
+  for (const name of byName.keys()) {
+    if (!expectedNames.has(name)) {
+      throw new Error(`Bundle integrity check failed: unlisted member ${name} present.`);
+    }
+  }
+}

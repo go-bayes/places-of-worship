@@ -17,7 +17,7 @@ registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { applyReading, combine, INSTRUCTION, INSTRUCTION_HASH, modelConfig, NO_MODEL, parseReading, ranByOf, readingPayload, ANTHROPIC_MESSAGES, ANTHROPIC_VERSION, CLAUDE_INSTRUCTION_HASH, CLAUDE_INSTRUCTION_TEXT, CLAUDE_SYSTEM, instructionSent, modelChange, modelRequest, readReply, sendable, sendsExactLocation, sendsName } = await import("./judgements.ts");
+const { applyReading, combine, INSTRUCTION, INSTRUCTION_HASH, isClaudeFamilyAlias, modelConfig, modelsListRequest, NO_MODEL, parseReading, pickLatestClaudeModel, ranByOf, readingPayload, ANTHROPIC_MESSAGES, ANTHROPIC_MODELS, ANTHROPIC_VERSION, CLAUDE_INSTRUCTION_HASH, CLAUDE_INSTRUCTION_TEXT, CLAUDE_SYSTEM, instructionSent, modelChange, modelRequest, readReply, sendable, sendsExactLocation, sendsName } = await import("./judgements.ts");
 const { runChecks, laneAfter, hasFailure } = await import("./placeChangeChecks.ts");
 const { sha256 } = await import("./sha256.ts");
 
@@ -130,7 +130,7 @@ test("m1: a claude model is configured only with a key; its endpoint is anthropi
   assert.doesNotMatch(JSON.stringify(modelRequest(modelChange(raRow()), stub)), /kit-throwaway-value/);
 });
 
-test("m1: the claude request speaks the messages api: the key in its header only, the instruction as system text and one forced tool, the change as the user turn", () => {
+test("m1: the claude request speaks the messages api: the key in its header only, the instruction as system text and one unforced strict tool, the change as the user turn", () => {
   const config = modelConfig(claudeEnv);
   const change = modelChange(raRow());
   const req = modelRequest(change, config);
@@ -144,11 +144,40 @@ test("m1: the claude request speaks the messages api: the key in its header only
   assert.ok(body.max_tokens > 0 && body.max_tokens <= 4096);
   assert.equal(body.system, CLAUDE_SYSTEM);
   assert.equal(body.tools.length, 1);
-  assert.deepEqual(body.tool_choice, { type: "tool", name: body.tools[0].name });
+  assert.deepEqual(body.tool_choice, { type: "auto" });
+  assert.equal(body.tools[0].input_schema.additionalProperties, false);
+  assert.equal(body.tools[0].input_schema.properties.judgements.items.additionalProperties, false);
   assert.deepEqual(body.tools[0].input_schema.properties.judgements.items.properties.check.enum, ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]);
   assert.equal(body.messages.length, 1);
   assert.equal(body.messages[0].role, "user");
   assert.deepEqual(JSON.parse(body.messages[0].content), change);
+});
+
+test("m1: claude family aliases resolve through /v1/models and pinned ids pass straight through", () => {
+  assert.equal(isClaudeFamilyAlias("claude-sonnet"), true);
+  assert.equal(isClaudeFamilyAlias("claude-opus"), true);
+  assert.equal(isClaudeFamilyAlias("claude-haiku"), true);
+  assert.equal(isClaudeFamilyAlias("claude-sonnet-4-5-20250929"), false);
+  assert.equal(isClaudeFamilyAlias("claude-test-model"), false);
+  const cfg = modelConfig({ POW_MODEL_NAME: "claude-sonnet", POW_MODEL_KEY: "kit-throwaway-value" });
+  const listReq = modelsListRequest(cfg);
+  assert.equal(listReq.url, ANTHROPIC_MODELS);
+  assert.equal(listReq.init.method, "GET");
+  assert.deepEqual(listReq.init.headers, { "x-api-key": "kit-throwaway-value", "anthropic-version": ANTHROPIC_VERSION });
+  const loopCfg = modelConfig({ POW_MODEL_NAME: "claude-sonnet", POW_MODEL_KEY: "kit-throwaway-value", POW_MODEL_ENDPOINT: "http://127.0.0.1:9999/v1/messages" });
+  assert.equal(modelsListRequest(loopCfg).url, "http://127.0.0.1:9999/v1/models");
+  const picked = pickLatestClaudeModel({
+    data: [
+      { id: "claude-opus-5-5-20261101", created_at: "2026-11-01T00:00:00Z" },
+      { id: "claude-sonnet-4-5-20250929", created_at: "2025-09-29T00:00:00Z" },
+      { id: "claude-sonnet-5-5-20261015", created_at: "2026-10-15T00:00:00Z" },
+    ],
+  }, "claude-sonnet");
+  assert.equal(picked, "claude-sonnet-5-5-20261015");
+  assert.equal(pickLatestClaudeModel({ data: [{ id: "claude-opus-5-5" }] }, "claude-sonnet"), null);
+  assert.equal(pickLatestClaudeModel(null, "claude-sonnet"), null);
+  const overridden = modelRequest(modelChange(raRow()), cfg, picked);
+  assert.equal(JSON.parse(overridden.init.body).model, "claude-sonnet-5-5-20261015");
 });
 
 test("m2: the instruction hash is the sha-256 of the instruction exactly as the request carries it", () => {

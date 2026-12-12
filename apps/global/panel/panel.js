@@ -25,7 +25,7 @@ import { coordsCopyHtml, copyCoords, creditOf, insetStyle, loadBatchReviewCss, m
 // the model toggle's module, stamped so a cached copy is never kept after it changes
 const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
-const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261209i";
+const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261212a";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
 const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261210t3b";
 // the backdrop a signed-in person chose in the menu, and whether the menu has
@@ -525,7 +525,7 @@ export async function start(host) {
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./panel.css?v=20261210t3c", import.meta.url).href;
+  css.href = new URL("./panel.css?v=20261212a", import.meta.url).href;
   document.head.appendChild(css);
 
   // a note at the top of the page: what happened to the session, and the way on
@@ -680,7 +680,7 @@ export async function start(host) {
     box.querySelector("#pow-contributions-open")?.addEventListener("click", () => {
       const opener = /** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"));
       closeContributeSheet();
-      void import(CONTRIBUTIONS_MODULE).then((/** @type {any} */ m) => m.openContributions({ call, pseudonym: session.user_key, opener, decorate: decoratePage })).catch((err) => console.warn("signed-in panel: the contributions page did not open", err));
+      void import(CONTRIBUTIONS_MODULE).then((/** @type {any} */ m) => m.openContributions({ call, pseudonym: session.user_key, opener, decorate: decoratePage, isReviewer, flyTo: (/** @type {{ lat: number, lon: number }} */ loc) => map.flyTo({ center: [loc.lon, loc.lat], zoom: Math.max(map.getZoom(), 15) }) })).catch((err) => console.warn("signed-in panel: the contributions page did not open", err));
     });
     box.querySelector("#pow-batch-review-open")?.addEventListener("click", () => {
       const opener = /** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"));

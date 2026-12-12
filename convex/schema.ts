@@ -122,6 +122,7 @@ import {
 } from "./lib/agentJudgments";
 import { objectStorage } from "./lib/objectReceipts";
 import { judgementTables, modelJudgementField } from "./lib/judgements";
+import { batchNominationTables } from "./lib/batchNominations";
 
 // the gzip codec record carried beside every stored export file (pr l1,
 // ruling 3; convex/lib/bundleCodec.ts)
@@ -1523,6 +1524,9 @@ export default defineSchema({
 
   // the model toggle of each place and each model reading (convex/lib/judgements.ts)
   ...judgementTables,
+
+  // contributor batch nominations awaiting extraction and licence review (convex/lib/batchNominations.ts)
+  ...batchNominationTables,
 
 
   // batch review on the preview (docs/development/batch-review.md): frozen

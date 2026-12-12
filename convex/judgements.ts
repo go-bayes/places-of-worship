@@ -15,7 +15,7 @@ import { internalAction, internalMutation, mutation, query } from "./_generated/
 import { requireUser, type ProjectRole } from "./lib/auth";
 import { laneAfter, type ChecklistEntry } from "./lib/placeChangeChecks";
 import { reviewerOrganisationRefusal, type OrgIdentity } from "./lib/reviewerOrganisation";
-import { applyReading, instructionHashOf, instructionSent, judgingState, modelChange, modelConfig, modelRequest, NO_MODEL, READ_CHANGES, readReply, sendable, type ModelChange, type ReadReply } from "./lib/judgements";
+import { applyReading, instructionHashOf, instructionSent, isClaudeFamilyAlias, judgingState, modelChange, modelConfig, modelRequest, modelsListRequest, NO_MODEL, pickLatestClaudeModel, READ_CHANGES, readReply, sendable, type ModelChange, type ReadReply } from "./lib/judgements";
 import { sha256 } from "./lib/sha256";
 import { makeFunctionReference } from "convex/server";
 import { patchChange, pseudonymOf, resolvePlaceKey } from "./placeChanges";
@@ -134,11 +134,37 @@ export const readChanges = internalAction({
   handler: async (ctx, args) => {
     const config = modelConfig();
     if (!config) return { read: 0 };
+    // resolve a claude family alias (e.g. "claude-sonnet") once per run through
+    // the Models API; fail closed on any error without sending any change
+    let resolvedModel: string | undefined;
+    let resolveError: string | null = null;
+    if (config.provider === "anthropic" && isClaudeFamilyAlias(config.name)) {
+      try {
+        const listReq = modelsListRequest(config);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), READ_TIMEOUT_MS);
+        const res = await fetch(listReq.url, { ...listReq.init, signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) {
+          resolveError = `the models endpoint answered ${res.status} while resolving ${config.name}`;
+        } else {
+          const picked = pickLatestClaudeModel(await res.json().catch(() => null), config.name);
+          if (!picked) resolveError = `no model matched family ${config.name}`;
+          else resolvedModel = picked;
+        }
+      } catch (error) {
+        resolveError = `the models endpoint could not be reached (${error instanceof Error && error.name === "AbortError" ? "no answer in time" : "network error"})`;
+      }
+    }
     let read = 0;
     for (const serial of args.serials.slice(0, 200)) {
       const p = await ctx.runMutation(CLAIM, { serial, generation: args.generation });
       if (!p) continue;
-      const request = modelRequest(p.change, config);
+      if (resolveError) {
+        await ctx.runMutation(RECORD, { reading: p.reading, generation: args.generation, contentHash: p.content_hash, instructionHash: instructionHashOf(config), status: "error", judgements: [], error: resolveError });
+        continue;
+      }
+      const request = modelRequest(p.change, config, resolvedModel);
       // the hash recorded is of the instruction as it stands in the request sent
       const instructionHash = sha256(instructionSent(request.init.body, config.provider));
       let parsed: ReadReply;

@@ -55,11 +55,13 @@ export const CLAUDE_TOOL = {
   description: "Record the result of each check you could judge for this change.",
   input_schema: {
     type: "object",
+    additionalProperties: false,
     properties: {
       judgements: {
         type: "array",
         items: {
           type: "object",
+          additionalProperties: false,
           properties: {
             check: { type: "string", enum: [...CHECK_IDS] },
             result: { type: "string", enum: ["pass", "fail"] },
@@ -72,7 +74,9 @@ export const CLAUDE_TOOL = {
     required: ["judgements"],
   },
 } as const;
-const CLAUDE_INSTRUCTION = { system: CLAUDE_SYSTEM, tools: [CLAUDE_TOOL], tool_choice: { type: "tool", name: CLAUDE_TOOL.name } };
+// unforced tool choice avoids 400 rejections on newer claude models; readReply
+// fails closed when the reply does not call record_judgements
+const CLAUDE_INSTRUCTION = { system: CLAUDE_SYSTEM, tools: [CLAUDE_TOOL], tool_choice: { type: "auto" } };
 export const CLAUDE_INSTRUCTION_TEXT = JSON.stringify(CLAUDE_INSTRUCTION);
 export const CLAUDE_INSTRUCTION_HASH = sha256(CLAUDE_INSTRUCTION_TEXT);
 const CLAUDE_MAX_TOKENS = 1024;
@@ -93,8 +97,50 @@ const NOTE_MAX = 500;
 //   stub: any other name with POW_MODEL_ENDPOINT on loopback; no key is sent
 // an endpoint elsewhere is refused, so a key never travels to another host
 export const ANTHROPIC_MESSAGES = "https://api.anthropic.com/v1/messages";
+export const ANTHROPIC_MODELS = "https://api.anthropic.com/v1/models";
 export const ANTHROPIC_VERSION = "2023-06-01";
 export type ModelConfig = { provider: "stub"; endpoint: string; name: string } | { provider: "anthropic"; endpoint: string; name: string; key: string };
+
+// a family alias names a claude family without version or date digits (for
+// example "claude-sonnet", "claude-opus", "claude-haiku") and is resolved to
+// the newest model id through the Models API at run time
+export function isClaudeFamilyAlias(name: string): boolean {
+  return /^claude-(opus|sonnet|haiku)$/i.test(name.trim());
+}
+
+// single place the api key enters request headers
+function anthropicHeaders(config: Extract<ModelConfig, { provider: "anthropic" }>, withJsonBody: boolean): Record<string, string> {
+  return { ...(withJsonBody ? { "content-type": "application/json" } : {}), "x-api-key": config.key, "anthropic-version": ANTHROPIC_VERSION };
+}
+
+export function modelsListRequest(config: Extract<ModelConfig, { provider: "anthropic" }>): { url: string; init: { method: "GET"; headers: Record<string, string> } } {
+  const url = config.endpoint === ANTHROPIC_MESSAGES
+    ? ANTHROPIC_MODELS
+    : new URL("/v1/models", config.endpoint).toString();
+  return { url, init: { method: "GET", headers: anthropicHeaders(config, false) } };
+}
+
+// picks the newest matching claude model id from an Anthropic /v1/models
+// payload for a family alias such as "claude-sonnet"
+export function pickLatestClaudeModel(body: unknown, family: string): string | null {
+  if (!body || typeof body !== "object") return null;
+  const list = (body as { data?: unknown }).data;
+  if (!Array.isArray(list)) return null;
+  const prefix = `${family.trim().toLowerCase()}-`;
+  const candidates = list
+    .filter((entry): entry is { id: string; created_at?: unknown } => {
+      if (!entry || typeof entry !== "object") return false;
+      const id = (entry as { id?: unknown }).id;
+      return typeof id === "string" && id.toLowerCase().startsWith(prefix) && /^[A-Za-z0-9._:-]{1,100}$/.test(id);
+    })
+    .map((entry) => ({
+      id: entry.id,
+      created: typeof entry.created_at === "string" ? Date.parse(entry.created_at) || 0 : 0,
+    }));
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => (b.created - a.created) || b.id.localeCompare(a.id));
+  return candidates[0]!.id;
+}
 
 export function isLoopback(endpoint: string): boolean {
   let url: URL;
@@ -276,12 +322,13 @@ export interface ModelRequest { url: string; init: { method: "POST"; headers: Re
 // the request one reading sends. for claude, a messages api call whose
 // system text, tool and tool choice are the instruction (hashed as sent) and
 // whose user turn is the change; the key goes in its header only
-export function modelRequest(change: ModelChange, config: ModelConfig): ModelRequest {
+export function modelRequest(change: ModelChange, config: ModelConfig, modelName?: string): ModelRequest {
   if (config.provider === "anthropic") {
-    const body = `{"model":${JSON.stringify(config.name)},"max_tokens":${CLAUDE_MAX_TOKENS},${CLAUDE_INSTRUCTION_TEXT.slice(1, -1)},"messages":${JSON.stringify([{ role: "user", content: JSON.stringify(change) }])}}`;
+    const resolvedName = (modelName ?? config.name).trim();
+    const body = `{"model":${JSON.stringify(resolvedName)},"max_tokens":${CLAUDE_MAX_TOKENS},${CLAUDE_INSTRUCTION_TEXT.slice(1, -1)},"messages":${JSON.stringify([{ role: "user", content: JSON.stringify(change) }])}}`;
     return {
       url: config.endpoint,
-      init: { method: "POST", headers: { "content-type": "application/json", "x-api-key": config.key, "anthropic-version": ANTHROPIC_VERSION }, body },
+      init: { method: "POST", headers: anthropicHeaders(config, true), body },
       instruction_hash: CLAUDE_INSTRUCTION_HASH,
     };
   }
