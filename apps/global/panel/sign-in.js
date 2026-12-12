@@ -290,13 +290,13 @@
 
   // @ts-ignore set by convex-config.js
   const cfg = window.POW_CONVEX_CONFIG;
-  const local = Boolean(cfg && typeof cfg.url === "string" && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(cfg.url));
+  const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) || Boolean(cfg && typeof cfg.url === "string" && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(cfg.url));
   if (local) {
     if (CALLBACK_PAGE) {
       state.textContent = "This page finishes a sign-in on a preview of the site only. Go back to the map.";
       return;
     }
-    wireInterestForm(cfg.url);
+    if (cfg && typeof cfg.url === "string") wireInterestForm(cfg.url);
     const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-test"));
     section.hidden = false;
     offerAccounts(/** @type {HTMLElement} */ (document.getElementById("sign-in-test-users")), async (subject) => {

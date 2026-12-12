@@ -69,6 +69,7 @@ async function context(engine) {
     };
     setInterval(tick, 30);
   });
+  await ctx.route((url) => /(^|\.)google\.com$/.test(url.hostname), (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>stand-in</title>" }));
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
