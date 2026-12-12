@@ -13,6 +13,7 @@ import {
   MAX_UPLOAD_URLS_PER_HOUR,
   TRIAGE_NOTE_MAX,
   UPLOAD_RATE_WINDOW_MS,
+  UPLOAD_TOKEN_TTL_MS,
   validateBatchNominationText,
   validateUploadedBatchFile,
 } from "./lib/batchNominations";
@@ -86,16 +87,23 @@ export const generateUploadUrl = mutation({
     if (active >= MAX_ACTIVE_NOMINATIONS_PER_AUTHOR) {
       throw new Error(`You already have ${MAX_ACTIVE_NOMINATIONS_PER_AUTHOR} active batch nominations waiting for intake. Wait for one to be triaged or withdraw one first.`);
     }
-    await ctx.db.insert("batch_nomination_upload_requests", { author_user_id: user._id, at: now });
+    await ctx.db.insert("batch_nomination_upload_requests", { author_user_id: user._id, at: now, used: false });
     const uploadUrl = await ctx.storage.generateUploadUrl();
     return { upload_url: uploadUrl };
   },
 });
 
-// step 2: after uploading bytes to storage, verify the stored blob's size,
-// MIME type, and SHA-256 on the server. if validation fails, delete the stored
-// blob and return { ok: false, error } (rather than throwing) so Convex commits
-// the storage deletion instead of rolling it back
+async function deleteBlobIfPresent(ctx: { db: any; storage: any }, storageId: Doc<"batch_nominations">["storage_id"]): Promise<void> {
+  if (await ctx.db.system.get(storageId)) {
+    await ctx.storage.delete(storageId);
+  }
+}
+
+// step 2: after uploading bytes to storage, verify ownership (unattached
+// storage_id created after an unconsumed upload request issued to this
+// caller), then verify size, MIME type, and SHA-256 on the server. if
+// validation fails on an owned fresh blob, delete it and return { ok: false }
+// (rather than throwing) so Convex commits the deletion
 export const submit = mutation({
   args: {
     expectedUserKey: v.string(),
@@ -113,8 +121,35 @@ export const submit = mutation({
     if (!meta) {
       return { ok: false as const, error: "The uploaded file could not be found in storage. Upload the file again." };
     }
+
+    // global uniqueness check across all authors: never attach or delete a
+    // storage blob that belongs to any existing nomination
+    const existingAny = await ctx.db
+      .query("batch_nominations")
+      .withIndex("by_storage_id", (q) => q.eq("storage_id", args.storageId))
+      .first();
+    if (existingAny) {
+      return { ok: false as const, error: "That uploaded file is already attached to a nomination." };
+    }
+
+    // ownership proof: caller must hold an unconsumed upload request issued
+    // within the TTL window before (or within clock skew of) the blob's
+    // creation time, preventing any user from deleting another user's or a
+    // system export's storage blob
+    const now = Date.now();
+    const recentTokens = await ctx.db
+      .query("batch_nomination_upload_requests")
+      .withIndex("by_author_at", (q) => q.eq("author_user_id", user._id).gte("at", now - UPLOAD_TOKEN_TTL_MS))
+      .order("desc")
+      .collect();
+    const token = recentTokens.find((t) => t.used !== true && meta._creationTime >= t.at - 5000);
+    if (!token) {
+      return { ok: false as const, error: "Request a fresh upload URL before submitting this file." };
+    }
+    await ctx.db.patch(token._id, { used: true });
+
     const rejectAndDelete = async (error: string) => {
-      try { await ctx.storage.delete(args.storageId); } catch {}
+      await deleteBlobIfPresent(ctx, args.storageId);
       return { ok: false as const, error };
     };
 
@@ -122,10 +157,6 @@ export const submit = mutation({
       .query("batch_nominations")
       .withIndex("by_author", (q) => q.eq("author_user_id", user._id))
       .collect();
-    // refuse reusing an already-attached storage_id (do not delete an attached blob)
-    if (mine.some((r) => r.storage_id === args.storageId)) {
-      return { ok: false as const, error: "That uploaded file is already attached to a nomination." };
-    }
     const active = mine.filter((r) => r.status === "submitted" || r.status === "in_intake").length;
     if (active >= MAX_ACTIVE_NOMINATIONS_PER_AUTHOR) {
       return rejectAndDelete(`You already have ${MAX_ACTIVE_NOMINATIONS_PER_AUTHOR} active batch nominations waiting for intake.`);
@@ -159,7 +190,6 @@ export const submit = mutation({
       }
     }
 
-    const now = Date.now();
     const nominationId = `bn-${now}-${crypto.randomUUID().slice(0, 8)}`;
     await ctx.db.insert("batch_nominations", {
       nomination_id: nominationId,
@@ -202,7 +232,7 @@ export const withdraw = mutation({
     if (row.author_user_id !== user._id) throw new Error("Only the author withdraws a batch nomination.");
     if (row.status !== "submitted") throw new Error(`Batch nomination ${args.nominationId} is ${row.status}; only a submitted nomination can be withdrawn.`);
     await ctx.db.patch(row._id, { status: "withdrawn", updated_at: Date.now() });
-    try { await ctx.storage.delete(row.storage_id); } catch {}
+    await deleteBlobIfPresent(ctx, row.storage_id);
     return { nomination_id: row.nomination_id, status: "withdrawn" as const };
   },
 });
@@ -297,7 +327,9 @@ export const triage = mutation({
       .withIndex("by_nomination_id", (q) => q.eq("nomination_id", args.nominationId))
       .unique();
     if (!row) throw new Error(`Batch nomination ${args.nominationId} does not exist.`);
-    if (row.status === "withdrawn") throw new Error("A withdrawn nomination cannot be triaged.");
+    if (row.status === "withdrawn" || row.status === "declined") {
+      throw new Error(`A ${row.status} nomination's file was removed and cannot be triaged.`);
+    }
     const now = Date.now();
     await ctx.db.patch(row._id, {
       status: args.status,
@@ -305,7 +337,7 @@ export const triage = mutation({
       updated_at: now,
     });
     if (args.status === "declined") {
-      try { await ctx.storage.delete(row.storage_id); } catch {}
+      await deleteBlobIfPresent(ctx, row.storage_id);
     }
     return { nomination_id: row.nomination_id, status: args.status };
   },

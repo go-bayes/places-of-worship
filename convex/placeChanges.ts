@@ -290,9 +290,9 @@ async function onRulesSignoff(ctx: QueryCtx | MutationCtx, row: Doc<"place_chang
 
 // what the lead's lane-1 batch would take now: accepted lane-1 changes, and
 // open imports from signed-off sources that pass every check; one per place
-// (the oldest), none authored by the releaser, none with a failed check or a
+// (the oldest), none with a failed check, a self-accepted decision, or a
 // later release on its facets
-async function batchCandidates(ctx: QueryCtx | MutationCtx, reads: Reads = newReads(), releaserId?: Id<"users">): Promise<{ row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[]> {
+async function batchCandidates(ctx: QueryCtx | MutationCtx, reads: Reads = newReads()): Promise<{ row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[]> {
   const acceptedRows = await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "accepted").eq("lane", 1)).collect();
   const openImports = (await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "open").eq("lane", 1)).collect()).filter((r) => r.author_kind === "import");
   const all: { row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[] = acceptedRows.map((row) => ({ row, signoff: null }));
@@ -305,7 +305,7 @@ async function batchCandidates(ctx: QueryCtx | MutationCtx, reads: Reads = newRe
   const out: typeof all = [];
   for (const c of all) {
     const r = c.row;
-    if (releaserId && r.author_user_id === releaserId) continue;
+    if (r.decision && r.decision.by === r.author_user_id) continue;
     if (hasFailure(r.checklist as ChecklistEntry[])) continue;
     if (r.place_key !== "new" && seen.has(r.place_key)) continue;
     if (await staleFor(ctx, r, reads)) continue;
@@ -915,7 +915,10 @@ export const release = mutation({
 // is released only through decideLane3, at a generalised location
 async function releaseOne(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_changes">, now: number, note: string, batchId?: string, generalised?: { precision: string; location: { lat: number; lon: number } }, reads?: Reads): Promise<Doc<"place_changes">> {
   if (row.state !== "accepted" || !row.decision) throw new Error(`Change ${row.change_serial} is ${row.state}; only an accepted change is released.`);
-  if (row.author_user_id === user._id) throw new Error("A change is released by someone other than its author.");
+  // independent review invariant: the accepting decision must come from someone
+  // other than the change's author (on-rules imports are authored by a service
+  // account and accepted by the lead's signed-off batch)
+  if (row.decision.by === row.author_user_id) throw new Error("A change must be accepted by someone other than its author before release.");
   if (hasPersonalDetail(row.checklist as ChecklistEntry[])) throw new Error(`Change ${row.change_serial}: ${PERSONAL_DETAIL.reason} ${PERSONAL_DETAIL.remedy}`);
   if (row.lane === 3 && (!generalised || batchId)) throw new Error(`Change ${row.change_serial} is in lane 3 (restricted): the lead decides it one by one, released at a generalised location or withheld.`);
   if (hasFailure(row.checklist as ChecklistEntry[])) throw new Error(`Change ${row.change_serial} has a failed check that was not overridden.`);
@@ -981,7 +984,7 @@ export const prepareBatch = mutation({
   handler: async (ctx, args) => {
     const user = await requireDecider(ctx, RELEASERS, args.expectedUserKey);
     await loadHidden(ctx, user);
-    const candidates = await batchCandidates(ctx, newReads(), user._id);
+    const candidates = await batchCandidates(ctx);
     const pinned = candidates.map((c) => c.row);
     const onRules = new Set(candidates.filter((c) => c.signoff).map((c) => c.row.change_serial));
     if (!pinned.length) throw new Error("No change waits for the lane-1 batch. Accept lane-1 changes in the queue, or sign off the source of an import whose checks all pass.");
@@ -1130,8 +1133,8 @@ export const releaseBatch = mutation({
     for (const p of batch.pinned) pins.push(await pinMoved(ctx, p, reads));
     const withdrawn = pins.find((x) => x.withdrawn)?.withdrawn;
     if (withdrawn) throw new Error(withdrawn);
-    const ownAuthored = pins.filter((x) => x.row.author_user_id === user._id).map((x) => x.row.change_serial);
-    if (ownAuthored.length) throw new Error(`${ownAuthored.length} change(s) in this batch were authored by the releaser (${ownAuthored.join(", ")}) and must be released by another lead. Nothing was released; prepare the batch again.`);
+    const selfAccepted = pins.filter((x) => x.row.decision?.by === x.row.author_user_id).map((x) => x.row.change_serial);
+    if (selfAccepted.length) throw new Error(`${selfAccepted.length} change(s) in this batch lack an independent acceptance (${selfAccepted.join(", ")}). Nothing was released; prepare the batch again.`);
     const moved = pins.filter((x) => x.moved).map((x) => x.row.change_serial);
     if (moved.length) throw new Error(`${moved.length} change(s) in this batch changed after it was shown (${moved.join(", ")}). Nothing was released; prepare the batch again.`);
     const wrongSet = new Set(wrong);
@@ -1185,11 +1188,11 @@ export const releaseBatchStep = internalMutation({
       const pins = [];
       for (const p of page) pins.push(await pinMoved(ctx, p, reads));
       const withdrawn = pins.find((x) => x.withdrawn)?.withdrawn;
-      const ownAuthored = pins.filter((x) => x.row.author_user_id === user._id).map((x) => x.row.change_serial);
+      const selfAccepted = pins.filter((x) => x.row.decision?.by === x.row.author_user_id).map((x) => x.row.change_serial);
       const moved = pins.filter((x) => x.moved).map((x) => x.row.change_serial);
-      if (withdrawn || ownAuthored.length || moved.length) {
+      if (withdrawn || selfAccepted.length || moved.length) {
         const msg = withdrawn
-          ?? (ownAuthored.length ? `${ownAuthored.length} change(s) in this batch were authored by the releaser (${ownAuthored.slice(0, 20).join(", ")}) and must be released by another lead. Nothing was released; prepare the batch again.` : `${moved.length} change(s) in this batch changed after it was shown (${moved.slice(0, 20).join(", ")}${moved.length > 20 ? ", …" : ""}). Nothing was released; prepare the batch again.`);
+          ?? (selfAccepted.length ? `${selfAccepted.length} change(s) in this batch lack an independent acceptance (${selfAccepted.slice(0, 20).join(", ")}). Nothing was released; prepare the batch again.` : `${moved.length} change(s) in this batch changed after it was shown (${moved.slice(0, 20).join(", ")}${moved.length > 20 ? ", …" : ""}). Nothing was released; prepare the batch again.`);
         await ctx.db.patch(batch._id, { releasing: { ...rel, refused: msg } });
         return null;
       }
@@ -1208,9 +1211,9 @@ export const releaseBatchStep = internalMutation({
       let onRules = rel.on_rules ?? 0;
       for (const p of page) {
         const pin = await pinMoved(ctx, p, reads);
-        // a change someone moved in the moments since the check, or authored by
-        // the releaser, is skipped rather than stranding earlier pages
-        if (pin.moved || pin.withdrawn || pin.row.author_user_id === user._id) {
+        // a change someone moved in the moments since the check, or without an
+        // independent acceptance, is skipped rather than stranding earlier pages
+        if (pin.moved || pin.withdrawn || pin.row.decision?.by === pin.row.author_user_id) {
           skipped.push(p.serial);
           continue;
         }
@@ -1791,7 +1794,6 @@ function ownSubmissionSummary(r: Doc<"place_changes">) {
           status: r.decision.outcome,
           note: r.decision.note,
           at: r.decision.at,
-          by: pseudonymOf(r.decision.by),
           withheld: Boolean(r.decision.withheld),
         }
       : null,

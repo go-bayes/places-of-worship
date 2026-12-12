@@ -11,6 +11,7 @@ export const MAX_BATCH_NOMINATION_BYTES = 25 * 1024 * 1024;
 export const MAX_ACTIVE_NOMINATIONS_PER_AUTHOR = 20;
 export const MAX_UPLOAD_URLS_PER_HOUR = 10;
 export const UPLOAD_RATE_WINDOW_MS = 60 * 60 * 1000;
+export const UPLOAD_TOKEN_TTL_MS = 15 * 60 * 1000;
 export const TITLE_MAX = 160;
 export const SOURCE_NAME_MAX = 200;
 export const LICENCE_NOTE_MAX = 500;
@@ -117,6 +118,7 @@ export const batchNominationTables = {
   batch_nomination_upload_requests: defineTable({
     author_user_id: v.id("users"),
     at: v.number(),
+    used: v.optional(v.boolean()),
   }).index("by_author_at", ["author_user_id", "at"]),
   batch_nominations: defineTable({
     nomination_id: v.string(),
@@ -150,6 +152,7 @@ export const batchNominationTables = {
     updated_at: v.number(),
   })
     .index("by_nomination_id", ["nomination_id"])
+    .index("by_storage_id", ["storage_id"])
     .index("by_author", ["author_user_id", "created_at"])
     .index("by_status", ["status", "created_at"]),
 };

@@ -141,25 +141,13 @@ test("the candidate list holds the fixture's candidate absent from the tiles and
   assert.ok(rows.some((r) => !r.location));
 });
 
-test("hardening: an author cannot release their own accepted change, and prepareBatch excludes lead-authored changes so batch release never strands", { skip }, async () => {
+test("hardening: an author cannot accept their own change, while a lead-authored change accepted by an independent reviewer releases cleanly", { skip }, async () => {
   const ownKey = placeKey();
-  const otherKey = placeKey();
   const own = await call("kit-lead", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: ownKey, baseVersion: "v0", basis: "visited", proposal: tradition("christian") });
-  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: own.serial, outcome: "accepted", note: "checked" });
-  await assert.rejects(call("kit-lead", "mutation", "placeChanges:release", { serial: own.serial, note: "" }), /released by someone other than its author/);
-
-  const other = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: otherKey, baseVersion: "v0", basis: "visited", proposal: tradition("christian") });
-  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: other.serial, outcome: "accepted", note: "checked" });
-  const prep = await call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 });
-  assert.equal(prep.pinned.some((p) => p.serial === own.serial), false, "lead-authored change is excluded from lead's lane-1 batch");
-  assert.equal(prep.pinned.some((p) => p.serial === other.serial), true);
-  const rel = await call("kit-lead", "mutation", "placeChanges:releaseBatch", {
-    batchId: prep.batch_id,
-    verdicts: prep.sample.map((s) => ({ serial: s.serial, verdict: "right" })),
-    note: "",
-  });
-  assert.equal(rel.status, "released");
-  assert.ok(rel.serials.includes(other.serial));
+  await assert.rejects(call("kit-lead", "mutation", "placeChanges:decide", { serial: own.serial, outcome: "accepted", note: "" }), /someone other than its author/);
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: own.serial, outcome: "accepted", note: "checked independently" });
+  const rel = await call("kit-lead", "mutation", "placeChanges:release", { serial: own.serial, note: "" });
+  assert.equal(rel.released, 1);
 });
 
 test("contributorPage and mySubmissions return the contributor's own submissions with state, reviewer outcome, and no restricted coordinates", { skip }, async () => {
@@ -215,6 +203,17 @@ test("batch nominations upload to private storage, delete rejected blobs atomica
     licenceNote: "Public domain",
   });
   assert.equal(rejected.ok, false);
+
+  // another user cannot attach or delete an existing nomination's storage blob
+  const crossUser = await call("kit-lead", "mutation", "batchNominations:submit", {
+    storageId,
+    fileName: "bad.html",
+    title: "Cross-user overwrite attempt",
+    sourceName: "Archival directory",
+    licenceNote: "Public domain",
+  });
+  assert.equal(crossUser.ok, false);
+  assert.match(crossUser.error, /already attached/);
 
   const mine = await call("kit-ra", "query", "batchNominations:mine", {});
   assert.ok(mine.nominations.some((n) => n.nomination_id === created.nomination_id));

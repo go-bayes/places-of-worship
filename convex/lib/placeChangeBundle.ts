@@ -7,6 +7,7 @@
 // and no reviewer or lead note.
 import { objectHash, withoutUndefined } from "./canonicalJson";
 import { sha256 } from "./sha256";
+import { shaFinal, shaInit, shaUpdate } from "./sha256Stream";
 
 export const PLACE_CHANGE_BUNDLE_CONTRACT = "pow-export-bundle.v1" as const;
 export const PLACE_CHANGES_FILE = "place_changes.jsonl" as const;
@@ -162,10 +163,23 @@ export function verifyPlaceChangeBundleFiles(files: readonly BundleFile[], expec
     const member = byName.get(e.filename);
     if (!member) throw new Error(`Bundle integrity check failed: member ${e.filename} is missing.`);
     expectedNames.add(e.filename);
-    if (utf8Length(member.text) !== e.byte_length) {
+    // stream in 64 KiB slices (preserving UTF-16 surrogate pairs) so verifying
+    // large bundles stays well within Convex's 64 MB isolate memory limit
+    let state = shaInit();
+    let i = 0;
+    while (i < member.text.length) {
+      let end = Math.min(member.text.length, i + 65536);
+      if (end < member.text.length) {
+        const code = member.text.charCodeAt(end - 1);
+        if (code >= 0xd800 && code <= 0xdbff) end += 1;
+      }
+      state = shaUpdate(state, member.text.slice(i, end));
+      i = end;
+    }
+    if (state.length !== e.byte_length) {
       throw new Error(`Bundle integrity check failed: ${e.filename} byte length disagrees with manifest.`);
     }
-    if (sha256(member.text) !== e.sha256) {
+    if (shaFinal(state) !== e.sha256) {
       throw new Error(`Bundle integrity check failed: ${e.filename} sha256 disagrees with manifest.`);
     }
   }
