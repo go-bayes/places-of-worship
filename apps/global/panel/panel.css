@@ -190,7 +190,7 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
    header's start shows it. the Focus switch beside it is batch review's
    (batch-review.css). a phone's card is a sheet: neither shows */
 .pow-grip { flex: none; align-self: stretch; width: 12px; min-height: 20px; margin-right: 6px; cursor: grab; color: var(--muted); background-image: radial-gradient(circle, currentColor 1.3px, transparent 1.6px); background-size: 6px 6px; background-position: 0 center; }
-.popup-header .pow-focus-btn { min-height: 32px; margin-right: 26px; }
+.popup-header .pow-focus-btn { min-height: 32px; margin-right: 34px; }
 .pow-queue-head .pow-focus-btn { margin-right: 6px; }
 .pow-page .pow-queue-head { cursor: grab; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
@@ -203,7 +203,7 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
 @media (min-width: 641px) and (min-height: 481px) {
   .maplibregl-popup.pow-focus { position: fixed !important; top: calc(var(--safe-top) + 60px) !important; right: var(--safe-right) !important; bottom: calc(var(--safe-bottom) + 64px) !important; left: var(--safe-left) !important; transform: none !important; max-width: none !important; z-index: 30; }
   .maplibregl-popup.pow-focus .maplibregl-popup-tip { display: none; }
-  .maplibregl-popup.pow-focus .maplibregl-popup-content { height: 100%; max-height: 100% !important; box-sizing: border-box; cursor: auto; }
+  .maplibregl-popup.pow-focus .maplibregl-popup-content { width: 100%; max-width: none !important; height: 100%; max-height: 100% !important; box-sizing: border-box; cursor: auto; }
   .maplibregl-popup.pow-focus .pow-grip { visibility: hidden; }
   .pow-focus .pow-inset { margin: 4px 0 10px; }
   .pow-page.pow-focus { top: calc(var(--safe-top) + 60px); right: var(--safe-right); bottom: calc(var(--safe-bottom) + 64px); left: var(--safe-left); width: auto; transform: none !important; }

@@ -36,14 +36,14 @@ body.br-focus .map-chrome .maplibregl-ctrl-bottom-right, body.br-open.br-focus #
 /* the small map of the place at the card's top, with Focus on: a tap
    returns to the big map. its credit lies over the map's top edge, so the
    inset takes no more height than the map */
-.br-inset { --br-inset-h: 120px; position: relative; flex: none; width: min(200px, calc(100% - 28px)); margin: 8px 14px 0; }
+.br-inset { --br-inset-h: 130px; position: relative; flex: none; width: min(320px, calc(100% - 28px)); margin: 8px 14px 0; }
 .br-inset[hidden] { display: none; }
 .br-inset-map { height: var(--br-inset-h); border-radius: var(--r-md); overflow: hidden; background: var(--chrome-wash); }
 .br-inset-go { position: absolute; top: 0; left: 0; display: flex; align-items: flex-end; justify-content: flex-end; width: 100%; height: var(--br-inset-h); padding: 6px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: transparent; font: inherit; cursor: pointer; }
 .br-inset-go:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 .br-inset-label { padding: 2px 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--fs-chrome-xs); font-weight: 600; }
 .br-inset-text { margin: 0; padding: 10px; font-size: var(--fs-chrome); color: var(--ink); font-variant-numeric: tabular-nums; }
-.br-inset-credit { position: absolute; top: 0; left: 0; right: 0; margin: 0; padding: 1px 6px; border-radius: var(--r-md) var(--r-md) 0 0; background: var(--surface); font-size: var(--fs-chrome-xs); line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; pointer-events: none; }
+.br-inset-credit { position: absolute; top: 0; left: 0; right: 0; margin: 0; padding: 2px 8px; border-radius: var(--r-md) var(--r-md) 0 0; background: var(--surface); font-size: var(--fs-chrome-xs); line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .br-inset-credit:empty { display: none; }
 .br-head h2 { margin: 0; font-size: var(--fs-chrome-lg); font-weight: 600; color: var(--ink); }
 .br-head h2:focus { outline: none; }
