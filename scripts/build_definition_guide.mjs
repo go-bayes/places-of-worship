@@ -94,14 +94,6 @@ const render = (markdown) => {
     else current.body.push(`  <${block.type} class="prose-list">\n${block.items.map((item) => `    <li>${inline(item)}</li>`).join("\n")}\n  </${block.type}>`);
   }
 
-  // the worked example that opens the page: the criteria's own example of an
-  // OpenStreetMap candidate (a church in Lower Hutt), repeated word for word
-  // under the definition with a direct link to the criteria, so a visitor
-  // reads why a mapped place still needs review before the staff links and
-  // the version
-  const candidates = blocks.find((b) => b.type === "p" && /^The project adds every object that OpenStreetMap tags/.test(b.text))?.text ?? "";
-  const example = candidates.slice(candidates.indexOf("For example,"));
-  if (!candidates.includes("For example,") || !/Lower Hutt/.test(example)) throw new Error("the opening's worked example (the Lower Hutt candidate) is missing from the definition");
   const criteria = sections.find((s) => s.id === "criteria");
   if (!criteria) throw new Error("the definition has no Criteria section to link to");
 
@@ -121,16 +113,12 @@ const render = (markdown) => {
 <body class="definition-guide">
   <div class="guide-band">
     <p class="guide-band-name"><a href="../global/">religionmap.org</a><span class="guide-band-sep" aria-hidden="true">·</span><span class="guide-band-guide">Operational definition</span></p>
-    <a class="guide-band-portal" href="../regions/nz/verification.html">Open the portal</a>
+    <a class="guide-band-portal" href="../global/">Back to the map</a>
   </div>
   <header class="page-header">
     <div class="header-inner">
       <h1>${escapeHtml(title)}</h1>
       <p class="purpose">${inline(lead)}</p>
-      <div class="opening-example">
-        <p>${inline(example)}</p>
-        <p class="opening-criteria"><a href="#${criteria.id}">Read the criteria</a></p>
-      </div>
       <p class="purpose" id="map-counts">The map's dots and counts are OpenStreetMap records that the project has not reviewed: the criteria below say what a reviewed place of worship must meet, and a mapped place has not yet been checked against them.</p>
 ${intro.map((text) => `      <p class="purpose">${inline(text)}</p>
 `).join("")}      <nav class="site-nav" aria-label="Guide links">

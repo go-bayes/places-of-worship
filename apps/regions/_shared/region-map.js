@@ -1322,8 +1322,29 @@ function contributeIsOpen() {
 function renderContributeRoutes() {
   const osmHost = document.getElementById("contribute-osm-route");
   const routesHost = document.getElementById("contribute-routes");
+  const reportBlock = document.getElementById("contribute-report");
   const minorHost = document.getElementById("contribute-minor");
-  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(viewForLinks(), TOUCH_ONLY);
+  const view = viewForLinks();
+  const about = CONTRIBUTE_ROUTES.repo
+    ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
+    : "";
+  if (powPanelOn()) {
+    const signedIn = powSessionSaved();
+    if (osmHost) osmHost.innerHTML = "";
+    if (reportBlock) reportBlock.hidden = true;
+    if (routesHost) {
+      routesHost.innerHTML = signedIn
+        ? (TOUCH_ONLY ? "" : `<p class="panel-note">On desktop, Ctrl-click (or right-click) the map to drop a pin, and Ctrl-click again to clear it.</p>`)
+        : `<a id="contribute-sign-in" class="panel-primary-cta" href="${escText(powSignInHref())}">Join or Sign in</a><p class="panel-note">Work in progress — sign in if you have an invitation, or leave your email to be verified once we are accepting contributors.</p>`;
+    }
+    if (minorHost) {
+      const osmMinor = `<a id="contribute-osm" class="shell-panel-minor" href="https://www.openstreetmap.org/#map=${escText(`${view.zoom}/${view.lat}/${view.lng}`)}" target="_blank" rel="noopener">View on OpenStreetMap ↗</a>`;
+      minorHost.innerHTML = osmMinor + about;
+    }
+    return;
+  }
+  if (reportBlock) reportBlock.hidden = false;
+  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(view, TOUCH_ONLY);
   const decision = contributeDecision();
   if (routesHost) routesHost.innerHTML = contributePortalMarkup(decision, "contribute");
   // "Ask to join" sits beside the report button, before any pin is placed
@@ -1335,9 +1356,6 @@ function renderContributeRoutes() {
   if (minorHost) {
     const review = (decision.kind === "config" || decision.kind === "country") && decision.review
       ? `<a id="contribute-review" class="shell-panel-minor" href="${escText(decision.review)}">Review evidence</a>`
-      : "";
-    const about = CONTRIBUTE_ROUTES.repo
-      ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
       : "";
     const signIn = !powPanelOn() || powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in</a>`;
     minorHost.innerHTML = signIn + review + about;
@@ -2750,6 +2768,11 @@ function clearPin() {
 
 map.on("contextmenu", (e) => {
   if (e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault();
+  if (powPanelOn() && !powSessionSaved()) return;
+  if (pinLocation) {
+    clearPin();
+    return;
+  }
   setPin(e.lngLat);
 });
 
@@ -2771,6 +2794,7 @@ function releasePinHold() {
 map.on("touchstart", (e) => {
   // a hold whose release never arrived does not block later taps
   pinHoldDown = false;
+  if (powPanelOn() && !powSessionSaved()) return;
   if (!e.lngLat || (e.points && e.points.length > 1)) {
     cancelLongPress();
     return;

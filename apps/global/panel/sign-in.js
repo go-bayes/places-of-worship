@@ -65,6 +65,7 @@
   // can switch off. the portal link is hidden here, because the portal talks
   // to the live backend. nothing here runs on religionmap.org
   const PREVIEW_SITE = "https://bold-fly-61.convex.site";
+  const PREVIEW_CLOUD = "https://bold-fly-61.convex.cloud";
   const WORKOS_API = "https://api.workos.com";
   const PKCE_KEY = "powWorkosPkce:preview:v1";
   /** @param {Uint8Array} bytes */
@@ -222,11 +223,50 @@
     }
   }
 
+  /** @param {string} backendUrl */
+  function wireInterestForm(backendUrl) {
+    if (CALLBACK_PAGE) return;
+    const section = document.getElementById("sign-in-interest");
+    const form = /** @type {HTMLFormElement | null} */ (document.getElementById("sign-in-interest-form"));
+    const emailEl = /** @type {HTMLInputElement | null} */ (document.getElementById("sign-in-interest-email"));
+    const noteEl = /** @type {HTMLInputElement | null} */ (document.getElementById("sign-in-interest-note"));
+    const submitBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById("sign-in-interest-submit"));
+    const statusEl = document.getElementById("sign-in-interest-status");
+    if (!section || !form || !emailEl || !submitBtn || !statusEl) return;
+    section.hidden = false;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = emailEl.value.trim();
+      const note = noteEl ? noteEl.value.trim() : "";
+      if (!email) { emailEl.focus(); return; }
+      submitBtn.disabled = true;
+      statusEl.textContent = "Recording your email…";
+      try {
+        const res = await fetch(`${backendUrl.replace(/\/+$/, "")}/api/mutation`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ path: "contributorInterest:register", args: note ? { email, note } : { email }, format: "json" }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json.status === "error") throw new Error(json.errorMessage || `Request failed (${res.status})`);
+        const val = json.value || {};
+        if (val.ok !== true) throw new Error(val.error || "Could not record your email.");
+        statusEl.textContent = "Recorded. We will contact you for verification once we are accepting contributors.";
+        form.reset();
+      } catch (err) {
+        statusEl.textContent = err instanceof Error ? err.message : String(err);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
   if (PREVIEW_HOST) {
     const portalRow = document.getElementById("sign-in-portal-row");
     if (portalRow) portalRow.hidden = true;
     const lede = document.getElementById("sign-in-lede");
-    if (lede) lede.textContent = "This preview of the map is for invited reviewers; nothing done here reaches religionmap.org.";
+    if (lede) lede.textContent = "This contributor workspace is still in progress. Invited contributors and reviewers can sign in below.";
+    wireInterestForm(PREVIEW_CLOUD);
     void preview();
     return;
   }
@@ -240,6 +280,7 @@
   const cfg = window.POW_CONVEX_CONFIG;
   const local = Boolean(cfg && typeof cfg.url === "string" && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(cfg.url));
   if (!local) return;
+  wireInterestForm(cfg.url);
   const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-test"));
   section.hidden = false;
   offerAccounts(/** @type {HTMLElement} */ (document.getElementById("sign-in-test-users")), async (subject) => {

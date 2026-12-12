@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Sign in · religionmap.org</title>
-  <link href="../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
+  <link href="../shared/map-shell.min.css?v=20261212e" rel="stylesheet">
   <link href="panel/panel.css?v=20261212a" rel="stylesheet">
   <!-- the map's colour tokens live on .map-chrome; the page's own layout is
        in panel.css (.pow-sign-in-*), drawn as the site's sheet -->
@@ -22,6 +22,20 @@
       <section id="sign-in-workos" hidden aria-label="Sign in with your account">
         <p><button type="button" class="pow-sign-in-go" id="sign-in-workos-start">Sign in</button></p>
         <p class="pow-sign-in-note">With Google, Microsoft, an emailed code or a passkey.</p>
+      </section>
+      <section id="sign-in-interest" class="pow-sign-in-interest" hidden aria-labelledby="sign-in-interest-heading">
+        <h2 id="sign-in-interest-heading" class="pow-sign-in-sub">Not invited yet? Leave your email</h2>
+        <p class="pow-sign-in-note">The contributor workspace is still in progress. Leave your email and we will contact you for verification once we are accepting new contributors.</p>
+        <form id="sign-in-interest-form">
+          <label class="pow-field" for="sign-in-interest-email"><span class="pow-sign-in-note">Email address</span>
+            <input id="sign-in-interest-email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.org">
+          </label>
+          <label class="pow-field" for="sign-in-interest-note"><span class="pow-sign-in-note">Region or interest (optional)</span>
+            <input id="sign-in-interest-note" type="text" maxlength="300" placeholder="e.g. New Zealand historical churches">
+          </label>
+          <p><button type="submit" class="pow-btn" id="sign-in-interest-submit">Record my email</button></p>
+        </form>
+        <p id="sign-in-interest-status" class="pow-sign-in-interest-status" role="status"></p>
       </section>
       <section id="sign-in-preview" hidden aria-labelledby="sign-in-preview-heading">
         <h2 id="sign-in-preview-heading" class="pow-sign-in-sub">Preview passphrase</h2>
@@ -39,6 +53,6 @@
     </section>
   </main>
   <script src="../regions/nz/js/convex-config.js"></script>
-  <script src="panel/sign-in.js?v=20261208r4b"></script>
+  <script src="panel/sign-in.js?v=20261212a"></script>
 </body>
 </html>

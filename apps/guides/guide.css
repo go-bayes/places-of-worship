@@ -605,3 +605,56 @@ footer p {
   .guide-main > .toc a { display: flex; }
   .site-nav a { min-height: 44px; }
 }
+
+/* comfortable reading measure and rhythm for long-form definition prose */
+.definition-guide {
+  font-size: 16.5px;
+  line-height: 1.7;
+}
+
+.definition-guide main,
+.definition-guide .header-inner,
+.definition-guide footer {
+  width: min(100% - 32px, 720px);
+}
+
+.definition-guide .toc {
+  padding: 20px 24px;
+}
+
+.definition-guide .toc ol {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.definition-guide .guide-section {
+  padding: 28px 32px;
+}
+
+.definition-guide .prose-section p {
+  margin-bottom: 1.05em;
+}
+
+.definition-guide .prose-section h3 {
+  margin: 1.6em 0 0.6em;
+  padding-top: 0.4em;
+  border-top: 1px solid var(--line);
+  color: #1f2d3d;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.definition-guide .prose-list {
+  margin-bottom: 1.15em;
+}
+
+.definition-guide .prose-list li {
+  margin-bottom: 16px;
+  padding-left: 4px;
+}
+
+@media (max-width: 640px) {
+  .definition-guide .guide-section {
+    padding: 20px 18px;
+  }
+}

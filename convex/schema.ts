@@ -1628,4 +1628,15 @@ export default defineSchema({
       searchField: "title",
       filterFields: ["status", "country_code"],
     }),
+
+  // emails left by prospective contributors while the workspace is in progress,
+  // held privately for verification once contributor accounts open
+  contributor_interest: defineTable({
+    email: v.string(),
+    note: v.optional(v.string()),
+    created_at: v.number(),
+    updated_at: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_created_at", ["created_at"]),
 });
