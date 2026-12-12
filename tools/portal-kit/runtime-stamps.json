@@ -3,15 +3,15 @@
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
-        "20261209r5c"
+        "20261212a"
       ],
-      "sha256": "0c4bc8b15de94193b5f4df491dca8f2bc80a6e5bd3a9b3fd94bf79ead9ce3f3a"
+      "sha256": "c57ecd0c95e67d579decc7dc6a562947e405f91876f0e738afd4e79ea3b861e3"
     },
     "apps/global/panel/batch-review.js": {
       "stamps": [
-        "20261210t3b"
+        "20261212a"
       ],
-      "sha256": "37bc6ff2ab6b0d4ee6e118ab7e7e01f6dc2d1c712c03a5bbf3df9af961050bba"
+      "sha256": "8933f2266732ac38bd9e78b7aa9f628ddb45360f3f7d122c1941d473d13c1a32"
     },
     "apps/global/panel/contributions.js": {
       "stamps": [
@@ -29,19 +29,19 @@
       "stamps": [
         "20261212a"
       ],
-      "sha256": "b2a9d72fd66d3a0cdbe5bab2254c50546fd4491e8697a3fa0552c3d9bcd888de"
+      "sha256": "63c08700409cad5468bb6297d6a35675bafd007334ad90f10381e8cf78c8c92a"
     },
     "apps/global/panel/panel.js": {
       "stamps": [
         "20261212a"
       ],
-      "sha256": "5132f785d4e7b68bda6289626123516bad8f516c0c642949cf69fb92d33920eb"
+      "sha256": "121cb0fae26e0c85123695ade0b1123f763f63562493a19729228f3b75602c09"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
         "20261212a"
       ],
-      "sha256": "3b5f3f2a2c0d8b66e13b2104426c0a44e10f7c0679aaa33232456e10d288741c"
+      "sha256": "7977524c5049bfcc6b0c47b12fbbd7723fbadf407d8ea620636166a292a9b8ed"
     },
     "apps/global/panel/workos-renew.js": {
       "stamps": [
@@ -89,7 +89,7 @@
       "stamps": [
         "20261214zj"
       ],
-      "sha256": "cb907780d8a58fef8769b2a0a81732907724f502a30367e872f646df8c0270d1"
+      "sha256": "c7e97c903b77b94e0ceef08070a7b4a3ca302e62050f470445ff64bfca0db8db"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [
@@ -305,7 +305,7 @@
       "stamps": [
         "20261212e"
       ],
-      "sha256": "c1733f9aa73db8a7af1223edb471b912a609682869c0e69a09a1c047ced91df7"
+      "sha256": "fbd11e051828155e97c8cbd6a59116c39f517f2717ccd4ff27b4a9413ffabbbf"
     },
     "apps/shared/region-resolve.js": {
       "stamps": [

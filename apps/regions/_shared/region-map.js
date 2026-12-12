@@ -1302,9 +1302,10 @@ function contributePortalMarkup(decision, idPrefix) {
 // the openstreetmap route for a view ({ zoom, lat, lng }, already rounded
 // for links): the view's map page on every device. no route opens the
 // openstreetmap editor: contributors correct a record through the project
-function contributeOsmRouteMarkup(view, isMobile) {
-  const at = `${view.zoom}/${view.lat}/${view.lng}`;
-  return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>View on OpenStreetMap</strong><span>The places on this map come from OpenStreetMap. This opens the same view on openstreetmap.org.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
+function contributeOsmRouteMarkup(view, minor) {
+  const href = escText(`https://www.openstreetmap.org/#map=${view.zoom}/${view.lat}/${view.lng}`);
+  const title = "View on OpenStreetMap";
+  return `<a id="contribute-osm" class="${minor ? "shell-panel-minor" : "panel-route"}" href="${href}" target="_blank" rel="noopener">${minor ? `${title} ↗` : `<span class="route-text"><strong>${title}</strong><span>The places on this map come from OpenStreetMap. This opens the same view on openstreetmap.org.</span></span><span class="route-go" aria-hidden="true">↗</span>`}</a>`;
 }
 let contributeOpener = null;
 // the portal a hand-off goes to for the view now, or "" where none applies
@@ -1328,23 +1329,14 @@ function renderContributeRoutes() {
   const about = CONTRIBUTE_ROUTES.repo
     ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
     : "";
-  if (powPanelOn()) {
-    const signedIn = powSessionSaved();
+  if (!RC.countryCode && powPanelOn()) {
     if (osmHost) osmHost.innerHTML = "";
     if (reportBlock) reportBlock.hidden = true;
-    if (routesHost) {
-      routesHost.innerHTML = signedIn
-        ? (TOUCH_ONLY ? "" : `<p class="panel-note">On desktop, Ctrl-click (or right-click) the map to drop a pin, and Ctrl-click again to clear it.</p>`)
-        : `<a id="contribute-sign-in" class="panel-primary-cta" href="${escText(powSignInHref())}">Join or Sign in</a><p class="panel-note">Work in progress — sign in if you have an invitation, or leave your email to be verified once we are accepting contributors.</p>`;
-    }
-    if (minorHost) {
-      const osmMinor = `<a id="contribute-osm" class="shell-panel-minor" href="https://www.openstreetmap.org/#map=${escText(`${view.zoom}/${view.lat}/${view.lng}`)}" target="_blank" rel="noopener">View on OpenStreetMap ↗</a>`;
-      minorHost.innerHTML = osmMinor + about;
-    }
+    if (routesHost) routesHost.innerHTML = powSessionSaved() ? "" : `<a id="contribute-sign-in" href="${escText(powSignInHref())}">Join or Sign in</a>`;
+    if (minorHost) minorHost.innerHTML = contributeOsmRouteMarkup(view, true) + about;
     return;
   }
-  if (reportBlock) reportBlock.hidden = false;
-  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(view, TOUCH_ONLY);
+  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(view);
   const decision = contributeDecision();
   if (routesHost) routesHost.innerHTML = contributePortalMarkup(decision, "contribute");
   // "Ask to join" sits beside the report button, before any pin is placed
@@ -1357,8 +1349,7 @@ function renderContributeRoutes() {
     const review = (decision.kind === "config" || decision.kind === "country") && decision.review
       ? `<a id="contribute-review" class="shell-panel-minor" href="${escText(decision.review)}">Review evidence</a>`
       : "";
-    const signIn = !powPanelOn() || powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in</a>`;
-    minorHost.innerHTML = signIn + review + about;
+    minorHost.innerHTML = review + about;
   }
 }
 function setContributeOpen(open, opener = null) {
@@ -2157,6 +2148,7 @@ function countryForPlace(props, lat, lng) {
 // portal opens for the country the place belongs to. a nominate link needs a
 // country under the point, so at sea (the "zz" fallback) it gets no link
 function portalReviseHref(name, latFixed, lngFixed, props, mode = "revise") {
+  if (typeof powPanelBackend === "function" && !RC.countryCode && powPanelBackend() === POW_PANEL_PREVIEW.backend && !powSessionSaved()) return powSignInHref();
   const configPortal = CONTRIBUTE_ROUTES.portal;
   let base = configPortal ? configPortal.href : "";
   if (!base) {
@@ -2768,12 +2760,8 @@ function clearPin() {
 
 map.on("contextmenu", (e) => {
   if (e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault();
-  if (powPanelOn() && !powSessionSaved()) return;
-  if (pinLocation) {
-    clearPin();
-    return;
-  }
-  setPin(e.lngLat);
+  if (typeof powPanelOn === "function" && powPanelOn() && !powSessionSaved()) return;
+  pinLocation ? clearPin() : setPin(e.lngLat);
 });
 
 // long-press for touch, cancelled by panning or a second finger
@@ -2794,7 +2782,7 @@ function releasePinHold() {
 map.on("touchstart", (e) => {
   // a hold whose release never arrived does not block later taps
   pinHoldDown = false;
-  if (powPanelOn() && !powSessionSaved()) return;
+  if (typeof powPanelOn === "function" && powPanelOn() && !powSessionSaved()) return;
   if (!e.lngLat || (e.points && e.points.length > 1)) {
     cancelLongPress();
     return;

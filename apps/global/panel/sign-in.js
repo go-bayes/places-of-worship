@@ -265,7 +265,7 @@
     const portalRow = document.getElementById("sign-in-portal-row");
     if (portalRow) portalRow.hidden = true;
     const lede = document.getElementById("sign-in-lede");
-    if (lede) lede.textContent = "This contributor workspace is still in progress. Invited contributors and reviewers can sign in below.";
+    if (lede) lede.textContent = "This contributor workspace is still in progress; invited contributors and reviewers can sign in below.";
     wireInterestForm(PREVIEW_CLOUD);
     void preview();
     return;

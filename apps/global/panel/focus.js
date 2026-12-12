@@ -7,7 +7,7 @@
 
 // batch review's stylesheet, which holds the Focus switch's and the small
 // map's look; a contribution card in Focus loads it as batch review does
-export const BATCH_REVIEW_CSS = "./batch-review.css?v=20261209r5c";
+export const BATCH_REVIEW_CSS = "./batch-review.css?v=20261212a";
 /** the stylesheet once on the page */
 export function loadBatchReviewCss() {
   if (document.querySelector("link[data-br-css]")) return;

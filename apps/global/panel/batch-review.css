@@ -241,3 +241,5 @@ body.br-focus .map-chrome .maplibregl-ctrl-bottom-right, body.br-open.br-focus #
 .br-mark[data-state="decided"]::after { content: ""; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
 .br-mark[data-current="true"] { width: 28px; height: 28px; border-width: 4px; z-index: 2; }
 .br-mark:focus-visible { outline: 3px solid var(--action, #1d4ed8); outline-offset: 2px; }
+.br-sv-host { margin: 8px 0; height: 240px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
+.br-sv-host iframe { display: block; width: 100%; height: 100%; border: 0; }

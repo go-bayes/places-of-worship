@@ -27,7 +27,7 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261212a";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261210t3b";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261212a";
 // the backdrop a signed-in person chose in the menu, and whether the menu has
 // been opened since batch review's switch to Satellite (both kept on this device)
 export const BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
@@ -265,11 +265,47 @@ function placeNameOf(c) {
   const trad = (c.proposal || []).find((/** @type {any} */ p) => p.facet === "tradition" && p.value);
   return `Unnamed place${trad ? ` (${labelOf("tradition", trad.value)})` : ""}`;
 }
+/** @param {string} lat @param {string} lon */
+function streetViewEmbedUrl(lat, lon) {
+  const key = typeof window !== "undefined" ? String(/** @type {any} */ (window).GOOGLE_MAPS_API_KEY || "") : "";
+  if (!key) return "";
+  const params = new URLSearchParams({ key, location: `${lat},${lon}`, radius: "1120", source: "outdoor", heading: "0", pitch: "0" });
+  return `https://www.google.com/maps/embed/v1/streetview?${params.toString()}`;
+}
 /** @param {{ lat: number, lon: number }} loc */
 function placeLinks(loc) {
   const lat = loc.lat.toFixed(6);
   const lon = loc.lon.toFixed(6);
-  return `<div class="pow-row pow-links"><a class="pow-btn pow-btn-quiet" data-link="directions" href="https://www.google.com/maps/dir/?api=1&amp;destination=${lat},${lon}&amp;travelmode=walking" target="_blank" rel="noopener">Directions <span class="pow-muted">Google Maps ↗</span></a><a class="pow-btn pow-btn-quiet" data-link="streetview" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${lat},${lon}" target="_blank" rel="noopener">Street View <span class="pow-muted">Google Maps ↗</span></a><a class="pow-btn pow-btn-quiet" data-link="osm" href="https://www.openstreetmap.org/?mlat=${lat}&amp;mlon=${lon}#map=19/${lat}/${lon}" target="_blank" rel="noopener">Map <span class="pow-muted">OpenStreetMap ↗</span></a></div>`;
+  const hasEmbed = Boolean(streetViewEmbedUrl(lat, lon));
+  return `<div class="pow-row pow-links">${hasEmbed ? `<button type="button" class="pow-btn" data-sv-lat="${lat}" data-sv-lon="${lon}" aria-expanded="false">Show Street View</button>` : ""}<a class="pow-btn pow-btn-quiet" data-link="streetview" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${lat},${lon}" target="_blank" rel="noopener">Street View <span class="pow-muted">Google Maps ↗</span></a><a class="pow-btn pow-btn-quiet" data-link="directions" href="https://www.google.com/maps/dir/?api=1&amp;destination=${lat},${lon}&amp;travelmode=walking" target="_blank" rel="noopener">Directions <span class="pow-muted">Google Maps ↗</span></a><a class="pow-btn pow-btn-quiet" data-link="osm" href="https://www.openstreetmap.org/?mlat=${lat}&amp;mlon=${lon}#map=19/${lat}/${lon}" target="_blank" rel="noopener">Map <span class="pow-muted">OpenStreetMap ↗</span></a></div>${hasEmbed ? '<div class="pow-sv-host" hidden></div>' : ""}`;
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (event) => {
+    const btn = event.target instanceof Element ? event.target.closest("button[data-sv-lat]") : null;
+    if (!(btn instanceof HTMLButtonElement)) return;
+    const hostEl = btn.closest(".pow-links")?.nextElementSibling;
+    if (!(hostEl instanceof HTMLElement) || !hostEl.classList.contains("pow-sv-host")) return;
+    const open = !hostEl.hidden;
+    if (open) {
+      hostEl.hidden = true;
+      hostEl.textContent = "";
+      btn.setAttribute("aria-expanded", "false");
+      btn.textContent = "Show Street View";
+      return;
+    }
+    const url = streetViewEmbedUrl(btn.dataset.svLat || "", btn.dataset.svLon || "");
+    if (!url) return;
+    const frame = document.createElement("iframe");
+    frame.title = "Street View";
+    frame.src = url;
+    frame.allowFullscreen = true;
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    hostEl.textContent = "";
+    hostEl.appendChild(frame);
+    hostEl.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    btn.textContent = "Hide Street View";
+  });
 }
 
 // ---- provenance and review state --------------------------------------------
@@ -671,7 +707,10 @@ export async function start(host) {
     const box = document.createElement("div");
     box.id = "pow-account";
     box.className = "pow-account";
-    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button><button type="button" class="pow-btn pow-btn-quiet" id="pow-contributions-open">Your contributions</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button><button type="button" class="pow-btn" id="pow-batch-review-open">Batch review</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
+    const pinHint = typeof window !== "undefined" && !window.matchMedia("(hover: none) and (pointer: coarse)").matches
+      ? '<p class="pow-muted">On desktop, Ctrl-click (or right-click) the map to drop a pin, and Ctrl-click again to clear it.</p>'
+      : "";
+    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button><button type="button" class="pow-btn pow-btn-quiet" id="pow-contributions-open">Your contributions</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button><button type="button" class="pow-btn" id="pow-batch-review-open">Batch review</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div>${pinHint}<div id="pow-no-location"></div>`;
     minor.prepend(box);
     void loadOwnCounts(box);
     box.querySelector("#pow-sign-out")?.addEventListener("click", signOut);
@@ -1841,6 +1880,20 @@ export async function start(host) {
     const slot = document.createElement("div");
     const scroll = el.querySelector(".card-scroll") || el.querySelector(".maplibregl-popup-content");
     scroll?.appendChild(slot);
+    // while signed in, "Correct this record" jumps straight into this card's
+    // inline editor rather than leaving the map for the legacy RA portal
+    const reviseLink = el.querySelector(".popup-revise");
+    if (reviseLink instanceof HTMLAnchorElement && !reviseLink.dataset.powBound) {
+      reviseLink.dataset.powBound = "1";
+      reviseLink.addEventListener("click", (event) => {
+        event.preventDefault();
+        slot.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const target = /** @type {HTMLElement | null} */ (slot.querySelector("button, select, input, textarea"));
+        if (target) target.focus();
+      });
+    }
+    const joinLink = el.querySelector(".revise-join");
+    if (joinLink instanceof HTMLElement) joinLink.hidden = true;
     // the card's provenance slot (its status line) takes the provenance
     // badges and the review-state mark once the place's changes are read
     const statusEl = /** @type {HTMLElement | null} */ (el.querySelector(".place-status"));

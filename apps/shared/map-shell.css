@@ -1013,31 +1013,16 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .shell-panel a.panel-route .route-text > span { color: var(--muted); }
 .shell-panel a.panel-route .route-go { color: var(--ink); font-size: 1.25rem; line-height: 1; }
 .shell-panel a.panel-route:hover { background: var(--chrome-line); }
-.shell-panel a.panel-primary-cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  margin: 4px 10px 6px;
-  padding: 10px 16px;
-  border-radius: var(--r-md);
-  background: var(--action);
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 700;
-  text-align: center;
-  text-decoration: none;
-}
-.shell-panel a.panel-primary-cta:hover { background: #2563eb; }
-.shell-panel a.panel-primary-cta:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--action); }
 #contribute-report { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--chrome-line); }
 #contribute-report .panel-sub { margin: 0 10px; font-size: var(--fs-chrome); font-weight: 600; color: var(--ink); }
 /* "Ask to join" first, "Try placing a pin" second, on one row where both fit */
 #contribute-report .invited-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 0 10px; }
 #contribute-report .invited-actions #report-missing { flex: 1 1 10rem; }
-#contribute-report #report-missing-join a {
+#contribute-report #report-missing-join a,
+#contribute-sign-in {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 0 14px;
   border-radius: var(--r-md);
@@ -1046,8 +1031,11 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font-weight: 600;
   text-decoration: none;
 }
-#contribute-report #report-missing-join a:hover { background: #2563eb; }
-#contribute-report #report-missing-join a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--action); }
+#contribute-sign-in { display: flex; margin: 4px 10px; }
+#contribute-report #report-missing-join a:hover,
+#contribute-sign-in:hover { background: #2563eb; }
+#contribute-report #report-missing-join a:focus-visible,
+#contribute-sign-in:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--action); }
 #contribute-report #report-missing-join:empty { display: none; }
 #contribute-report .invited-note { margin: 0 10px; }
 #contribute-report .invited-note a { display: inline; padding: 0; color: #93c5fd; text-decoration: underline; }
