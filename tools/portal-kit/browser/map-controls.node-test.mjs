@@ -186,6 +186,8 @@ for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
       assert.equal(await pill.getAttribute("aria-expanded"), "false");
       assert.equal(await page.evaluate(() => document.activeElement.id), "counts-toggle");
       await pill.click();
+      assert.equal(await page.locator("#counts").isVisible(), true);
+      assert.equal(await page.evaluate(() => document.activeElement.id), "counts-heading");
       await page.keyboard.press("Escape");
       assert.equal(await pill.getAttribute("aria-expanded"), "false");
       assert.equal(await page.evaluate(() => document.activeElement.id), "counts-toggle");

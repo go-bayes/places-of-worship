@@ -7533,9 +7533,6 @@ if (countsToggle) {
     syncCountsToggleLabel();
     updateCounts();
     if (countsUserEnabled) {
-      // shown at once, so its heading can take focus before the counts
-      // redraw
-      if (countsPanel) countsPanel.style.display = "block";
       const heading = document.getElementById("counts-heading");
       if (heading) heading.focus({ preventScroll: true });
     }
@@ -7596,8 +7593,8 @@ document.addEventListener("pow:countries", (event) => {
 });
 function syncSummaryOpen() {
   if (countsUserEnabled && !document.body.classList.contains("summary-open")) claimPanelSide("summary");
-  // Dismiss immediately, even when a recount is waiting for the next frame.
-  if (!countsUserEnabled && countsPanel) countsPanel.style.display = "none";
+  // Show or dismiss at once, even when a recount is waiting for the next frame.
+  if (countsPanel) countsPanel.style.display = countsUserEnabled ? "block" : "none";
   document.body.classList.toggle("summary-open", countsUserEnabled);
   if (countsUserEnabled) foldCensusOnPhone();
   if (typeof syncCensusPanel === "function") syncCensusPanel();

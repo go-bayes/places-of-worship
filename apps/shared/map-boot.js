@@ -161,20 +161,19 @@
   // specialist style stays with the runtime, which knows the full menu.
   var openingStyle = null;
   var deferStyle = false;
+  function stored(name) {
+    try { return w.localStorage.getItem(name); } catch (err) { return null; }
+  }
   if (rc.defaultBasemap !== "satellite") {
-    try {
-      var preview = /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/.test(w.location.hostname);
-      if (w.localStorage && w.localStorage.getItem(preview ? "powConvexAuth:preview:v1" : "powConvexAuth:v1")) {
-        var saved = w.localStorage.getItem("powBackdropChoice:v1");
-        if (saved) {
-          if (["backdrop", "satellite", "toner"].includes(saved)) openingStyle = saved;
-          else deferStyle = true;
-        } else if (camera) {
-          openingStyle = camera.zoom >= 16 ? "satellite" : "backdrop";
-        } else deferStyle = true;
-      }
-    } catch (err) {
-      deferStyle = true;
+    var preview = /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/.test(w.location && w.location.hostname);
+    if (stored(preview ? "powConvexAuth:preview:v1" : "powConvexAuth:v1")) {
+      var saved = stored("powBackdropChoice:v1");
+      if (saved) {
+        if (["backdrop", "satellite", "toner"].includes(saved)) openingStyle = saved;
+        else deferStyle = true;
+      } else if (camera) {
+        openingStyle = camera.zoom >= 16 ? "satellite" : "backdrop";
+      } else deferStyle = true;
     }
   }
   if (key && !deferStyle && !key.includes("REPLACE_WITH_MAPTILER_KEY")) {

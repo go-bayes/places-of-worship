@@ -75,6 +75,7 @@ checks += 4;
 // style should be needed for a signed-in overview or a street-level link.
 for (const [session, choice, zoom, expected, worldLink = false, hostname = "example.org"] of [
   [null, "toner", 17, "backdrop"],
+  ["blocked", null, 17, "backdrop"],
   ["powConvexAuth:v1", null, 4, "backdrop"],
   ["powConvexAuth:v1", null, 15.99, "backdrop"],
   ["powConvexAuth:v1", null, 16, "satellite"],
@@ -99,6 +100,7 @@ for (const [session, choice, zoom, expected, worldLink = false, hostname = "exam
       return { ok: false, arrayBuffer: async () => new ArrayBuffer(0) };
     }
   };
+  if (session === "blocked") Object.defineProperty(window, "localStorage", { get() { throw new Error("blocked"); } });
   vm.runInNewContext(bootSource, { window });
   assert.deepEqual(styles, expected ? ["https://api.maptiler.com/maps/" + expected + "/style.json?key=k"] : []);
   checks += 1;

@@ -59,7 +59,8 @@ assert.match(source, /"pow:countries", \(event\) => \{\n  if \(!event\.detail \|
 const registry = lift("darkPanels");
 NAMES.forEach((n) => assert.match(registry, new RegExp(`name: "${n}"`)));
 // the pill moves focus to the summary's heading when it opens it
-assert.match(source, /if \(countsUserEnabled\) \{\n[^]{0,200}if \(countsPanel\) countsPanel\.style\.display = "block";\n      const heading = document\.getElementById\("counts-heading"\);\n      if \(heading\) heading\.focus/);
-checks += 13;
+assert.ok(lift("syncSummaryOpen").includes('countsPanel.style.display = countsUserEnabled ? "block" : "none"'));
+assert.match(source, /syncSummaryOpen\(\);\s+syncCountsToggleLabel\(\);\s+updateCounts\(\);\s+if \(countsUserEnabled\) \{\s+const heading = document\.getElementById\("counts-heading"\);\s+if \(heading\) heading\.focus/);
+checks += 14;
 
 console.log(`panel-side: ${checks} checks passed`);
