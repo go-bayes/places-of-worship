@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createContext, runInContext } from "node:vm";
@@ -78,7 +78,14 @@ test("each destination has a matching census and boundary set, including partial
   runInContext(read("apps/regions/_shared/census-country.js"), context);
   const { validatePair, destination } = context.window.PowCensus;
   const configs = JSON.parse(read("apps/shared/data/census-maps.json"));
-  assert.ok(configs.au && configs.vu);
+  const countries = readdirSync(join(ROOT, "apps/regions"), { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^[a-z]{2}$/.test(entry.name))
+    .map(entry => entry.name).sort();
+  assert.deepEqual(Object.keys(configs).sort(), countries);
+  const registry = new Set(JSON.parse(read("apps/shared/data/country-registry.json")).countries.map(c => c.code));
+  for (const region of JSON.parse(read("apps/regions/_shared/data/region-bboxes.json")).regions) {
+    assert.ok(registry.has(region.code), region.code);
+  }
   for (const config of Object.values(configs)) {
     const level = config.censusLevels[config.defaultLevel];
     const data = path => JSON.parse(read(join("apps/regions/au", path)));

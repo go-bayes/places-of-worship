@@ -98,6 +98,8 @@ for (const code of ["au", "vu"]) {
   }
   assert.match(nominate(ctx, "-33.63609", "151.32712"), /country=au&nominate=1/);
   assert.equal(ctx.countryForPlace({ country_code: "au" }, NaN, NaN).code, "au");
+  ctx.placeCountryOverrides.set("n1", { tileCountry: "IL", portalCountry: "ps" });
+  assert.equal(ctx.countryForPlace({ id: "n1", country_code: "IL" }, NaN, NaN).code, "ps");
   assert.equal(nominate(ctx, "0", "0"), "");
 }
 

@@ -2146,16 +2146,17 @@ async function loadPlaceCountryOverrides() {
 function countryForPlace(props, lat, lng) {
   if (censusConfig === RC && RC.countryCode) return { code: RC.countryCode };
   const registry = censusConfig !== RC ? registryCountries() : window.POW_COUNTRY_REGISTRY?.countries || [];
+  // Country pages load the registry lazily. Every map in the handoff
+  // manifest also has a portal entry, even while the registry is loading.
+  const supported = code => registry.some(entry => entry.code === code) ||
+    (censusConfig !== RC && handoffRegions?.some(entry => entry.code === code));
   const override = placeCountryOverrides.get(props?.id);
   if (override && typeof props?.country_code === "string" && props.country_code === override.tileCountry &&
-      registry.some((entry) => entry.code === override.portalCountry)) {
+      supported(override.portalCountry)) {
     return { code: override.portalCountry };
   }
   const tileCode = projectCountryCode(props?.country_code);
-  // Country pages load the registry lazily. Every map in the handoff
-  // manifest also has a portal entry, even while the registry is loading.
-  if (tileCode && (registry.some(entry => entry.code === tileCode) ||
-      (censusConfig !== RC && handoffRegions?.some(entry => entry.code === tileCode)))) return { code: tileCode };
+  if (tileCode && supported(tileCode)) return { code: tileCode };
   if (Number.isFinite(lat) && Number.isFinite(lng)) {
     const region = countryUnderPoint(lng, lat);
     if (region) return { code: region.code, name: region.name };
@@ -13126,7 +13127,11 @@ function displayCensus(config, store, target, regions) {
   removeCensusLayers();
   censusConfig = config;
   document.title = config.title;
-  if (config !== RC) hideOnboard(true);
+  if (config !== RC) {
+    hideOnboard(true);
+    registryCountries();
+    if (!placeCountryOverrides.size) void loadPlaceCountryOverrides();
+  }
   OVERLAY_DOMAINS = normaliseOverlayDomains(config);
   CENSUS_LEVELS = config.censusLevels;
   CENSUS_METRICS = metrics;

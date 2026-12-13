@@ -10,8 +10,9 @@ const engine = process.env.POW_KIT_BROWSER || "chromium";
 async function withMap(size, signed, run) {
   const server = await startServer({ root: process.cwd(), port: 0, targets: TARGETS });
   const origin = "http://127.0.0.1:" + server.address().port;
-  const browser = await launch(engine);
+  let browser;
   try {
+    browser = await launch(engine);
     const { context, record } = await guardedContext(browser, { ...size, serviceWorkers: "block", reducedMotion: "reduce" });
     await context.addInitScript((saved) => {
       localStorage.setItem("pow-au-onboard-dismissed", "1");
@@ -44,8 +45,7 @@ async function withMap(size, signed, run) {
     assert.deepEqual(errors, []);
     await context.close();
   } finally {
-    await browser.close();
-    server.close();
+    try { await browser?.close(); } finally { server.close(); }
   }
 }
 
@@ -159,9 +159,17 @@ test("a slow style and background location fixes respect the chosen country and 
     });
     try {
       const pair = page.waitForResponse("**/vu/data/area_summary_adm1.json");
-      await move(page, islands);
-      await page.evaluate(() => window.map.setStyle("/local-style.json", { diff: false }));
-      await pair;
+      const style = page.waitForRequest("**/local-style.json");
+      await page.evaluate(([lng, lat, zoom]) => {
+        // Disarm the opening style's four-second fallback before holding
+        // a separate test style open, even on a slow renderer.
+        const select = document.getElementById("basemapSelect");
+        select.value = "carto-light";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        window.map.jumpTo({ center: [lng, lat], zoom }, { originalEvent: new Event("wheel") });
+        window.map.setStyle("/local-style.json", { diff: false });
+      }, islands);
+      await Promise.all([style, pair]);
       await page.waitForTimeout(850);
       assert.match(page.url(), /\/au\//);
     } finally { finish(); }
