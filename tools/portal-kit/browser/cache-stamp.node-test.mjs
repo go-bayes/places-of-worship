@@ -180,7 +180,9 @@ for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE,
     ran.push(await within(40000, ranRuntime(page), `the page ran no runtime after a load; ran ${ran.join(", ")}`));
     step = "the updated worker taking control";
     const takeover = Date.now() + 90000;
-    let lastCheck = 0;
+    // let the navigation start its own update check. forcing another one
+    // while the page is still starting can leave chromium waiting to activate.
+    let lastCheck = Date.now();
     let waitingSince = null;
     for (;;) {
       const st = await within(15000, page.evaluate(async () => {
