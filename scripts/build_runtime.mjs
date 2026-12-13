@@ -83,7 +83,25 @@ export function outputs(source) {
 // as written
 export const BOOT_HOME = "apps/shared/map-boot-home.js";
 export function bootHome(table, boot) {
-  return `/* generated from shared/data/tz-home.js and shared/map-boot.js by scripts/build_runtime.mjs: edit those and rerun */\n${table.trimEnd()}\n${boot.trimEnd()}\n`;
+  // Group zone names by country in the download. Recreate the same two
+  // lookup tables before the boot script chooses the opening camera.
+  const { zones, cameras } = JSON.parse(table.split("window.POW_TZ_HOME = ")[1].trim().replace(/;$/, ""));
+  const countries = new Map(Object.entries(cameras).map(([code, camera]) => [code, [code, ...camera]]));
+  for (const [name, code] of Object.entries(zones)) {
+    if (/\s/.test(name)) throw new Error("unexpected space in time zone");
+    countries.get(code).push(name);
+  }
+  const rows = Array.from(countries.values(), (row) => row.join(" "));
+  const data = `
+    const zones = {}, cameras = {};
+    for (const row of ${JSON.stringify(rows)}) {
+      const [code, lng, lat, zoom, ...names] = row.split(" ");
+      cameras[code] = [+lng, +lat, +zoom];
+      for (const name of names) zones[name] = code;
+    }
+    window.POW_TZ_HOME = { zones, cameras };
+  `;
+  return transformSync(data + boot, { minify: true, format: "iife", charset: "utf8" }).code;
 }
 
 function main() {

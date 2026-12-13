@@ -110,10 +110,12 @@ for (const page of pages) {
   assert.match(global, /<script src="\.\.\/shared\/map-boot-home\.js\?v=\w+"><\/script>/);
   const home = fs.readFileSync(path.join(__dirname, "map-boot-home.js"), "utf8");
   const table = fs.readFileSync(path.join(__dirname, "data", "tz-home.js"), "utf8");
-  assert.ok(home.indexOf(table.trimEnd()) > 0 && home.indexOf(table.trimEnd()) < home.indexOf(bootSource.trimEnd()), "the table, then the boot script");
+  const source = vm.createContext({ window: {} });
+  vm.runInContext(table, source);
   const hctx = vm.createContext({ window: {} });
   vm.runInContext(home, hctx);
-  assert.ok(hctx.window.POW_TZ_HOME && hctx.window.POW_TZ_HOME.zones && hctx.window.PowBoot, "both run from the one file");
+  assert.deepEqual(J(hctx.window.POW_TZ_HOME), J(source.window.POW_TZ_HOME), "all zone names and camera coordinates survive packing");
+  assert.deepEqual(J(hctx.window.PowBoot.openingCamera({ homeView: "auto" }, "", hctx.window.POW_TZ_HOME, "Pacific/Auckland")), J(boot.openingCamera({ homeView: "auto" }, "", source.window.POW_TZ_HOME, "Pacific/Auckland")));
   checks += 4;
 }
 

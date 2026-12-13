@@ -261,6 +261,43 @@ for (const engine of ENGINES) {
     });
   }
 
+  test(`late cards (${engine}): a repeated reference in another batch cannot supply a location`, { skip: absent(engine) }, async () => {
+    const fx = structuredClone(FIXTURE);
+    const first = fx.cards["synth-a batch-01"][0];
+    const next = fx.cards["synth-review batch-01"][0];
+    next.candidate_ref = first.candidate_ref;
+    next.card.tiles = "barred";
+    delete next.card.location;
+    const t = await open(engine, LAPTOP, fx);
+    try {
+      await t.page.evaluate(() => {
+        const call = window.__brCall;
+        const wait = new Promise((resolve) => { window.releaseOldCard = resolve; });
+        window.__brCall = async (kind, path, args) => {
+          const row = await call(kind, path, args);
+          if (path === "batchReview:card" && args.candidate_ref === "synth-a:c1" && args.batch_id === "synth-a batch-01") {
+            window.oldCardReady = true;
+            await wait;
+          }
+          return row;
+        };
+      });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await t.page.waitForFunction(() => window.oldCardReady);
+      await t.page.click('[data-view="batches"]');
+      await openBatch(t.page, "synth-review batch-01");
+      assert.equal(await title(t.page), next.card.name);
+      await t.page.evaluate(() => {
+        window.releaseOldCard();
+        return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+      });
+      assert.equal(await title(t.page), next.card.name);
+      assert.equal(await t.page.locator('[data-link="streetview"], #br-sv-host iframe, [data-act="satellite"]').count(), 0);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
   test(`d1 (${engine}): a card with no point says "No exact location" and fits the map to its municipality's located cards, with no marker and no Street View`, { skip: absent(engine) }, async () => {
     const t = await open(engine, LAPTOP, noPointFixture());
     try {

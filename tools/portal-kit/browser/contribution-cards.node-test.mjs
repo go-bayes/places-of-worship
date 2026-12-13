@@ -236,9 +236,12 @@ test("a signed-in place card moves by its header with the mouse, shows a grip, s
   const head = card.locator(".popup-header");
   const camera = await t.page.evaluate(() => [map.getZoom(), map.getCenter().lng, map.getCenter().lat]);
   const before = await rectOf(content);
-  await dragBy(t.page, head, -260, 0);
+  // Keep this first drag inside the viewport. Edge clamping is tested below.
+  const distance = Math.min(260, Math.floor(before.left) - 24);
+  assert.ok(distance >= 100);
+  await dragBy(t.page, head, -distance, 0);
   const moved = await rectOf(content);
-  assert.ok(Math.abs(moved.left - before.left + 260) <= 6 && Math.abs(moved.top - before.top) <= 6, `the card moved with the pointer (${JSON.stringify([before.left, before.top, moved.left, moved.top])})`);
+  assert.ok(Math.abs(moved.left - before.left + distance) <= 6 && Math.abs(moved.top - before.top) <= 6, `the card moved with the pointer (${JSON.stringify([before.left, before.top, moved.left, moved.top])})`);
   const after = await t.page.evaluate(() => [map.getZoom(), map.getCenter().lng, map.getCenter().lat]);
   assert.deepEqual(after, camera, "the map did not pan under the drag");
   assert.ok(await card.locator(".popup-header .pow-grip").isVisible(), "a grip in the header shows the card moves");

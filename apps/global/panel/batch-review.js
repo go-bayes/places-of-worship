@@ -456,7 +456,7 @@ export function cardHtml(card, at) {
   // Street View and Satellite where the map may show the point
   const hasEmbed = Boolean(map.tiles && card.location && streetViewEmbedUrl(card.location));
   const go = map.tiles && card.location
-    ? `<div class="br-go" id="br-go">${hasEmbed ? '<button type="button" class="br-action br-link" data-act="streetview-inline" aria-expanded="false">Show Street View</button>' : ""}<a class="br-action br-link" data-link="streetview" href="${esc(streetViewUrl(card.location))}" target="_blank" rel="noopener noreferrer" aria-label="Open Street View in Google">${hasEmbed ? "" : "Street View "}<span class="link-dest">Google ↗</span></a>${at.satellite === null || at.satellite === undefined ? "" : `<button type="button" class="br-action br-link" data-act="satellite" aria-pressed="${at.satellite}">Satellite</button>`}</div>${hasEmbed ? '<div class="br-sv-host" id="br-sv-host" hidden></div>' : ""}`
+    ? `<div class="br-go" id="br-go">${hasEmbed ? '<button type="button" class="br-action br-link" data-act="streetview-inline" aria-expanded="false">Show Street View</button>' : ""}<a class="br-action br-link" data-link="streetview" href="${esc(streetViewUrl(card.location))}" target="_blank" rel="noopener noreferrer" aria-label="${hasEmbed ? "Google ↗ Street View" : "Street View Google ↗"}">${hasEmbed ? "" : "Street View "}<span class="link-dest">Google ↗</span></a>${at.satellite === null || at.satellite === undefined ? "" : `<button type="button" class="br-action br-link" data-act="satellite" aria-pressed="${at.satellite}">Satellite</button>`}</div>${hasEmbed ? '<div class="br-sv-host" id="br-sv-host" hidden></div>' : ""}`
     : "";
   const more = [
     whyCut ? `<section class="br-guide" id="br-why-full"><h4>Why, in full</h4>${list(why.map((w) => w.text))}</section>` : why.length > 2 ? `<section class="br-guide"><h4>Also why</h4>${list(why.slice(2).map((w) => w.text))}</section>` : "",
@@ -626,6 +626,9 @@ export async function openBatchReview(host) {
   let marker = /** @type {any} */ (null);
   /** @type {Record<string, { evidence: string, ticks: string[], name: string, lat: string, lon: string }>} */
   const drafts = {};
+  // References are unique only within a batch.
+  /** @param {string} ref */
+  const cardKey = (ref) => JSON.stringify([batch.batch_id, ref]);
   let sending = false;
   /** @type {any} */
   let retryTimer = null;
@@ -875,12 +878,15 @@ export async function openBatchReview(host) {
   // ---- cards -------------------------------------------------------------------------
   /** @param {number} i */
   function prefetch(i) {
+    const token = opening;
+    const source = batch;
     for (let k = i; k < Math.min(cards.length, i + PREFETCH + 1); k += 1) {
       const c = cards[k];
       if (full.has(c.ref) || fetching.has(c.ref)) continue;
       const ref = c.ref;
-      fetching.set(ref, api.card(batch.batch_id, ref).then((row) => {
-        const v = cardView(row, batch);
+      fetching.set(ref, api.card(source.batch_id, ref).then((row) => {
+        if (closed || token !== opening) return;
+        const v = cardView(row, source);
         const now = cards.find((x) => x.ref === ref);
         if (now) { v.group = now.group; v.later = now.later; v.decision = now.decision; v.head = v.head || now.head; v.signed = v.signed || now.signed; v.sampleWrong = v.sampleWrong || now.sampleWrong; }
         full.set(ref, v);
@@ -893,7 +899,7 @@ export async function openBatchReview(host) {
           renderCard(true);
           appearedAt = performance.now();
         }
-      }).catch(() => { fetching.delete(ref); }));
+      }).catch(() => { if (token === opening) fetching.delete(ref); }));
     }
   }
   /** @param {string} ref */
@@ -925,7 +931,7 @@ export async function openBatchReview(host) {
     body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: Number(batch.card_count) || cards.length, reviewLocation: batch.review_location, pending: waiting, signedOff: Boolean(batch.signoff), remaining: remaining(), satellite: satelliteState() })}</article>`;
     if (!refill) { appearedAt = performance.now(); waiting = null; }
     watchAsk();
-    restore(card.ref, keep || drafts[card.ref]);
+    restore(card.ref, keep || drafts[cardKey(card.ref)]);
     wireCard(card);
     // the shown coordinates copy on a tap
     body.querySelectorAll("[data-copy-coords]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); void copyCoords(/** @type {HTMLElement} */ (b)); }));
@@ -1132,25 +1138,25 @@ export async function openBatchReview(host) {
   // read in the background, a few at a time, and each located one gets its
   // mark as it arrives. one pass at a time; a card that fails to load is not
   // asked for again in this batch
-  /** @type {string | null} */
+  /** @type {number | null} */
   let pointsFor = null;
   /** @type {Set<string>} */
   const pointsTried = new Set();
   async function fillPoints() {
-    if (closed || !batch || !host.map || pointsFor) return;
-    const id = String(batch.batch_id);
-    pointsFor = id;
+    if (closed || !batch || !host.map || pointsFor === opening) return;
+    const token = opening;
+    pointsFor = token;
     try {
       for (let round = 0; round < 500; round += 1) {
-        if (closed || !batch || batch.batch_id !== id || view === "batches") return;
+        if (closed || token !== opening || view === "batches") return;
         const want = cards.map((c) => c.ref).filter((r) => !full.has(r) && !fetching.has(r) && !pointsTried.has(r)).slice(0, 12);
         if (!want.length) return;
         want.forEach((r) => pointsTried.add(r));
         await ensureFull(want);
-        if (!closed && batch && batch.batch_id === id && batchVisible()) drawMarks();
+        if (!closed && token === opening && batchVisible()) drawMarks();
       }
     } finally {
-      pointsFor = null;
+      if (pointsFor === token) pointsFor = null;
     }
   }
   /** @param {string} ref */
@@ -1453,7 +1459,7 @@ export async function openBatchReview(host) {
     set("#br-fix-lon", s.lon);
     if (s.lat || s.lon) { const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix")); if (fix) { fix.hidden = false; openMore(); } }
     for (const el of body.querySelectorAll('input[name="br-tick"]')) /** @type {HTMLInputElement} */ (el).checked = s.ticks.includes(/** @type {HTMLInputElement} */ (el).value);
-    drafts[ref] = s;
+    drafts[cardKey(ref)] = s;
   }
 
   // Keep a reviewer's choice when the same card is redrawn.
@@ -1472,12 +1478,12 @@ export async function openBatchReview(host) {
       if (!svHost || !card.location) return;
       if (!svHost.hidden) {
         svHost.hidden = true;
-        hiddenPanoramas.add(card.ref);
+        hiddenPanoramas.add(cardKey(card.ref));
         btn.setAttribute("aria-expanded", "false");
         btn.textContent = "Show Street View";
         return;
       }
-      hiddenPanoramas.delete(card.ref);
+      hiddenPanoramas.delete(cardKey(card.ref));
       if (svHost.firstChild) {
         svHost.hidden = false;
         btn.setAttribute("aria-expanded", "true");
@@ -1501,11 +1507,11 @@ export async function openBatchReview(host) {
     btn?.addEventListener("click", toggleStreetView);
     // Only a complete, selected preview card may start an embed. Never prefetch a panorama.
     if (btn && card.full && batch?.review_location === "preview" && card.licence.status === "accepted" &&
-        card.tiles === "allowed" && mapState(card).tiles && !hiddenPanoramas.has(card.ref)) toggleStreetView();
+        card.tiles === "allowed" && mapState(card).tiles && !hiddenPanoramas.has(cardKey(card.ref))) toggleStreetView();
     body.querySelector('[data-act="cancel-fix"]')?.addEventListener("click", () => { const f = /** @type {HTMLElement} */ (body.querySelector("#br-fix")); f.hidden = true; say("Correction cancelled; nothing was saved."); });
     body.querySelector("#br-details")?.addEventListener("toggle", (e) => { try { localStorage.setItem(DETAILS_KEY, /** @type {HTMLDetailsElement} */ (e.target).open ? "open" : "closed"); } catch {} });
     // typing is kept for the card while the reviewer moves about
-    body.querySelector(".br-card")?.addEventListener("input", () => { drafts[card.ref] = snapshot(); });
+    body.querySelector(".br-card")?.addEventListener("input", () => { drafts[cardKey(card.ref)] = snapshot(); });
     const ev = /** @type {HTMLTextAreaElement | null} */ (body.querySelector("#br-evidence"));
     ev?.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey && waiting) { e.preventDefault(); void answer(/** @type {any} */ (waiting), true); }
@@ -1644,7 +1650,7 @@ export async function openBatchReview(host) {
     const nextRef = cards[index + 1] ? cards[index + 1].ref : null;
     box.add(p);
     applyLocal(p);
-    delete drafts[p.ref];
+    delete drafts[cardKey(p.ref)];
     waiting = null;
     say(`Saving… ${p.label}`, "saving");
     const undoLater = p.op === "later" && p.args.undo;
@@ -1772,7 +1778,7 @@ export async function openBatchReview(host) {
     }
     cards = sortCards(cards);
     index = Math.max(0, cards.findIndex((x) => x.ref === p.ref));
-    drafts[p.ref] = p.restore;
+    drafts[cardKey(p.ref)] = p.restore;
     view = "card";
     renderViews();
     renderCard();
@@ -1783,11 +1789,16 @@ export async function openBatchReview(host) {
   // the full cards of these refs (their guides name the checks), a few at a time
   /** @param {string[]} refs */
   async function ensureFull(refs) {
+    const token = opening;
+    const source = batch;
     const want = [...new Set(refs)].filter((r) => !full.has(r)).slice(0, 40);
     for (let i = 0; i < want.length; i += 6) {
+      if (closed || token !== opening) return;
       await Promise.all(want.slice(i, i + 6).map(async (ref) => {
         try {
-          const v = cardView(await api.card(batch.batch_id, ref), batch);
+          const row = await api.card(source.batch_id, ref);
+          if (closed || token !== opening) return;
+          const v = cardView(row, source);
           const now = cards.find((x) => x.ref === ref);
           if (now) { v.group = now.group; v.later = now.later; v.decision = now.decision; v.head = v.head || now.head; v.signed = v.signed || now.signed; v.sampleWrong = v.sampleWrong || now.sampleWrong; }
           full.set(ref, v);
@@ -2068,7 +2079,7 @@ ${n ? `<p class="br-wrong-back" id="br-wrong-back" data-wrong-back="${n}">${esc(
     if (k === "e") return act(() => { openMore(); const n = /** @type {HTMLInputElement | null} */ (body.querySelector("#br-name-edit")); n?.focus(); n?.select(); });
     if (k === "c") return act(() => openFix());
     if (k === "i") return act(() => { const d = /** @type {HTMLDetailsElement | null} */ (body.querySelector("#br-details")); if (d) d.open = !d.open; });
-    if (k === "j" || k === "k") return act(() => { const i = index + (k === "j" ? 1 : -1); if (i >= 0 && i < cards.length) { drafts[cards[index].ref] = snapshot(); index = i; renderCard(); } });
+    if (k === "j" || k === "k") return act(() => { const i = index + (k === "j" ? 1 : -1); if (i >= 0 && i < cards.length) { drafts[cardKey(cards[index].ref)] = snapshot(); index = i; renderCard(); } });
   }
 
   await renderBatches();

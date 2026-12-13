@@ -27,7 +27,7 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261212a";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261213f";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261213h";
 // the backdrop a signed-in person chose in the menu, and whether the menu has
 // been opened since batch review's switch to Satellite (both kept on this device)
 export const BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
@@ -1844,14 +1844,22 @@ export async function start(host) {
     if (scroll && statusEl && window.matchMedia("(max-width: 640px)").matches && !scroll.querySelector(".pow-fold")) {
       const fold = document.createElement("details");
       fold.className = "pow-fold";
-      // Keep the toggle, frame and Google fallback together outside the disclosure.
+      const row = scroll.querySelector(".card-first-row");
+      const preview = row && row.nextElementSibling?.matches(".sv-compact") ? row : null;
       const facts = Array.from(scroll.children).filter((ch) => ch !== statusEl && ch !== slot &&
-        !ch.matches(".card-first-row, .streetview, .sv-fallback") &&
-        (ch.compareDocumentPosition(statusEl) & Node.DOCUMENT_POSITION_FOLLOWING));
+        (!preview || !ch.matches(".card-first-row, .streetview, .sv-fallback")) &&
+        (ch.compareDocumentPosition(statusEl) & Node.DOCUMENT_POSITION_FOLLOWING || (!preview && ch === row)));
       if (facts.length) {
         fold.innerHTML = '<summary>Place details <span class="pow-muted">tradition, dates</span></summary>';
         statusEl.after(fold);
         for (const ch of facts) fold.appendChild(ch);
+      }
+      // Put the decisions and editor first on signed-in phones. Moving the
+      // live frame itself would load Google a second time.
+      if (preview) {
+        for (const child of Array.from(scroll.children)) {
+          if (child !== preview && !child.matches(".streetview, .sv-fallback")) scroll.insertBefore(child, preview);
+        }
       }
     }
     const current = { name: name || "", tradition: String(props.religion ?? ""), denomination: String(props.denomination ?? ""), worship_use: String(props.worship_use ?? "") };

@@ -1260,10 +1260,6 @@ body.world-map #contribute-panel #contribute-sign-in,
 body.world-map .maplibregl-popup-content .popup-actions a.popup-revise {
   background: var(--ink); color: var(--surface); border-color: var(--ink);
 }
-body.world-map .local-guide summary { cursor: pointer; padding: 12px 0; }
-body.world-map .local-guide p { margin: 4px 0; }
-body.world-map #contribute-panel .local-guide details { background: transparent; border: 0; padding: 0; }
-body.world-map #contribute-panel .local-guide strong { color: var(--ink); }
 body.world-map #map-tilt {
   position: absolute; z-index: 2; top: calc(var(--safe-top) + 62px); right: var(--safe-right);
   width: 44px; height: 44px; border: 1px solid var(--chrome-line);
@@ -1297,7 +1293,6 @@ body.world-map .place-card-popup .maplibregl-popup-content :is(.card-onward butt
   background: none; border: 0; padding-left: 0;
 }
 body.world-map .place-card-popup .card-more { border-top: 1px solid var(--chrome-line); }
-body.world-map .place-card-popup .card-more-what { display: none; }
 body.world-map .place-card-popup .card-first-row .card-onward + button.card-streetview { border-left: 1px solid var(--chrome-line); padding-inline: 10px; }
 body.world-map .place-card-popup .maplibregl-popup-content :is(button, summary):hover { background: var(--chrome-wash); }
 body.world-map .selected-place-ring { box-shadow: 0 0 0 2px #111; }

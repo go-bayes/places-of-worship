@@ -213,8 +213,10 @@ for (const engine of ENGINES) {
         await t.page.locator("#wordmark-sources").click({ timeout: 30000 });
         await t.page.waitForURL(/acknowledgements\.html/);
       } else {
-        // on a phone the wordmark hides: the first-visit card's "About this map" leads there
+        // on a phone, Explore leads to About this map
         await t.page.goto(`${SITE}/apps/global/${CATHEDRAL.hash}`);
+        await t.page.locator("#onboard #start-menu").click({ timeout: 30000 });
+        assert.equal(await t.page.locator("#start-menu").getAttribute("aria-expanded"), "true");
         await t.page.locator("#onboard .onboard-about").click({ timeout: 30000 });
         await t.page.waitForURL(/acknowledgements\.html/);
         // and once that card is dismissed, the map's credits link it: the

@@ -288,9 +288,9 @@ for (const engine of ENGINES) {
         assert.equal(await t.page.locator(".br-inset-marker").getAttribute("data-at"), "170.01,-40.01");
         assert.match(await t.page.locator("#br-inset-credit").innerText(), /© Synthetic tiles/);
         const mapBox = await t.page.locator("#br-inset-map").boundingBox();
-        const tall = size === LAPTOP ? 120 : 88;
+        const tall = size === LAPTOP ? 130 : 88;
         assert.ok(Math.abs(mapBox.height - tall) <= 1, "the map is " + tall + " px tall (" + mapBox.height + ")");
-        if (size === LAPTOP) assert.ok(mapBox.width <= 200, "at most 200 px wide on a laptop (" + mapBox.width + ")");
+        if (size === LAPTOP) assert.ok(Math.abs(mapBox.width - 320) <= 1, "320 px wide on a laptop (" + mapBox.width + ")");
         else assert.ok(mapBox.width >= box.pane.right - box.pane.left - 2 * 14, "the card's width on a phone (" + mapBox.width + ")");
         assert.ok(mapBox.y < (await t.page.locator("#br-card-title").boundingBox()).y, "at the card's top");
         // the next card moves it, the same one map

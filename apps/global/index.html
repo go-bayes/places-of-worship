@@ -2,17 +2,17 @@
 <html lang="en" data-onboard-key="pow-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-CbahWWz1LRrPBXa30T1btG08tQtqaEcBYSH+ZLkA0Ik='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-lfpjk0UrZLFzaUqGX3YECG/gXsYngPxno4yeDeor9a8='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>World map · religionmap.org</title>
   <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
-  <link rel="preload" href="../shared/map-boot-home.js?v=20261213w" as="script" fetchpriority="high">
+  <link rel="preload" href="../shared/map-boot-home.js?v=20261213x" as="script" fetchpriority="high">
   <link rel="preload" href="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../regions/_shared/region-map.min.js?v=20261214zv" as="script" fetchpriority="high">
+  <link rel="preload" href="../regions/_shared/region-map.min.js?v=20261214zx" as="script" fetchpriority="high">
   <link href="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
-  <link href="../shared/map-shell.min.css?v=20261212f" rel="stylesheet">
+  <link href="../shared/map-shell.min.css?v=20261212g" rel="stylesheet">
   <link href="styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
 </head>
 <body class="world-map">
@@ -43,16 +43,11 @@
   <script src="config.public.js"></script>
   <script defer src="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
-    // global world map: homeless config — no countryCode, no census, no
-    // geocode bias. path bases point one level shallower than country pages.
     const satelliteStart = typeof location !== "undefined" && new URLSearchParams(location.search).get("style") === "satellite";
     window.REGION_CONFIG = {
       title: "World map · religionmap.org",
-      // the default camera, used when the visitor's timezone names no
-      // country in the table or a shared link carries its own #map=
       center: satelliteStart ? [12, 20] : [174.7762, -41.2865],
       initialZoom: satelliteStart ? Math.max(0, Math.log2(window.innerWidth / 512)) : 4.5,
-      // open on the visitor's own country, named by the device timezone
       homeView: satelliteStart ? "world" : "auto",
       defaultBasemap: satelliteStart ? "satellite" : "backdrop",
       showTiltControl: true,
@@ -74,8 +69,6 @@
         { label: "Singapore", coords: [103.8198, 1.3521], zoom: 11, pairCentre: [103.854, 1.301] },
         { label: "Tokyo", coords: [139.6917, 35.6895], zoom: 11 }
       ],
-      // further cities that search answers at any zoom, on this device (not
-      // shown as starts); each opens at zoom 10
       searchCities: [
         { label: "Auckland", coords: [174.7633, -36.8485] },
         { label: "Christchurch", coords: [172.6362, -43.5321] },
@@ -132,7 +125,6 @@
         { label: "Bogotá", coords: [-74.0721, 4.711] },
         { label: "Santiago", coords: [-70.6693, -33.4489] },
         { label: "Havana", coords: [-82.3666, 23.1136] },
-        // the capital and largest city of each country in the Countries menu
         { label: "St John's", aliases: ["Saint John's"], coords: [-61.8456, 17.1175] },
         { label: "Tirana", aliases: ["Tiranë"], coords: [19.8187, 41.3275] },
         { label: "Vienna", aliases: ["Wien"], coords: [16.3738, 48.2082] },
@@ -239,10 +231,10 @@
       ]
     };
   </script>
-  <script src="../shared/map-boot-home.js?v=20261213w"></script>
+  <script src="../shared/map-boot-home.js?v=20261213x"></script>
   <script defer src="../shared/region-resolve.js?v=20260904a"></script>
   <script defer src="../shared/data/country-registry.js?v=20260903a"></script>
-  <script defer src="../regions/_shared/region-map.min.js?v=20261214zv"></script>
+  <script defer src="../regions/_shared/region-map.min.js?v=20261214zx"></script>
   <script defer src="../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>
