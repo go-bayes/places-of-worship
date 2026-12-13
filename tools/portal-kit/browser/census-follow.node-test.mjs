@@ -144,3 +144,50 @@ async function checkCountryAtHome(page) {
   assert.match(await page.locator("#census-fold").getAttribute("title"), /2021 · SA2/);
   assert.ok(await page.evaluate(() => Boolean(window.map.getLayer("nz-census-fill"))));
 }
+
+test("a slow style and background location fixes respect the chosen country and its history", { timeout: 90000 }, async () => {
+  await withMap(PHONE, true, async page => {
+    const dated = [];
+    page.on("request", r => {
+      if (r.url().endsWith("dated_places.geojson")) dated.push(new URL(r.url()).pathname);
+    });
+    let finish;
+    const waiting = new Promise(resolve => { finish = resolve; });
+    await page.route("**/local-style.json", async route => {
+      await waiting;
+      await route.fulfill({ json: { version: 8, sources: {}, layers: [] } });
+    });
+    try {
+      const pair = page.waitForResponse("**/vu/data/area_summary_adm1.json");
+      await move(page, islands);
+      await page.evaluate(() => window.map.setStyle("/local-style.json", { diff: false }));
+      await pair;
+      await page.waitForTimeout(850);
+      assert.match(page.url(), /\/au\//);
+    } finally { finish(); }
+    await checkCountry(page, "vu", 2020, "Province");
+    await page.evaluate(() => {
+      const watch = window.map._controls.find(c => c instanceof window.maplibregl.GeolocateControl);
+      watch._watchState = "BACKGROUND";
+      watch.fire("geolocate", { coords: { longitude: 151.2, latitude: -33.86, accuracy: 50 } });
+      watch._watchState = "OFF";
+    });
+    await checkCountry(page, "vu", 2020, "Province");
+    await page.evaluate(() => {
+      const slider = document.getElementById("census-slider");
+      slider.value = Number(slider.max) - 1;
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await checkCountry(page, "vu", 2009, "Province");
+    assert.deepEqual(dated, []);
+    await move(page, sydney);
+    await checkCountry(page, "au", 2016, "SA2");
+    await page.evaluate(() => {
+      const points = document.getElementById("censusPoints");
+      points.value = "period";
+      points.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await page.waitForFunction(() => window.map.getLayer("pow-dated-points"));
+    assert.deepEqual(dated, ["/apps/regions/au/data/dated_places.geojson"]);
+  });
+});

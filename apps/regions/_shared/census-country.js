@@ -392,7 +392,22 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
         await settled;
         if (!allowed()) return;
         if (!store || operation.signal.aborted) throw new Error("census unavailable");
-        commit(config, store, target);
+        // Automatic basemaps can still be replacing the style after a
+        // zoom. Wait before changing any country state or link.
+        while (!map.style || map.style._loaded === false) {
+          await new Promise(resolve => {
+            const ready = () => {
+              map.off("style.load", ready);
+              operation.signal.removeEventListener("abort", ready);
+              resolve();
+            };
+            map.on("style.load", ready);
+            operation.signal.addEventListener("abort", ready, { once: true });
+          });
+          if (!allowed()) return;
+          if (operation.signal.aborted) throw new Error("style unavailable");
+        }
+        commit(config, store, target, list);
       } catch {
         if (allowed()) failed(target);
       } finally {

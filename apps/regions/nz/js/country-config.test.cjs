@@ -153,7 +153,7 @@ const runtime = fs.readFileSync(path.join(__dirname, "../../_shared/region-map.j
 const placesUrl = runtime.match(/places: "(https:\/\/[^"]+)"/)[1];
 const publicMap = vm.createContext({
   window: { POW_COUNTRY_REGISTRY: fiji.window.POW_COUNTRY_REGISTRY },
-  URLSearchParams, censusConfig: {}, CONTRIBUTE_ROUTES: {}, PORTAL_BASE: "../regions/nz/", UNNAMED_PLACE: "Unnamed place",
+  URLSearchParams, RC: {}, CONTRIBUTE_ROUTES: {}, PORTAL_BASE: "../regions/nz/", UNNAMED_PLACE: "Unnamed place",
   CONFIG: { tiles: { places: placesUrl } }, SHARED_BASE: "../shared/",
   handoffRegions: JSON.parse(fs.readFileSync(path.join(__dirname, "../../_shared/data/region-bboxes.json"))).regions,
   worldRegions: JSON.parse(fs.readFileSync(path.join(shared, "data/world-outlines.json"))).regions,
@@ -164,7 +164,7 @@ const lift = (signature) => {
   return runtime.slice(start, runtime.indexOf("\n}\n", start) + 2);
 };
 vm.runInContext([
-  'const normaliseLng = window.RegionResolve.normaliseLng;',
+  'const censusConfig = RC; const normaliseLng = window.RegionResolve.normaliseLng;',
   'const PROJECT_CODE_FOR_ISO = { gb: "uk" };',
   runtime.match(/^let placeCountryOverrides = .*;$/m)[0],
   runtime.match(/^const PLACE_COUNTRY_OVERRIDE_RULES = .*;$/m)[0],
@@ -233,9 +233,9 @@ async function checkPlaceCountryOverrides() {
   await publicMap.loadPlaceCountryOverrides();
   const palestine = mapLink("IL", "31.78", "35.23", overriddenId);
   check(palestine.searchParams.get("country") === "ps" && load(palestine.search).get("COUNTRY_CONFIG.countryCode") === "PS", "The matching global-map key must open the Palestine portal.");
-  publicMap.censusConfig.countryCode = "il";
+  publicMap.RC.countryCode = "il";
   check(reviseCountry("IL") === "il", "The country page must keep its own country for the same key.");
-  delete publicMap.censusConfig.countryCode;
+  delete publicMap.RC.countryCode;
   check(reviseCountry("FR") === "fr", "A listed key with a different tile country must keep its tile country.");
   check(publicMap.countryForPlace({ id: overriddenId }, NaN, NaN).code === "zz", "A listed feature without a country code must use the normal fallback.");
   check(reviseCountry("IL", "w751805614") === "il", "An unlisted key must keep its tile country.");

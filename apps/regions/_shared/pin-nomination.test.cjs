@@ -73,11 +73,12 @@ const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
   );
 }
 
-// A new nomination follows the displayed country without rewriting the page config.
-{
-  const ctx = load({ rc: { countryCode: "au" } });
+// After a switch, a pinned census cannot redirect a new nomination.
+for (const code of ["au", "vu"]) {
+  const ctx = load({ rc: { countryCode: "au" }, region: { code } });
   ctx.censusConfig = { countryCode: "VU" };
-  assert.match(nominate(ctx, "-17.74", "168.32"), /country=vu&nominate=1/);
+  const link = code === "au" ? nominate(ctx, "-33.86", "151.20") : nominate(ctx, "-17.74", "168.32");
+  assert.ok(link.includes("country=" + code + "&nominate=1"));
 }
 
 // nominate link: a country page

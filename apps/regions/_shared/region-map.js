@@ -2144,7 +2144,7 @@ async function loadPlaceCountryOverrides() {
 // revise-link country: the page's country, then an edition-specific override
 // or tile code supported by the portal, then the country under the point
 function countryForPlace(props, lat, lng) {
-  if (censusConfig.countryCode) return { code: censusConfig.countryCode };
+  if (censusConfig === RC && RC.countryCode) return { code: RC.countryCode };
   const registry = window.POW_COUNTRY_REGISTRY?.countries || [];
   const override = placeCountryOverrides.get(props?.id);
   if (override && typeof props?.country_code === "string" && props.country_code === override.tileCountry &&
@@ -4785,8 +4785,8 @@ syncCompassVisibility();
 const cornerRefresh = document.getElementById("corner-refresh");
 function resetSite() {
   censusFollower?.cancel();
-  if (censusConfig !== RC && homeLevels[RC.defaultLevel]?.geojson) {
-    displayCensus(RC, homeLevels[RC.defaultLevel], handoffRegions.find(r => r.code === HANDOFF_HOME));
+  if (censusConfig !== RC) {
+    displayCensus(RC, homeLevels[homeLevel], homeRegion);
   }
   endNearMeRequest();
   setSummaryArea(null);
@@ -9466,7 +9466,7 @@ document.addEventListener("click", (event) => {
 // its census year, or all mapped places
 function applyPlacesLayer(layer, year) {
   if (typeof HAS_CENSUS === "undefined" || !HAS_CENSUS) return;
-  if (layer === "period" && RC.datedPlaces) {
+  if (layer === "period" && censusConfig === RC && RC.datedPlaces) {
     const go = () => {
       if (timeState.on) setTimeOn(false, null, { quiet: true });
       if (Number.isFinite(year) && year > 0) setCensusYear(year);
@@ -10618,7 +10618,7 @@ function addCensusLayers() {
   // before the opening style there is nowhere to add them: once it loads,
   // the layers are built for the level chosen by then, not the one asked for
   // first
-  if (!map.style) {
+  if (!map.style || map.style._loaded === false) {
     if (!censusLayersQueued) {
       censusLayersQueued = true;
       map.once("style.load", () => {
@@ -11448,6 +11448,9 @@ function openDatedPlaceCard(feature, opts = {}) {
 }
 function syncDatedPlaces(showAlive, showFuture) {
   if (!RC.datedPlaces) return;
+  // Only the original map owns these records. Keep the cached source
+  // hidden while away, including when a late fetch completes.
+  if (censusConfig !== RC) showAlive = showFuture = false;
   datedWanted = { showAlive, showFuture };
   if (!map.getSource(DATED.source)) {
     // a hidden layer that does not exist needs no hiding: the product is
@@ -11892,7 +11895,7 @@ function setCensusFillForSource() {
 // layers all follow. pow place dots stay under the points control's own
 // modes in either source (the pi's "retain the pows optionally")
 async function setDataSource(src) {
-  const wantPulotu = src === "pulotu" && !!RC.pulotuCultures;
+  const wantPulotu = src === "pulotu" && censusConfig === RC && !!RC.pulotuCultures;
   if (pulotuState.active === wantPulotu) return;
   pulotuState.active = wantPulotu;
   if (censusSourceSelect) censusSourceSelect.value = wantPulotu ? "pulotu" : "census";
@@ -12515,7 +12518,7 @@ function updateCensusLegend() {
   const dotEraNote = pointsMode === "period"
     ? `<div class="census-legend-note">showing places with a recorded start by ${censusState.year} (${datedSourceWords}); a recorded start does not show that a place was still in use in ${censusState.year}, which stays unknown unless its record gives an end or a later year of use — the OpenStreetMap snapshot as at 1 September 2026 is hidden${windowWords}${placesDotState.future ? `; hollow slate rings mark places founded after ${censusState.year}${futureCount !== null ? ` (${futureCount} in this dataset)` : ""}` : ""}</div>`
     : pointsMode === "all" && placeSnapshotStale()
-      ? `<div class="census-legend-note">place dots show OpenStreetMap places as at 1 September 2026, not ${censusState.year} places${RC.datedPlaces ? ` — amber-ringed dots carry ${datedSourceWords} saying they existed in ${censusState.year}${windowWords}` : " — historical place layers are being assembled from evidence"}</div>`
+      ? `<div class="census-legend-note">place dots show OpenStreetMap places as at 1 September 2026, not ${censusState.year} places${censusConfig === RC && RC.datedPlaces ? ` — amber-ringed dots carry ${datedSourceWords} saying they existed in ${censusState.year}${windowWords}` : " — historical place layers are being assembled from evidence"}</div>`
       : "";
   // the ramp clamps at the 2nd-98th percentile; mark the ends when
   // values continue beyond them
@@ -13081,22 +13084,29 @@ map.on("zoomend", () => {
 // Prepare the new pair separately. A late response cannot populate the
 // current level cache, even when the two countries use the same level id.
 const homeLevels = censusState.levels;
+let homeLevel, homeRegion;
 let censusFollower;
 function followHeld() {
-  return !censusState.enabled || pulotuState.active || placesDotState.mode === "period" ||
+  return !censusState.enabled || !censusActive()?.geojson || pulotuState.active || placesDotState.mode === "period" ||
     activeDomainId !== "religion" || timeState.playing || compareState.a || mapTapChoosesArea() ||
     pairOpen || pinCard || contributeIsOpen() || activePlacePopup || activePossiblePopup || handoffTapTarget || nearMeBusy || viewFromLocation ||
     Object.values(censusState.levels).some(store => store.loading);
 }
 async function stageCensus(config, signal) {
+  // The level we left was already drawn. Its page-relative files must
+  // never be requested under the temporary destination URL.
+  if (config === RC) return homeLevels[homeLevel];
   const level = config.defaultLevel;
-  if (config === RC && homeLevels[level]?.geojson) return homeLevels[level];
   const store = { loading: true };
   const data = await loadCensusDataInto(store, config.censusLevels[level], { config, signal });
   return data && store;
 }
-function displayCensus(config, store, target) {
-  const level = config.defaultLevel;
+function displayCensus(config, store, target, regions) {
+  if (censusConfig === RC) {
+    homeLevel = censusState.level;
+    homeRegion = regions.find(entry => entry.code === HANDOFF_HOME);
+  }
+  const level = config === RC ? homeLevel : config.defaultLevel;
   const previousYear = censusState.year;
   const metrics = buildCensusMetrics(config);
   const metric = Object.hasOwn(metrics, censusState.metric) ? censusState.metric : config.defaultMetric;
@@ -13128,10 +13138,10 @@ function displayCensus(config, store, target) {
   syncCensusTimeSlider();
   addCensusLayers();
   applyCensusPaint();
-  applyHomeShade({ regions: [target] });
+  if (target) applyHomeShade({ regions: [target] });
   setOffer("toggle");
   syncCensusChrome();
-  announce(target.name + " · " + censusState.year + " · " + censusLevelDef().label);
+  announce((target?.name || config.countryCode) + " · " + censusState.year + " · " + censusLevelDef().label);
 }
 
 // ---- border handoff ------------------------------------------------------
@@ -13215,8 +13225,8 @@ function contributeDecision() {
     });
   }
   let country = null;
-  if (censusConfig.countryCode) {
-    const code = censusCountry();
+  if (censusConfig === RC && RC.countryCode) {
+    const code = HANDOFF_HOME;
     const entry = handoffRegions ? handoffRegions.find((r) => r.code === code) : null;
     country = { code, name: entry ? entry.name : "" };
   } else if (map.getZoom() >= CONTRIBUTE_NAME_MIN_ZOOM) {
@@ -13531,7 +13541,8 @@ function foldCensusForAbroad() {
   void setCensusEnabled(false);
 }
 function judgeFix() {
-  if (!handoffRegions || !latestFix) return;
+  // A background watch follows the device while the visitor browses elsewhere.
+  if (!handoffRegions || !latestFix || geolocate._watchState === "BACKGROUND") return;
   const lng = normaliseLng(latestFix.longitude);
   const lat = latestFix.latitude;
   const home = handoffRegions.find((r) => r.code === censusCountry());
@@ -13558,7 +13569,9 @@ if (offerGo && !RC.disableBorderHandoff) {
       stage: stageCensus, commit: displayCensus,
       failed: (target) => showClickHint(target.name + " data unavailable")
     });
-    geolocate.on("geolocate", censusFollower.cancel);
+    geolocate.on("geolocate", () => {
+      if (geolocate._watchState !== "BACKGROUND") censusFollower.cancel();
+    });
   }
   const armOffers = () => {
     const regionsRead = HANDOFF_HOME

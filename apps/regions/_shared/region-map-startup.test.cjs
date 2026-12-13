@@ -86,7 +86,7 @@ ok(!/^\s*armOffers\(\);/m.test(runtime) && !/addEventListener\("load", armOffers
 // late arrival: each consumer of the manifest copes with null
 ok(/if \(!handoffRegions\) return null;/.test(runtime), "neighbour lookup tolerates a missing manifest");
 ok(/function updateBorderHandoff\(\) \{\n\s*if \(!handoffRegions\) return;/.test(runtime), "handoff refresh tolerates a missing manifest");
-ok(/if \(!handoffRegions \|\| !latestFix\) return;/.test(runtime), "geolocate abroad check tolerates a missing manifest");
+ok(/if \(!handoffRegions \|\| !latestFix \|\| geolocate\._watchState === "BACKGROUND"\) return;/.test(runtime), "geolocate abroad check tolerates a missing manifest");
 ok(/handoffRegions \? handoffRegions\.find/.test(runtime), "contribute decision tolerates a missing manifest");
 ok(/if \(handoffRegions\) setOffer\(/.test(runtime), "reset tolerates a missing manifest");
 ok(/\n\s+updateBorderHandoff\(\);\n\s+\}\)\n\s+\.catch/.test(runtime), "arrival re-derives the pill");
@@ -245,7 +245,7 @@ const pending = [];
 // the parsed product to the source, which also feeds the legend's counts
 {
   const from = runtime.indexOf("let datedHandlersAttached = false;");
-  const body = runtime.slice(from, runtime.indexOf("// ── pulotu cultures layer"));
+  const body = "const censusConfig = RC;\n" + runtime.slice(from, runtime.indexOf("// ── pulotu cultures layer"));
   const make = () => {
     const log = [];
     const sources = {};
