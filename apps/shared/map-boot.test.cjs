@@ -267,45 +267,57 @@ async function checkOpeningHandoff() {
 }
 
 async function checkTaxonomyHandoff() {
-  const taxonomy = { denominations: [], religions: [] };
-  for (const [page, rc, useBoot, failed] of [
-    ["apps/global/", { schemaBase: "../../schemas/" }, true, false],
-    ["apps/regions/nz/", {}, true, false],
-    ["apps/regions/nz/", {}, false, false],
-    ["apps/regions/nz/", {}, true, true],
+  const code = "christian.catholic";
+  const taxonomy = { denominations: [{ code }], religions: [] };
+  for (const [page, rc, useBoot, failures] of [
+    ["apps/global/", { schemaBase: "../../schemas/" }, true, 0],
+    ["apps/regions/nz/", {}, true, 0],
+    ["apps/regions/nz/", {}, false, 0],
+    ["apps/global/", { schemaBase: "../../schemas/" }, true, 1],
+    ["apps/regions/nz/", {}, true, 1],
+    ["apps/regions/nz/", {}, true, 2],
   ]) {
     const requests = [];
     const pageUrl = new URL(page, "https://example.invalid/");
     const fetch = async (address) => {
       requests.push(new URL(address, pageUrl).href);
-      if (failed) throw new Error("offline");
+      if (requests.length <= failures) throw new Error("offline");
       return { ok: true, json: () => taxonomy };
     };
     const context = vm.createContext({
       window: { REGION_CONFIG: rc, fetch, location: { hash: "" } },
-      fetch, RC: rc, CHRISTIAN_BUCKET_CODES: [], KNOWN_RELIGIONS: [],
+      fetch, RC: rc, CHRISTIAN_BUCKET_CODES: [code], KNOWN_RELIGIONS: [],
+      countLabels: [], religionFilterState: {}, denomFilterState: {},
       denominationLabelMap: () => new Map(),
       religionTagMap: () => new Map(),
       refreshTraditionSpellings() {},
       christianBuckets: null,
       searchTaxonomy: null,
-      readHashParam: () => null,
+      readHashParam: () => "catholic",
       buildFilterUi() {},
       filtersBootstrapped: false,
     });
     if (useBoot) vm.runInContext(bootSource, context);
     await vm.runInContext([
       runtime.match(/^const SCHEMA_BASE = [^\n]*;$/m)[0],
+      lift("function applyTokensToFilterState("),
+      lift("function filterStateToTokens("),
+      lift("function christianTotals("),
+      'function applyFilters() { window.tokens = filterStateToTokens().join(","); }',
       lift("async function loadDenominationBuckets("),
       "loadDenominationBuckets();",
     ].join("\n"), context);
-    assert.deepEqual(requests, ["https://example.invalid/schemas/denomination-taxonomy.json"],
-      `${page} resolves one taxonomy request`);
-    assert.equal(context.searchTaxonomy, failed ? null : taxonomy);
+    assert.deepEqual(requests, Array(failures ? 2 : 1).fill("https://example.invalid/schemas/denomination-taxonomy.json"),
+      `${page} retries only a failed prefetch`);
+    assert.equal(context.searchTaxonomy, failures === 2 ? null : taxonomy);
     assert.equal(context.filtersBootstrapped, true);
+    if (failures < 2) {
+      assert.equal(context.window.tokens, "catholic", "the shared exclusion survives filter bootstrap");
+      checks += 1;
+    }
     checks += 3;
     if (useBoot) {
-      assert.equal(await context.window.PowBoot.taxonomy, failed ? null : taxonomy);
+      assert.equal(await context.window.PowBoot.taxonomy, failures ? null : taxonomy);
       checks += 1;
     }
   }

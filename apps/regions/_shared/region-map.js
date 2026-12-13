@@ -6731,11 +6731,13 @@ async function loadDenominationBuckets() {
   try {
     // the schema base absorbs the page-depth difference: country pages
     // sit three up from schemas/, the global map two up (config)
-    const tax = await (window.PowBoot?.taxonomy || fetch(SCHEMA_BASE + "denomination-taxonomy.json").then((res) => {
+    // reuse a successful prefetch and retry once if it failed
+    let tax = await window.PowBoot?.taxonomy;
+    if (!tax) {
+      const res = await fetch(SCHEMA_BASE + "denomination-taxonomy.json");
       if (!res.ok) throw new Error(`taxonomy fetch ${res.status}`);
-      return res.json();
-    }));
-    if (tax === null) throw new Error("taxonomy unavailable");
+      tax = await res.json();
+    }
     // every denomination's english label by its openstreetmap aliases, so a
     // card names a denomination in words rather than as its tag
     denominationLabelByAlias = denominationLabelMap(tax);
