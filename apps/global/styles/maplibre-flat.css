@@ -114,25 +114,6 @@
     .maplibregl-popup-content.dragging {
       cursor: grabbing;
     }
-    .popup-drag-toast {
-      position: absolute;
-      left: 50%;
-      top: 10px;
-      transform: translateX(-50%);
-      padding: 6px 12px;
-      border-radius: var(--r-pill);
-      background: var(--chrome-face);
-      border: 1px solid var(--chrome-line);
-      color: var(--ink);
-      font-size: var(--fs-chrome);
-      opacity: 0;
-      transition: opacity 200ms ease;
-      pointer-events: none;
-      z-index: 2;
-    }
-    .popup-drag-toast.visible {
-      opacity: 1;
-    }
     .popup-header {
       display: flex;
       align-items: center;
@@ -147,11 +128,6 @@
       font-weight: 600;
       color: var(--ink);
       font-size: var(--fs-chrome-lg);
-    }
-    .popup-drag-hint {
-      font-size: var(--fs-chrome-xs);
-      color: var(--muted);
-      letter-spacing: 0.02em;
     }
     .sv-resize-handle {
       position: absolute;
@@ -604,16 +580,6 @@
       letter-spacing: 0.01em;
       white-space: nowrap;
     }
-    #counts-toggle .key-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      flex: none;
-    }
-    #counts-toggle .key-label {
-      font-weight: 600;
-      margin-left: 2px;
-    }
     #counts-toggle .key-caret {
       color: var(--muted);
       font-size: var(--fs-chrome-xs);
@@ -621,34 +587,7 @@
     /* the key pill at the 44 px floor on every pointer (ui suggestions
        item 2) */
     #counts-toggle { min-height: 44px; }
-    /* the key strip (ui suggestions item 3): on the wide global map the
-       pill names the top three categories in view with their counts, and
-       Key with its caret closes the strip behind a divider */
-    #counts-toggle.key-strip { gap: 0; padding: 0 12px 0 14px; }
-    #counts-toggle .key-cat {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding-right: 10px;
-    }
-    #counts-toggle .key-cat + .key-cat {
-      border-left: 1px solid var(--chrome-line);
-      padding-left: 10px;
-    }
-    #counts-toggle .key-name { font-weight: 600; }
-    #counts-toggle .key-count { color: var(--muted); font-variant-numeric: tabular-nums; }
-    #counts-toggle.key-strip .key-label {
-      border-left: 1px solid var(--chrome-line);
-      padding-left: 10px;
-      margin: 0 6px 0 0;
-      align-self: stretch;
-      display: inline-flex;
-      align-items: center;
-    }
-    /* disabled keeps its label readable: muted ink, dimmed dots, never
-       element opacity */
     #counts-toggle[disabled] { color: var(--muted); cursor: default; }
-    #counts-toggle[disabled] .key-dot { opacity: 0.5; }
     /* the denomination key: list at the chrome size, heading one step up;
        the legend must not be the loudest text on the map */
     #counts {
@@ -1941,16 +1880,6 @@ body.dock-open .time-control { display: none; }
 #counts .counts-pin[hidden] { display: none; }
 #counts .counts-pin > .counts-link { margin-left: -10px; }
 #counts .counts-pin-note { display: block; margin: -6px 0 0; font-size: var(--fs-chrome-xs); color: var(--muted); }
-#counts .counts-pin-title { margin: 0 0 6px; font-size: var(--fs-chrome); font-weight: 600; color: #fff; }
-#counts .counts-pin-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-chrome-xs); font-variant-numeric: tabular-nums; }
-#counts .counts-pin-table th, #counts .counts-pin-table td { padding: 4px 4px 4px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-#counts .counts-pin-table thead th { color: #fff; font-weight: 600; }
-#counts .counts-pin-table tbody th { font-weight: 400; color: var(--ink); }
-#counts .counts-pin-table tbody tr + tr { border-top: 1px solid var(--chrome-line); }
-#counts .counts-pin-table .pin-share { color: var(--muted); }
-#counts .counts-pin-table .pin-total th, #counts .counts-pin-table .pin-total td { font-weight: 600; }
-#counts .counts-pin-actions { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 4px 0 0 -10px; }
-#counts .counts-pin-actions .counts-pin-note { flex-basis: 100%; margin: -6px 0 4px 10px; }
 /* the pin's own messages, inside the summary */
 #counts .counts-pin-status { margin: 4px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
 #counts .counts-pin-status:empty { display: none; }
@@ -2092,13 +2021,7 @@ span.pair-side { padding: 4px 6px; }
 .pair-num { font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pair-track { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .pair-bar { display: block; height: 100%; border-radius: 2px; box-shadow: 0 0 0 1px rgba(248, 250, 252, 0.5); }
-.pair-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
-.pair-col { min-width: 0; }
-.pair-col h3 { margin: 0 0 2px; font-size: 0.875rem; color: #fff; }
 .pair-total { margin: 0; font-weight: 600; }
-.pair-facts { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
-/* the snapshot and scope, once, beneath both columns */
-.pair-body > .pair-facts { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--chrome-line); }
 .pair-note { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
 /* "Try another pair": the city starts, two chosen in turn */
 .pair-cities { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
@@ -2194,7 +2117,7 @@ span.pair-side { padding: 4px 6px; }
 
 /* stepping through dated places on a phone: the summary keeps its fact line
    only, so the ringed place shows on the map above it */
-#counts.counts-stepping > :not(#countsFact):not(.counts-head) { display: none !important; }
+#counts.counts-stepping > :not(#countsFact):not(.panel-head) { display: none !important; }
 #counts.counts-stepping #counts-heading { margin-bottom: 4px; font-size: var(--fs-chrome); }
 /* a phone's summary takes the width it has, so its last line stays whole */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
@@ -2292,8 +2215,7 @@ span.pair-side { padding: 4px 6px; }
    the pill keeps to one line beside the way back, the bar drops its icons,
    and the folded credit's disc sits between them */
 @media (max-height: 340px) {
-  #counts-toggle .key-text,
-  #counts-toggle .key-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #counts-toggle .key-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #counts-toggle .key-marks { display: none; }
   #bottom-actions > .shell-pill { min-height: 44px; }
   #bottom-actions > .bar-cell { padding-top: 2px; padding-bottom: 2px; }
@@ -2331,32 +2253,15 @@ span.pair-side { padding: 4px 6px; }
 }
 /* keep the exit in reach while the list scrolls */
 body.summary-open #counts { padding-top: 0; scroll-padding-top: 52px; }
-#counts .counts-head {
+#counts .panel-head {
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin: 0 -16px 4px;
   padding: 0 4px 0 16px;
   background: var(--surface);
 }
-#counts .counts-head #counts-heading { margin: 0; overflow-wrap: anywhere; }
-#counts-close {
-  display: grid;
-  place-items: center;
-  flex: 0 0 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  color: var(--ink);
-  background: transparent;
-  cursor: pointer;
-}
-#counts-close:hover { background: var(--chrome-wash); }
-#counts-close:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+#counts .panel-head #counts-heading { margin: 0; overflow-wrap: anywhere; }
 #counts { scroll-padding-bottom: 56px; }
 #counts #countsAbout { padding-bottom: 8px; }
 

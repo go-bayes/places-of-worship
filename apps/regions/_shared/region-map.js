@@ -344,11 +344,9 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     <!-- one tradition shown alone, the others dimmed; the chip clears it -->
     <button id="focus-chip" class="shell-pill" type="button" hidden></button>
     <div id="counts" role="region" aria-labelledby="counts-heading">
-      <div class="counts-head">
+      <div class="panel-head">
         <h2 id="counts-heading" tabindex="-1">Traditions in this view</h2>
-        <button type="button" id="counts-close" aria-label="Close places summary">
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg>
-        </button>
+        <button type="button" id="counts-close" class="panel-close" aria-label="Close places summary"><span aria-hidden="true">×</span></button>
       </div>
       <p class="count-total" id="countsTotal">Loading…</p>
       <div id="countsHint">Zoom in to count places</div>
