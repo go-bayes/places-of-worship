@@ -8,7 +8,7 @@
     "convex:codegen": "convex codegen"
   },
   "devDependencies": {
-    "convex": "^1.45.0",
+    "convex": "^1.51.2",
     "esbuild": "0.27.0",
     "typescript": "^5.0.0"
   },
