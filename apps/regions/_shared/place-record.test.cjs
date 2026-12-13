@@ -158,7 +158,8 @@ function load(extra = {}) {
   assert.match(inline, /aria-controls="pano-2"/);
   assert.match(inline, /class="streetview sv-compact" id="pano-2" hidden/);
   assert.equal((inline.match(/id="pano-2"/g) || []).length, 1);
-  checks += 3;
+  assert.equal((inline.match(/aria-controls="pano-2"/g) || []).length, 1);
+  checks += 4;
   const sideways = load({ IS_MOBILE: false, matchMedia: (q) => ({ matches: q === "(hover: none)" }) });
   assert.doesNotMatch(sideways.placeCardHtml(props, [174.7, -41.3], { name: "St Mary" }), /Edit in OSM/, "a phone on its side gets no editor link either");
   assert.doesNotMatch(runtime.slice(runtime.indexOf("function contributeOsmRouteMarkup"), runtime.indexOf("let contributeOpener")), /openstreetmap\.org\/edit|Edit OpenStreetMap/, "the contribute panel's route views openstreetmap and never opens its editor");

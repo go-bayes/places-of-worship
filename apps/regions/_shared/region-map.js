@@ -2073,7 +2073,7 @@ function datedPlacePopupHtml(pr, coords, opts = {}) {
   const founded = annual ? pr.founding_year : pr.start_year;
   const prospective = censusState.enabled &&
     Number.isFinite(founded) && founded > censusState.year;
-  const approximate = reviewed && isApproximatePlace(pr);
+  const approximate = isApproximatePlace(pr);
   const key = traditionKey(pr.religion, KNOWN_RELIGIONS);
   const words = (text) => (text === NOT_RECORDED ? `<span class="fact-missing">${NOT_RECORDED}</span>` : escText(text));
   const row = factRowHtml;
@@ -2937,7 +2937,7 @@ function initBasemapSelect(followZoom = false) {
 // runs on this origin and the content security policy names no google script
 // host (the maps javascript loader echoes its callback parameter, which would
 // let any injected script tag through). embed loads are not billed. one
-// search: the nearest outdoor panorama within 1120 m, facing north
+// search: the nearest outdoor panorama within 100 m, facing north
 function streetViewEmbedUrl(lat, lng) {
   const params = new URLSearchParams({
     key: GOOGLE_MAPS_KEY,
@@ -3022,7 +3022,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213j", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213k", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
@@ -11680,7 +11680,7 @@ function wireCardWays(popup, onward, tradition, props, coords, fromList, trail =
 function openDatedPlaceCard(feature, opts = {}) {
   foldCensusOnPhone();
   const pr = feature.properties || {};
-  const coords = feature.geometry.coordinates;
+  const coords = datedAreaFeature(feature).geometry.coordinates;
   const fromList = Boolean(opts.fromList) || (IS_MOBILE && placesIsOpen());
   if (IS_MOBILE && placesIsOpen()) stepAsideFromList(placeListKey(pr, coords));
   const tradition = focusKeyFor(pr.religion, KNOWN_RELIGIONS);

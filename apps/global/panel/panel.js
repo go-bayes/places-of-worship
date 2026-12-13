@@ -1844,10 +1844,12 @@ export async function start(host) {
     if (scroll && statusEl && window.matchMedia("(max-width: 640px)").matches && !scroll.querySelector(".pow-fold")) {
       const fold = document.createElement("details");
       fold.className = "pow-fold";
-      const facts = Array.from(scroll.children).filter((ch) => ch !== statusEl && ch !== slot && (ch.compareDocumentPosition(statusEl) & Node.DOCUMENT_POSITION_FOLLOWING || ch.matches(".card-first-row")));
+      // Keep the toggle, frame and Google fallback together outside the disclosure.
+      const facts = Array.from(scroll.children).filter((ch) => ch !== statusEl && ch !== slot &&
+        !ch.matches(".card-first-row, .streetview, .sv-fallback") &&
+        (ch.compareDocumentPosition(statusEl) & Node.DOCUMENT_POSITION_FOLLOWING));
       if (facts.length) {
-        fold.innerHTML = '<summary>Place details <span class="pow-muted">tradition, dates, Street View</span></summary>';
-        scroll.insertBefore(statusEl, scroll.firstChild);
+        fold.innerHTML = '<summary>Place details <span class="pow-muted">tradition, dates</span></summary>';
         statusEl.after(fold);
         for (const ch of facts) fold.appendChild(ch);
       }
@@ -1870,7 +1872,7 @@ export async function start(host) {
         const pt = map.project([back.lng, back.lat]);
         const box = [[pt.x - 20, pt.y - 20], [pt.x + 20, pt.y + 20]];
         const hit = map.getLayer(host.placesLayer) ? map.queryRenderedFeatures(box, { layers: [host.placesLayer] }).find((/** @type {any} */ f) => f.properties && f.properties.id === back.id) : null;
-        if (hit) host.openPlace(hit, { lng: back.lng, lat: back.lat });
+        if (hit) host.openPlace(hit, { lng: back.lng, lat: back.lat }, { restored: true });
       });
     }
   } catch {}

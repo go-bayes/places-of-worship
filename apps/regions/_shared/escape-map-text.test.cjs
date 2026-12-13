@@ -126,6 +126,11 @@ const noRawMarkup = (html, message) => {
   assert.ok(area.includes("approximate, within 2 km"), "the radius row stays");
   assert.ok(!area.includes("Street View") && !area.includes("Directions"), "no street view or directions for an approximate place");
   assert.ok(!area.includes("OpenStreetMap") && !area.includes("data-share-place") && area.includes("Correct this record"), "nor a source link or share; the correction route stays");
+  for (const renderer of [ctx, phone]) {
+    const uncertain = renderer.datedPlacePopupHtml({ name: "Chapel", osm_type: "way", osm_id: 77, radius_m: 500 }, [174.781234, -41.311987]);
+    assert.match(uncertain, /approximate, within 500 m/);
+    assert.doesNotMatch(uncertain, /google\.com|openstreetmap\.org|data-share-place|174\.781234|41\.311987|Street View|Directions/);
+  }
   const tagged = ctx.datedPlacePopupHtml({ name: "Chapel", start_year: 1850, end_year: 1900 }, [1, 2]);
   assert.ok(tagged.includes("Directions") && tagged.includes("Street View"), "a pinpoint place keeps both");
   assert.ok(tagged.includes("Not recorded"), "an unrecorded tradition says so in words");

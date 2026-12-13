@@ -156,7 +156,6 @@ test("the place card on a laptop: Street View first, in the card, with google's 
 test("the place card on a phone: Street View opens with the selected place and can be hidden, Directions under More, no editor link", { skip }, async () => {
   const t = await open(PHONE);
   await blockGoogle(t);
-  // signed out: a signed-in phone folds the first row under "Place details"
   await t.page.goto(`${SITE}/apps/global/${CATHEDRAL.hash}`);
   await t.page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true, null, { timeout: 45000 });
   await dismissNote(t.page);
@@ -179,6 +178,26 @@ test("the place card on a phone: Street View opens with the selected place and c
   await t.ctx.close();
 });
 
+
+test("a saved selection reopens after sign-in without starting Street View", { skip }, async () => {
+  const t = await open(PHONE);
+  try {
+    const hits = await blockGoogle(t);
+    await signInAs(t.page, "kit-ra");
+    await t.page.waitForFunction((n) => map.queryRenderedFeatures({ layers: ["pow-places-points"] }).some((f) => f.properties.name === n), CATHEDRAL.name);
+    await t.page.evaluate((n) => {
+      const place = map.queryRenderedFeatures({ layers: ["pow-places-points"] }).find((f) => f.properties.name === n);
+      const [lng, lat] = place.geometry.coordinates;
+      sessionStorage.setItem("pow:return-place", JSON.stringify({ id: place.properties.id, lat, lng, zoom: 16 }));
+    }, CATHEDRAL.name);
+    await t.page.reload();
+    const card = t.page.locator(".place-card-popup");
+    await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+    assert.equal(await card.locator(".sv-toggle").getAttribute("aria-expanded"), "false");
+    assert.equal(await card.locator(".streetview iframe").count(), 0);
+    assert.equal(hits.filter((url) => url.includes("/maps/embed/")).length, 0);
+  } finally { await t.ctx.close(); }
+});
 
 // ---- moving a card (item 1) and Focus (item 7) ------------------------------
 const FOCUS_KEY = "powBatchFocus:v1";
@@ -455,6 +474,11 @@ for (const [label, size] of [["375 px", PHONE], ["1280 px", LAPTOP]]) {
     await signInAs(t.page, "kit-ra");
     const card = await openPlaceByName(t, CATHEDRAL.name);
     await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+    if (t.phone) {
+      await card.locator(".streetview iframe").waitFor();
+      assert.equal(await card.locator(".pow-fold .streetview, .pow-fold .sv-toggle").count(), 0);
+      assert.equal(await card.locator(".sv-toggle").getAttribute("aria-expanded"), "true");
+    }
     // the card's own point, from the map's feature
     const own = await t.page.evaluate((n) => {
       const f = map.queryRenderedFeatures({ layers: ["pow-places-points"] }).find((x) => x.properties.name === n);

@@ -4,7 +4,7 @@
 
 ### 2026-12-13
 
-- Open World · Satellite from Explore or choose a map style on a phone. Visitors start in Backdrop. Contributors start in Toner and switch to Satellite at street level. Choose Automatic to resume switching after picking a style.
+- Open World · Satellite from Explore or choose a map style on a phone. Visitors start in Backdrop. In Automatic mode, contributors start in Toner and switch to Satellite at street level. A saved style still takes precedence. Choose Automatic to resume switching after picking a style.
 - Selecting a place mapped to a point opens nearby Google Street View where available. Short screens offer a link. Eligible review cards open the panorama alongside the review controls. The world map also has a tilt button.
 
 ### 2026-12-12 (place-change hardening, unforced Claude judging, My submissions list and batch-nomination upload queue)
