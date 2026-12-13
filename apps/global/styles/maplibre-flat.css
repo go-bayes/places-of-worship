@@ -2194,7 +2194,7 @@ span.pair-side { padding: 4px 6px; }
 
 /* stepping through dated places on a phone: the summary keeps its fact line
    only, so the ringed place shows on the map above it */
-#counts.counts-stepping > :not(#countsFact):not(#counts-heading) { display: none !important; }
+#counts.counts-stepping > :not(#countsFact):not(.counts-head) { display: none !important; }
 #counts.counts-stepping #counts-heading { margin-bottom: 4px; font-size: var(--fs-chrome); }
 /* a phone's summary takes the width it has, so its last line stays whole */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
@@ -2329,6 +2329,34 @@ span.pair-side { padding: 4px 6px; }
   #counts #counts-heading { margin-bottom: 4px; line-height: 1.3; }
   #counts .count-total { line-height: 1.3; }
 }
+/* keep the exit in reach while the list scrolls */
+body.summary-open #counts { padding-top: 0; scroll-padding-top: 52px; }
+#counts .counts-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -16px 4px;
+  padding: 0 4px 0 16px;
+  background: var(--surface);
+}
+#counts .counts-head #counts-heading { margin: 0; overflow-wrap: anywhere; }
+#counts-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+#counts-close:hover { background: var(--chrome-wash); }
+#counts-close:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 #counts { scroll-padding-bottom: 56px; }
 #counts #countsAbout { padding-bottom: 8px; }
 

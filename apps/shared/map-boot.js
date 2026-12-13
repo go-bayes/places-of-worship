@@ -22,7 +22,7 @@
   var MIN_ZOOM = { phone: 3.0, desktop: 1.5 };
 
   function styleUrl(key) {
-    var choice = w.REGION_CONFIG && w.REGION_CONFIG.defaultBasemap;
+    var choice = openingStyle || (w.REGION_CONFIG && w.REGION_CONFIG.defaultBasemap);
     var style = choice === "satellite" || choice === "toner" ? choice : "backdrop";
     return "https://api.maptiler.com/maps/" + style + "/style.json?key=" + encodeURIComponent(key);
   }
@@ -141,13 +141,43 @@
     });
   };
 
-  // The runtime resolves the account's choice and zoom before requesting a
-  // style. Avoid fetching the public style speculatively on the same visit.
-  var savedSession = false;
+  var camera = null;
   try {
-    savedSession = Boolean(w.localStorage.getItem("powConvexAuth:v1") || w.localStorage.getItem("powConvexAuth:preview:v1"));
-  } catch (err) {}
-  if (key && !savedSession) {
+    var zone = null;
+    var forced = null;
+    try {
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    } catch (err) {}
+    try {
+      forced = w.sessionStorage.getItem("dm-home");
+    } catch (err) {}
+    var phone = typeof w.matchMedia === "function" && w.matchMedia(PHONE_MEDIA).matches;
+    camera = openingCamera(rc, w.location.hash, w.POW_TZ_HOME, zone, forced, phone);
+  } catch (err) {
+    camera = null;
+  }
+
+  // Start the same style the map will use, even on return visits. A saved
+  // specialist style stays with the runtime, which knows the full menu.
+  var openingStyle = null;
+  var deferStyle = false;
+  if (rc.defaultBasemap !== "satellite") {
+    try {
+      var preview = /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/.test(w.location.hostname);
+      if (w.localStorage && w.localStorage.getItem(preview ? "powConvexAuth:preview:v1" : "powConvexAuth:v1")) {
+        var saved = w.localStorage.getItem("powBackdropChoice:v1");
+        if (saved) {
+          if (["backdrop", "satellite", "toner"].includes(saved)) openingStyle = saved;
+          else deferStyle = true;
+        } else if (camera) {
+          openingStyle = camera.zoom >= 16 ? "satellite" : "backdrop";
+        } else deferStyle = true;
+      }
+    } catch (err) {
+      deferStyle = true;
+    }
+  }
+  if (key && !deferStyle && !key.includes("REPLACE_WITH_MAPTILER_KEY")) {
     var lists = [];
     boot.style = json(styleUrl(key)).then(function (style) {
       if (!style || !style.sources) return null;
@@ -171,21 +201,6 @@
     });
   }
 
-  var camera = null;
-  try {
-    var zone = null;
-    var forced = null;
-    try {
-      zone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-    } catch (err) {}
-    try {
-      forced = w.sessionStorage.getItem("dm-home");
-    } catch (err) {}
-    var phone = typeof w.matchMedia === "function" && w.matchMedia(PHONE_MEDIA).matches;
-    camera = openingCamera(rc, w.location.hash, w.POW_TZ_HOME, zone, forced, phone);
-  } catch (err) {
-    camera = null;
-  }
   var urls = placeTileUrls(camera, w.innerWidth || 0, w.innerHeight || 0);
   // a view wider than a few tiles is left to the map library
   if (urls.length && urls.length <= 12) {

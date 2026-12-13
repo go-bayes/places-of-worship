@@ -687,7 +687,7 @@ async function openCard(page, size = LAPTOP) {
 }
 
 for (const engine of ENGINES) {
-  test("e9 (" + engine + "): contributors start on Toner; batch review's first located card switches to Satellite with the card's Satellite pressed; signing out returns the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+  test("e9 (" + engine + "): contributors start on Backdrop; batch review's first located card switches to Satellite with the card's Satellite pressed; signing out returns the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
     const t = await mapPage(engine);
     try {
       const { page } = t;
@@ -700,7 +700,7 @@ for (const engine of ENGINES) {
       await signIn(page);
       await page.waitForTimeout(800);
       const signed = await menu(page);
-      assert.equal(signed.value, "toner", "a signed-in area view uses Toner");
+      assert.equal(signed.value, "backdrop", "a signed-in area view uses Backdrop");
       // a card at street zoom in batch review switches to Satellite
       const tiles = [];
       const count = (r) => { if (isMaptilerUrl(r.url()) && /\/tiles\//.test(r.url())) tiles.push(r.url().split("?")[0]); };

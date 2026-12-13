@@ -173,6 +173,22 @@ for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
       assert.equal((await compare.innerText()).trim(), "Compare this view with another");
       assert.equal(await page.locator("text=Pin this view").count(), 0);
       await page.screenshot({ path: join(OUT, `${size}-compare.png`) });
+      const close = page.getByRole("button", { name: "Close places summary" });
+      const pill = page.locator("#counts-toggle");
+      const box = await close.boundingBox();
+      assert.ok(box && box.width >= 44 && box.height >= 44);
+      assert.ok(await close.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), "the close button stays reachable after scrolling");
+      await close.click();
+      assert.equal(await page.locator("#counts").isVisible(), false);
+      assert.equal(await pill.getAttribute("aria-expanded"), "false");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "counts-toggle");
+      await pill.click();
+      await page.keyboard.press("Escape");
+      assert.equal(await pill.getAttribute("aria-expanded"), "false");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "counts-toggle");
       assert.deepEqual(record.errors, []);
     } finally {
       await browser.close();

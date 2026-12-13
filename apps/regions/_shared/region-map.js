@@ -344,7 +344,12 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     <!-- one tradition shown alone, the others dimmed; the chip clears it -->
     <button id="focus-chip" class="shell-pill" type="button" hidden></button>
     <div id="counts" role="region" aria-labelledby="counts-heading">
-      <h2 id="counts-heading" tabindex="-1">Traditions in this view</h2>
+      <div class="counts-head">
+        <h2 id="counts-heading" tabindex="-1">Traditions in this view</h2>
+        <button type="button" id="counts-close" aria-label="Close places summary">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg>
+        </button>
+      </div>
       <p class="count-total" id="countsTotal">Loading…</p>
       <div id="countsHint">Zoom in to count places</div>
       <div id="countsShare" class="counts-share" aria-hidden="true"></div>
@@ -688,7 +693,7 @@ const HASH_CAMERA = parseCameraHash(readHashParam("map"));
 const contributorMap = hasMaptilerKey && powSessionSaved();
 function contributorStyle(zoom, current) {
   // Leave a full zoom level between thresholds to avoid switching on small adjustments.
-  return zoom >= 16 || (current === "satellite" && zoom >= 15) ? "satellite" : "toner";
+  return zoom >= 16 || (current === "satellite" && zoom >= 15) ? "satellite" : "backdrop";
 }
 const POW_BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
 function signedInBasemapId() {
@@ -2877,7 +2882,7 @@ function initBasemapSelect(followZoom = false) {
   const follow = () => {
     if (!automatic || basemapSelect.value !== "auto" || maptilerFallbackDone) return;
     const id = contributorStyle(map.getZoom(), activeBasemapId);
-    automatic.textContent = id === "toner" ? "Auto · Toner" : "Auto · Satellite";
+    automatic.textContent = id === "backdrop" ? "Auto · Backdrop" : "Auto · Satellite";
     automatic.dataset.style = id;
     applyStyle(id);
     basemapSelect.dispatchEvent(new Event("pow-style"));
@@ -7591,6 +7596,8 @@ document.addEventListener("pow:countries", (event) => {
 });
 function syncSummaryOpen() {
   if (countsUserEnabled && !document.body.classList.contains("summary-open")) claimPanelSide("summary");
+  // Dismiss immediately, even when a recount is waiting for the next frame.
+  if (!countsUserEnabled && countsPanel) countsPanel.style.display = "none";
   document.body.classList.toggle("summary-open", countsUserEnabled);
   if (countsUserEnabled) foldCensusOnPhone();
   if (typeof syncCensusPanel === "function") syncCensusPanel();
@@ -8219,12 +8226,16 @@ function otherTraditionPlaces(items, centre) {
 // Escape anywhere in the open summary (a tradition row, a link, the
 // disclosure) closes it, and focus goes back to the pill that opened it
 if (countsPanel) {
+  const dismiss = () => {
+    closeSummary();
+    if (countsToggle && countsToggle.getClientRects().length) countsToggle.focus({ preventScroll: true });
+  };
+  document.getElementById("counts-close")?.addEventListener("click", dismiss);
   countsPanel.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented || !countsUserEnabled) return;
     event.preventDefault();
     event.stopPropagation();
-    closeSummary();
-    if (countsToggle && countsToggle.getClientRects().length) countsToggle.focus({ preventScroll: true });
+    dismiss();
   });
 }
 // a summary row's name for a screen reader, the count apart from the word:

@@ -71,6 +71,39 @@ assert.ok(runtime.includes(`url: \`https://api.maptiler.com/maps/backdrop/style.
 assert.equal(boot.styleUrl("k"), "https://api.maptiler.com/maps/backdrop/style.json?key=k");
 checks += 4;
 
+// The first style request should overlap the runtime download. No second
+// style should be needed for a signed-in overview or a street-level link.
+for (const [session, choice, zoom, expected, worldLink = false, hostname = "example.org"] of [
+  [null, "toner", 17, "backdrop"],
+  ["powConvexAuth:v1", null, 4, "backdrop"],
+  ["powConvexAuth:v1", null, 15.99, "backdrop"],
+  ["powConvexAuth:v1", null, 16, "satellite"],
+  ["powConvexAuth:v1", "backdrop", 17, "backdrop"],
+  ["powConvexAuth:v1", "toner", 16, "toner"],
+  ["powConvexAuth:v1", "satellite", 4, "satellite"],
+  ["powConvexAuth:v1", "toner", 2, "satellite", true],
+  ["powConvexAuth:v1", "carto-light", 4, null],
+  ["powConvexAuth:v1", "unknown", 4, null],
+  ["powConvexAuth:preview:v1", "toner", 4, "backdrop"],
+  ["powConvexAuth:preview:v1", null, 16, "satellite", false, "test.places-of-worship.pages.dev"],
+  ["powConvexAuth:v1", null, 16, "satellite", false, "0123abcd.places-of-worship.pages.dev"]
+]) {
+  const styles = [];
+  const window = {
+    REGION_CONFIG: worldLink ? world : rc,
+    MAPTILER_API_KEY: "k",
+    location: { hostname, hash: "#map=" + zoom + "/-41/174" },
+    localStorage: { getItem: (k) => k === session ? "present" : k === "powBackdropChoice:v1" ? choice : null },
+    fetch: async (url) => {
+      if (url.includes("/maps/")) styles.push(url);
+      return { ok: false, arrayBuffer: async () => new ArrayBuffer(0) };
+    }
+  };
+  vm.runInNewContext(bootSource, { window });
+  assert.deepEqual(styles, expected ? ["https://api.maptiler.com/maps/" + expected + "/style.json?key=k"] : []);
+  checks += 1;
+}
+
 // every map page: the key and config, then map-boot.js as a plain script,
 // then the runtime; and early connections to the two hosts
 const pages = [path.join(apps, "global", "index.html")].concat(
@@ -93,7 +126,7 @@ for (const page of pages) {
   assert.doesNotMatch(html, /_shared\/region-map\.js\?v=/, `${rel}: loads the minified runtime, not the source`);
   // the map library, the runtime and the boot script are asked for from the
   // head, at high priority, by the same addresses the scripts load
-  for (const re of [/<script defer src="([^"]*maplibre-gl\.js)"><\/script>/, /<script defer src="([^"]*_shared\/region-map\.min\.js\?v=\w+)"><\/script>/, /<script src="([^"]*shared\/map-boot(?:-home)?\.js\?v=\w+)"><\/script>/]) {
+  for (const re of [/<script src="([^"]*config\.public\.js)"><\/script>/, /<script defer src="([^"]*maplibre-gl\.js)"><\/script>/, /<script defer src="([^"]*_shared\/region-map\.min\.js\?v=\w+)"><\/script>/, /<script src="([^"]*shared\/map-boot(?:-home)?\.js\?v=\w+)"><\/script>/]) {
     const src = html.match(re)[1];
     const preload = html.indexOf(`<link rel="preload" href="${src}" as="script" fetchpriority="high">`);
     assert.ok(preload > 0 && preload < html.indexOf("</head>"), `${rel}: ${src} preloaded from the head`);
