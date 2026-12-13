@@ -1,14 +1,11 @@
 // map-boot.js: the opening view's network work, begun while the page's
 // larger scripts are still on their way. it runs as a plain script straight
-// after the page's REGION_CONFIG and starts three things:
-//   - the basemap style, and the tile lists its sources name;
+// after the page's REGION_CONFIG and starts the opening requests:
+//   - the basemap style, plus its source tile lists if it arrives first;
 //   - the place tiles under the opening camera.
-// the runtime (region-map.js) takes the style and its tile lists from
-// window.PowBoot once they have arrived (held, or ready while they are on
-// their way) and hands them to the map whole, so the map library never asks
-// for them a second time; the place tiles it asks for again, and the browser
-// answers from its cache. a page without a basemap key, or a browser without
-// fetch, starts nothing.
+// the runtime (region-map.js) takes the style and any prefetched tile lists
+// from window.PowBoot. once the runtime is ready for the style, MapLibre can
+// request any unstarted tile lists alongside the place layers.
 (function () {
   "use strict";
   var w = window;
@@ -123,10 +120,11 @@
     // a source's tile list by its address, once it has arrived
     tilejson: {},
     style: null,
-    // once the style and every tile list it names have arrived (or failed):
+    // once the style and any prefetched tile lists have settled:
     // { url, style }, and ready resolves to the same
     held: null,
-    ready: null
+    ready: null,
+    runtimeReady: false
   };
   w.PowBoot = boot;
 
@@ -153,6 +151,7 @@
     var lists = [];
     boot.style = json(styleUrl(key)).then(function (style) {
       if (!style || !style.sources) return null;
+      if (boot.runtimeReady) return style;
       Object.keys(style.sources).forEach(function (id) {
         var url = style.sources[id] && style.sources[id].url;
         if (typeof url !== "string" || !/^https:\/\//.test(url)) return;
@@ -198,4 +197,7 @@
     });
   }
   boot.placeTiles = urls;
+  boot.taxonomy = json((rc.schemaBase || "../../../schemas/") + "denomination-taxonomy.json").catch(function () {
+    return null;
+  });
 })();

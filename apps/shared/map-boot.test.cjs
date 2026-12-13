@@ -170,4 +170,150 @@ assert.doesNotMatch(runtime, /new maplibregl\.Map\(\{\n\s*container: "map",\n\s*
 assert.match(runtime, /if \(!map\.style \|\| map\.style\._loaded\) opts\.transformStyle = /);
 checks += 4;
 
-console.log(`map-boot: ${checks} checks passed`);
+// The two possible orders of arrival for the opening style and the runtime.
+// The stub makes the map library request a source list only when the handed-off
+// style still refers to it by URL.
+function openingHandoff() {
+  const url = "https://api.maptiler.com/maps/backdrop/style.json?key=k";
+  const sourceUrl = "https://example.invalid/tiles.json";
+  const taxonomyUrl = "../../../schemas/denomination-taxonomy.json";
+  const tilejson = { tiles: ["https://example.invalid/{z}/{x}/{y}"] };
+  const source = { type: "vector", url: sourceUrl };
+  const openingStyle = { version: 8, sources: { places: source }, layers: [] };
+  const requests = [];
+  const styles = [];
+  const timers = [];
+  let finishStyle;
+  let finishList;
+  const pendingStyle = new Promise((resolve) => { finishStyle = resolve; });
+  const pendingList = new Promise((resolve) => { finishList = resolve; });
+  const request = (owner, address) => {
+    requests.push([owner, address]);
+    if (address === url) return pendingStyle;
+    if (address === taxonomyUrl) return Promise.resolve({ ok: true, json: () => ({ denominations: [] }) });
+    assert.equal(address, sourceUrl);
+    return pendingList;
+  };
+  const context = vm.createContext({
+    window: {
+      REGION_CONFIG: {},
+      MAPTILER_API_KEY: "k",
+      location: { hash: "" },
+      fetch: (address) => request("boot", address),
+    },
+    MAPTILER_API_KEY: "k",
+    hasMaptilerKey: true,
+    initialStyle: url,
+    setTimeout: (run) => timers.push(run),
+    map: {
+      setStyle(style) {
+        styles.push(style);
+        const address = typeof style === "string" ? style : style.sources.places.url;
+        if (address) void request("runtime", address);
+      },
+    },
+  });
+  vm.runInContext(bootSource, context);
+  vm.runInContext([
+    runtime.match(/^const TILEJSON_FIELDS = [^\n]*;$/m)[0],
+    runtime.match(/^const BOOT_STYLE_WAIT_MS = [^\n]*;$/m)[0],
+    ...["spriteUsers", "preparedBasemapStyle", "basemapStyleOptions", "heldOpeningStyle", "setOpeningStyle"]
+      .map((name) => lift(`function ${name}(`)),
+  ].join("\n"), context);
+  return {
+    url, sourceUrl, taxonomyUrl, openingStyle, tilejson, requests, styles, timers,
+    opening: context.window.PowBoot,
+    startRuntime: () => vm.runInContext("setOpeningStyle()", context),
+    replyStyle: () => finishStyle({ ok: true, json: () => openingStyle }),
+    replyList: () => finishList({ ok: true, json: () => tilejson }),
+  };
+}
+
+async function checkOpeningHandoff() {
+  {
+    const h = openingHandoff();
+    h.startRuntime();
+    h.replyStyle();
+    await new Promise(setImmediate);
+    assert.equal(h.opening.held?.url, h.url, "the style is held by its requested address");
+    assert.deepEqual(h.requests, [["boot", h.url], ["boot", h.taxonomyUrl], ["runtime", h.sourceUrl]],
+      "the ready runtime starts its own source request while the list is still pending");
+    assert.equal(h.styles.length, 1, "runtime starts rendering before the list responds");
+    assert.equal(h.styles[0].sources.places.url, h.sourceUrl, "the runtime still has the source address");
+    h.replyList();
+    for (const timer of h.timers) timer();
+    assert.equal(h.styles.length, 1, "the watchdog does not set the opening style again");
+    checks += 5;
+  }
+  {
+    const h = openingHandoff();
+    h.replyStyle();
+    await h.opening.style;
+    assert.deepEqual(h.requests, [["boot", h.url], ["boot", h.taxonomyUrl], ["boot", h.sourceUrl]],
+      "boot starts the list request when the runtime has not arrived");
+    h.startRuntime();
+    assert.equal(h.styles.length, 0, "runtime waits for the list already in flight");
+    h.replyList();
+    const held = await h.opening.ready;
+    assert.equal(held.url, h.url, "the held style retains the address of the original request");
+    assert.equal(held.style.sources.places.url, h.sourceUrl, "the held style remains unmodified for caching");
+    assert.equal(h.styles.length, 1);
+    assert.deepEqual(J(h.styles[0].sources.places), { type: "vector", tiles: h.tilejson.tiles },
+      "the runtime receives the already-fetched list inline");
+    for (const timer of h.timers) timer();
+    assert.deepEqual(h.requests, [["boot", h.url], ["boot", h.taxonomyUrl], ["boot", h.sourceUrl]], "no duplicate style or list request");
+    checks += 7;
+  }
+}
+
+async function checkTaxonomyHandoff() {
+  const taxonomy = { denominations: [], religions: [] };
+  for (const [page, rc, useBoot, failed] of [
+    ["apps/global/", { schemaBase: "../../schemas/" }, true, false],
+    ["apps/regions/nz/", {}, true, false],
+    ["apps/regions/nz/", {}, false, false],
+    ["apps/regions/nz/", {}, true, true],
+  ]) {
+    const requests = [];
+    const pageUrl = new URL(page, "https://example.invalid/");
+    const fetch = async (address) => {
+      requests.push(new URL(address, pageUrl).href);
+      if (failed) throw new Error("offline");
+      return { ok: true, json: () => taxonomy };
+    };
+    const context = vm.createContext({
+      window: { REGION_CONFIG: rc, fetch, location: { hash: "" } },
+      fetch, RC: rc, CHRISTIAN_BUCKET_CODES: [], KNOWN_RELIGIONS: [],
+      denominationLabelMap: () => new Map(),
+      religionTagMap: () => new Map(),
+      refreshTraditionSpellings() {},
+      christianBuckets: null,
+      searchTaxonomy: null,
+      readHashParam: () => null,
+      buildFilterUi() {},
+      filtersBootstrapped: false,
+    });
+    if (useBoot) vm.runInContext(bootSource, context);
+    await vm.runInContext([
+      runtime.match(/^const SCHEMA_BASE = [^\n]*;$/m)[0],
+      lift("async function loadDenominationBuckets("),
+      "loadDenominationBuckets();",
+    ].join("\n"), context);
+    assert.deepEqual(requests, ["https://example.invalid/schemas/denomination-taxonomy.json"],
+      `${page} resolves one taxonomy request`);
+    assert.equal(context.searchTaxonomy, failed ? null : taxonomy);
+    assert.equal(context.filtersBootstrapped, true);
+    checks += 3;
+    if (useBoot) {
+      assert.equal(await context.window.PowBoot.taxonomy, failed ? null : taxonomy);
+      checks += 1;
+    }
+  }
+}
+
+checkOpeningHandoff().then(checkTaxonomyHandoff).then(() => {
+  console.log(`map-boot: ${checks} checks passed`);
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

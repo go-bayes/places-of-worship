@@ -20,8 +20,9 @@ function constant(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["SHAPE_MIN_ZOOM", "SHAPE_MAX_DENSITY", "SHAPED_TRADITIONS", "SHAPE_GAP_CLEAR"].map(constant).join("") +
-  ["dotShapesWanted", "withShapeGap", "regularPolygonPath"].map(lift).join("\n") +
+vm.runInContext(["SHAPE_MIN_ZOOM", "SHAPE_MAX_DENSITY", "SHAPED_TRADITIONS", "SHAPE_GAP_CLEAR",
+  "DOT_MARK_MIN_ZOOM", "SPARSE_MARK_ZOOM", "SPARSE_MARK_PLACES"].map(constant).join("") +
+  ["dotShapesWanted", "withShapeGap", "regularPolygonPath", "dotMarkZoomFor", "syncDotShapes"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -37,6 +38,55 @@ assert.equal(call("dotShapesWanted", 30, screen, { timeOn: true }), false, "not 
 assert.equal(call("dotShapesWanted", 30, screen, { mode: "possible" }), false, "not for another places layer");
 assert.equal(call("dotShapesWanted", 30, 0, {}), false);
 checks += 6;
+
+// Samples, counts still loading, and empty views keep the threshold for marks.
+let markZoom = 13;
+for (const [summary, expected, explanation] of [
+  [{ total: 0 }, 13, "an empty count keeps the dense threshold"],
+  [{ total: 149, sampled: true }, 13, "a sparse sample keeps the dense threshold"],
+  [{ total: 149, partial: true }, 13, "a partial count keeps the dense threshold"],
+  [{ total: 149 }, 11, "149 places use the sparse threshold"],
+  [{ total: 0 }, 11, "an empty count keeps the sparse threshold"],
+  [{ total: 150, sampled: true }, 11, "a dense sample keeps the sparse threshold"],
+  [{ total: 150, partial: true }, 11, "a partial count keeps the sparse threshold"],
+  [{ total: 150 }, 13, "150 places use the dense threshold"],
+]) {
+  markZoom = sandbox.dotMarkZoomFor({ state: "ready", ...summary }, markZoom);
+  assert.equal(markZoom, expected, explanation);
+  checks += 1;
+}
+
+// Zero leaves the existing shape visibility alone. A mode change can still
+// hide the shapes while the view is empty.
+const visibilityChanges = [];
+const timeState = { on: false };
+Object.assign(sandbox, {
+  map: {
+    getLayer: (id) => id === "shapes",
+    getCanvas: () => ({ clientWidth: 390, clientHeight: 700 }),
+    setLayerZoomRange() {},
+    setLayoutProperty: (layer, property, value) => visibilityChanges.push(value),
+  },
+  LAYERS: { shapes: "shapes" },
+  dotShapesOn: false,
+  dotShapesAllowed: true,
+  dotMarkZoom: 13,
+  timeState,
+  effectiveDotMode: () => "all",
+  syncPlaceDotEra() {},
+  syncShapesKey() {},
+});
+const countForShapes = (total) => sandbox.syncDotShapes({ state: "ready", total });
+countForShapes(400);
+countForShapes(0);
+assert.deepEqual(visibilityChanges, ["none"], "zero does not reveal shapes in a dense view");
+countForShapes(150);
+countForShapes(0);
+assert.deepEqual(visibilityChanges, ["none", "visible"], "zero keeps visible shapes on");
+timeState.on = true;
+countForShapes(0);
+assert.deepEqual(visibilityChanges, ["none", "visible", "none"], "recorded starts still hides shapes");
+checks += 3;
 
 // the dot beneath a shape is clear from the shapes' zoom to the marks' zoom,
 // with crisp steps (a zoom interpolation would fade between whole zooms)

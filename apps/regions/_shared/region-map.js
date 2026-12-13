@@ -751,26 +751,6 @@ function basemapStyleOptions() {
   return opts;
 }
 
-function nudgeMap() {
-  if (!map || !map.isStyleLoaded()) return;
-  const center = map.getCenter();
-  const zoom = map.getZoom();
-  map.jumpTo({ center, zoom: zoom + 0.00001 });
-  map.jumpTo({ center, zoom });
-  map.triggerRepaint();
-}
-
-function refreshMapLayers() {
-  ensureCustomLayers();
-  updateCounts();
-  nudgeMap();
-  map.triggerRepaint();
-  setTimeout(() => {
-    ensureCustomLayers();
-    map.triggerRepaint();
-  }, 280);
-}
-
 // the camera a link carries ("#map=zoom/lat/lng[/bearing/pitch]"), or null
 function parseCameraHash(value) {
   const parts = String(value || "").split("/").map(Number);
@@ -866,10 +846,8 @@ const map = new maplibregl.Map({
     };
   });
 }
-const LABEL_FADE_MS = 300;
-map.once("idle", () => {
-  map._fadeDuration = LABEL_FADE_MS;
-});
+const LABEL_FADE_MS = 180;
+let initialStyleSettled = false;
 // controls the first screen does not show (the search dock's city starts and
 // filter boxes, the recorded-starts control) are built once the map has
 // first drawn, one piece per idle moment, so the start-up task stays short;
@@ -911,11 +889,9 @@ map.once("idle", () => {
 // minified copy keeps its other names to itself), for measuring tools and the
 // browser's console
 window.map = map;
-// the opening style: map-boot.js fetched it and the tile lists it names
-// while the page's scripts were still arriving, so the map takes them whole
-// from there and never asks for them again. while they are still on their
-// way the map waits for them (BOOT_STYLE_WAIT_MS at most); a page without
-// them asks by address, through the same transform as every later style
+// the map uses the opening style from map-boot.js with any tile lists it
+// prefetched. it waits up to BOOT_STYLE_WAIT_MS for matching boot work
+// before asking for the style by address, as it does for later styles.
 function heldOpeningStyle(boot, url) {
   const held = boot && boot.held;
   if (!held || typeof url !== "string" || held.url !== url || !held.style || typeof held.style !== "object") return null;
@@ -936,6 +912,8 @@ function setOpeningStyle() {
     map.setStyle(initialStyle, basemapStyleOptions());
     return;
   }
+  // if the style is still coming, MapLibre can load its tile lists.
+  boot.runtimeReady = true;
   let done = false;
   const go = () => {
     if (done) return;
@@ -3856,7 +3834,7 @@ function addDotShapesLayer() {
 function syncDotShapes(summary = summaryState) {
   if (!map || !map.getLayer || !map.getLayer(LAYERS.shapes)) return;
   let next = dotShapesOn;
-  if (summary && summary.state === "ready" && !summary.partial) {
+  if (summary && summary.state === "ready" && !summary.partial && summary.total > 0) {
     const canvas = map.getCanvas();
     const area = canvas ? canvas.clientWidth * canvas.clientHeight : 0;
     next = dotShapesWanted(summary.total, area, { allowed: dotShapesAllowed, timeOn: timeState.on, mode: effectiveDotMode() }) && dotMarkZoom > SHAPE_MIN_ZOOM;
@@ -3965,8 +3943,8 @@ function censusDotColour(censusOn) {
 const SPARSE_MARK_PLACES = 150;
 const SPARSE_MARK_ZOOM = 11;
 function dotMarkZoomFor(summary, current = DOT_MARK_MIN_ZOOM) {
-  if (!summary || summary.state !== "ready" || summary.sampled || summary.partial) return current;
-  return summary.total > 0 && summary.total < SPARSE_MARK_PLACES ? SPARSE_MARK_ZOOM : DOT_MARK_MIN_ZOOM;
+  if (!summary || summary.state !== "ready" || summary.sampled || summary.partial || !(summary.total > 0)) return current;
+  return summary.total < SPARSE_MARK_PLACES ? SPARSE_MARK_ZOOM : DOT_MARK_MIN_ZOOM;
 }
 // the dot's radius: from the zoom its mark appears it grows to carry it
 function dotRadiusExpression(markZoom = DOT_MARK_MIN_ZOOM) {
@@ -4016,19 +3994,28 @@ function addPlacesLayer() {
     }
   });
 
-  // the marks and shapes over the dots are drawn from images built on a
-  // canvas: at page start they wait for an idle moment after the dots have
-  // first drawn; a basemap switch adds them at once
+  // build the symbol images once detail tiles are needed, or after the
+  // first draw when opening at detail zoom. later styles add them at once
   if (dotSymbolsWait) {
     dotSymbolsWait = false;
-    buildLater("dot-symbols", () => {
+    const draw = () => {
       if (!map.getSource(SOURCES.places)) return;
       addDotMarksLayer();
       addDotShapesLayer();
       applyFilters();
       syncPlaceDotEra();
       syncDotShapes();
-    });
+    };
+    if (map.getZoom() < 6) {
+      const onZoom = () => {
+        if (map.getZoom() < 6) return;
+        map.off("zoom", onZoom);
+        if (!map.getLayer(LAYERS.marks)) draw();
+      };
+      map.on("zoom", onZoom);
+    } else {
+      buildLater("dot-symbols", draw);
+    }
   } else {
     addDotMarksLayer();
     addDotShapesLayer();
@@ -4486,11 +4473,30 @@ function ensureCustomLayers() {
 }
 
 map.on("style.load", () => {
+  // maplibre 3.6 exposes the stylesheet and live label fade through these
+  // internal fields. keep paint transitions on opening at detail zoom.
+  // for the overview opening and later styles, restore them after one frame.
+  const sheet = map.style?.stylesheet;
+  if (sheet && (initialStyleSettled || map.getZoom() < 6)) {
+    const transition = sheet.transition;
+    sheet.transition = { duration: 0, delay: 0 };
+    map.once("render", () => {
+      if (transition === undefined) delete sheet.transition;
+      else sheet.transition = transition;
+    });
+  }
+  map._fadeDuration = 0;
+  map.once("idle", () => {
+    if (!initialStyleSettled) {
+      map.once("movestart", () => {
+        if (map._fadeDuration !== 0) map._fadeDuration = LABEL_FADE_MS;
+      });
+    }
+    map._fadeDuration = initialStyleSettled ? LABEL_FADE_MS : 300;
+    initialStyleSettled = true;
+  });
   rebuildCustomLayers();
   ensureNearestLine();
-  setTimeout(ensureCustomLayers, 350);
-  setTimeout(nudgeMap, 400);
-  setTimeout(refreshMapLayers, 650);
 });
 
 // the first time the overview source finishes loading its visible tiles, tell
@@ -4514,8 +4520,6 @@ map.on("load", () => {
   initBasemapSelect(contributorMap);
   updateCounts();
   map.once("idle", ensureCustomLayers);
-  map.once("idle", nudgeMap);
-  map.once("idle", refreshMapLayers);
   const firstIdle = new Promise((resolve) => map.once("idle", resolve));
   // census is on by default so the map opens already oriented in the
   // country. its boundary and summary have been loading since script
@@ -6727,9 +6731,11 @@ async function loadDenominationBuckets() {
   try {
     // the schema base absorbs the page-depth difference: country pages
     // sit three up from schemas/, the global map two up (config)
-    const res = await fetch(SCHEMA_BASE + "denomination-taxonomy.json");
-    if (!res.ok) throw new Error(`taxonomy fetch ${res.status}`);
-    const tax = await res.json();
+    const tax = await (window.PowBoot?.taxonomy || fetch(SCHEMA_BASE + "denomination-taxonomy.json").then((res) => {
+      if (!res.ok) throw new Error(`taxonomy fetch ${res.status}`);
+      return res.json();
+    }));
+    if (tax === null) throw new Error("taxonomy unavailable");
     // every denomination's english label by its openstreetmap aliases, so a
     // card names a denomination in words rather than as its tag
     denominationLabelByAlias = denominationLabelMap(tax);
@@ -9513,11 +9519,15 @@ function restorePinFromAddress() {
   const nowLayer = parsePlacesLayer(readHashParam("places"));
   if (!camera) {
     // a link to one view with a recorded-start year or a census year's places
-    if (nowBy || nowLayer) map.once("idle", () => {
-      if (nowLayer) applyPlacesLayer(nowLayer.layer, nowLayer.year);
-      applyStartsCutoff(nowBy);
-      writeHashParam("places", null);
-    });
+    if (nowBy || nowLayer) {
+      map.once("idle", () => {
+        if (nowLayer) applyPlacesLayer(nowLayer.layer, nowLayer.year);
+        applyStartsCutoff(nowBy);
+        writeHashParam("places", null);
+      });
+      // this runs at idle, so ask for a frame to reach the next idle
+      map.triggerRepaint();
+    }
     return;
   }
   const pinBy = yearOf("pinby");
@@ -13566,9 +13576,8 @@ function prefetchHandoffPage(code) {
 
 function updateBorderHandoff() {
   if (!handoffRegions) return;
-  // a tap-made offer survives programmatic camera nudges (whose moveends
-  // would otherwise re-derive from a centre still over home); only a real
-  // user gesture — which clears the tap target on movestart — dismisses it
+  // preserve a tap-made offer when a programmatic move ends over home.
+  // a user gesture clears the tap target on movestart
   if (handoffTapTarget) {
     setOffer("offer", handoffTapTarget);
     return;
@@ -13764,10 +13773,8 @@ if (offerGo && !RC.disableBorderHandoff) {
         writeHashParam(HANDOFF_ORIGIN_PARAM, null);
         if (HANDOFF_HOME) {
           // the pill is persistent chrome, so it keeps its state during a
-          // gesture and moveend re-derives it. only a USER gesture drops a
-          // tap-made offer: the runtime's own camera nudges (nudgeMap's
-          // paired jumpTo calls after layer refreshes) are programmatic
-          // movestarts with no originalEvent, and they must not eat it
+          // gesture and moveend re-derives it. a user gesture drops a
+          // tap-made offer; programmatic camera changes preserve it
           map.on("movestart", (e) => {
             if (e && e.originalEvent) handoffTapTarget = null;
           });
@@ -14014,8 +14021,8 @@ map.on("moveend", (event) => {
   }
   if (viewFromLocation) return;
   const view = currentView();
-  // the page's own opening view (and its own nudges of it) stays out of the
-  // fragment until the visitor moves the map or opens a link with a camera
+  // the opening view stays out of the fragment until the visitor moves the
+  // map or opens a link with a camera
   if (!lastHandView && !HASH_CAMERA && openingView && sameView(view, openingView)) return;
   lastHandView = view;
   writeCameraHash(lastHandView);

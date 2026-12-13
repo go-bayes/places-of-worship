@@ -4,6 +4,7 @@
 
 ### 2026-12-13
 
+- The country map draws fewer frames on opening. Zooming into a place now continues smoothly when the map changes style.
 - Open World · Satellite from Explore or choose a map style on a phone. Visitors start in Backdrop. In Automatic mode, contributors start in Toner and switch to Satellite at street level. A saved style still takes precedence. Choose Automatic to resume switching after picking a style.
 - Selecting a place mapped to a point opens nearby Google Street View where available. Short screens offer a link. Eligible review cards open the panorama alongside the review controls. The world map also has a tilt button.
 

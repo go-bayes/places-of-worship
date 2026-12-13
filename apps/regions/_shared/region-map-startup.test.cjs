@@ -188,7 +188,7 @@ const pending = [];
       HAS_CENSUS: true, lastFixWasAbroad: abroad,
       map: { on: (name, fn) => handlers[name].push(fn), once: (name, fn) => handlers[name].push(fn) },
       contributorMap: false, initBasemapSelect: () => {}, updateCounts: () => {},
-      ensureCustomLayers: () => {}, nudgeMap: () => {}, refreshMapLayers: () => {},
+      ensureCustomLayers: () => {},
       setCensusEnabled: (on) => { log.push(`census:${on}`); return new Promise((r) => { resolveEnable = r; }); },
       foldCensusForAbroad: () => log.push("fold"),
       restoreCompareFromAddress: () => {}, restoreAreaFromAddress: async () => {}, nameReadyCompare: () => {},

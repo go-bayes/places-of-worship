@@ -94,6 +94,7 @@ function fakeMap(rendered = {}) {
     },
     finishStyle() {
       this.fire("style.load");
+      this.fire("render");
       this.fire("idle");
     },
     getCanvas() { return this.canvas; },
@@ -533,7 +534,6 @@ function interactiveMap(rendered, isMobile) {
     lift("function openPossiblePopup("),
     lift("function handleMapPlaceClick("), 'map.on("click", handleMapPlaceClick);',
     lift("function initBasemapSelect("), lift("function spriteUsers("), lift("function preparedBasemapStyle("), lift("function basemapStyleOptions("), constant("TILEJSON_FIELDS"), lift("function rebuildCustomLayers("), lift("function addCustomLayers("), lift("function removeCensusLayers("),
-    lift("function ensureCustomLayers("), lift("function refreshMapLayers("), lift("function nudgeMap("),
     mapListener("zoom"),
     lift("function christianTotals("), lift("function allFiltersOn("), lift("function denominationMatch("),
     lift("function placeFilterSelection("), lift("function currentFilterClauses("),
@@ -541,7 +541,8 @@ function interactiveMap(rendered, isMobile) {
     lift("function religionKeyExpression("),
     lift("function unrecordedExpression("), lift("function hollowUnrecorded("),
     constant("CENSUS_NEUTRAL_DOT"), constant("CENSUS_DOT_COLOUR_ZOOM"), lift("function censusDotColour("),
-    lift("function placePassesFilters("), lift("function applyFilters("), mapListener("style.load"),
+    lift("function placePassesFilters("), lift("function applyFilters("), constant("LABEL_FADE_MS"),
+    runtime.match(/^let initialStyleSettled = [^\n]*;$/m)[0], mapListener("style.load"),
     constant("PLACE_SNAPSHOT_HORIZON"), lift("function placeSnapshotStale("),
     lift("function effectivePointsMode("), lift("function effectiveDotMode("),
     lift("function possibleRingsWanted("), lift("function traditionCondition("),
