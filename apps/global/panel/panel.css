@@ -118,6 +118,17 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
   /* the signed-in card on a phone: the decisions first, the checks after them;
      an ra's editor before the list of their changes */
   .pow-panel { display: flex; flex-direction: column; }
+  /* Signed-in contributors already have access. Keep the evidence guide
+     beside the correction link, with a second row for very narrow screens. */
+  .pow-signed-in .place-card-popup .card-revise .revise-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); width: 100%; }
+  .pow-signed-in .place-card-popup .card-revise .invited-tag:not(.revise-links),
+  .pow-signed-in .place-card-popup .card-revise .revise-join[hidden] { display: none; }
+  .pow-signed-in .place-card-popup .card-revise a { white-space: normal; overflow-wrap: anywhere; }
+  /* Keep the first decision beside its proposal without shrinking tap targets. */
+  .pow-signed-in .place-card-popup .pow-panel { margin-top: 0; padding-top: 0; border-top: 0; }
+  .pow-signed-in .place-card-popup .place-status,
+  .pow-signed-in .place-card-popup .card-revise { margin-top: 0; }
+  .pow-signed-in .place-card-popup .card-more { margin-top: 4px; }
   .pow-panel > .pow-saved { order: -1; }
   .pow-panel-ra > .pow-body { order: 0; }
   .pow-panel-ra > .pow-changes { order: 1; }
