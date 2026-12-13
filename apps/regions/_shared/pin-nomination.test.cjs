@@ -40,7 +40,7 @@ function load({ portal = null, rc = {}, region = null } = {}) {
     CONTRIBUTE_ROUTES: { portal },
     PORTAL_BASE: "../nz/",
     projectCountryCode: (code) => (code === "gb" ? "uk" : code),
-    countryUnderPoint: () => region,
+    countryUnderPoint: () => region, registryCountries: () => [],
     UNNAMED_PLACE: "Unnamed place",
     placeCountryOverrides: new Map(),
     loadExactRegions: async () => null,
@@ -79,6 +79,26 @@ for (const code of ["au", "vu"]) {
   ctx.censusConfig = { countryCode: "VU" };
   const link = code === "au" ? nominate(ctx, "-33.86", "151.20") : nominate(ctx, "-17.74", "168.32");
   assert.ok(link.includes("country=" + code + "&nominate=1"));
+}
+
+// A switched page has no inline registry. The coarser outline misses
+// this spot on the coast but the Australian area boundaries include it.
+{
+  const ctx = load({ rc: { countryCode: "VU" } });
+  ctx.censusConfig = { countryCode: "AU" };
+  ctx.handoffRegions = JSON.parse(fs.readFileSync(path.join(__dirname, "data/region-bboxes.json"))).regions;
+  ctx.worldRegions = null;
+  ctx.window.RegionResolve = resolverWindow.RegionResolve;
+  ctx.censusCountry = () => "au";
+  const { au } = JSON.parse(fs.readFileSync(path.join(__dirname, "../../shared/data/census-maps.json")));
+  const geojson = JSON.parse(fs.readFileSync(path.join(__dirname, au.censusLevels[au.defaultLevel].boundaries)));
+  ctx.censusActive = () => ({ geojson });
+  for (const name of ["pointInGeometry", "censusAreaAtPoint", "countryUnderPoint"]) {
+    vm.runInContext(lift("function " + name + "("), ctx);
+  }
+  assert.match(nominate(ctx, "-33.63609", "151.32712"), /country=au&nominate=1/);
+  assert.equal(ctx.countryForPlace({ country_code: "au" }, NaN, NaN).code, "au");
+  assert.equal(nominate(ctx, "0", "0"), "");
 }
 
 // nominate link: a country page

@@ -2145,14 +2145,17 @@ async function loadPlaceCountryOverrides() {
 // or tile code supported by the portal, then the country under the point
 function countryForPlace(props, lat, lng) {
   if (censusConfig === RC && RC.countryCode) return { code: RC.countryCode };
-  const registry = window.POW_COUNTRY_REGISTRY?.countries || [];
+  const registry = censusConfig !== RC ? registryCountries() : window.POW_COUNTRY_REGISTRY?.countries || [];
   const override = placeCountryOverrides.get(props?.id);
   if (override && typeof props?.country_code === "string" && props.country_code === override.tileCountry &&
       registry.some((entry) => entry.code === override.portalCountry)) {
     return { code: override.portalCountry };
   }
   const tileCode = projectCountryCode(props?.country_code);
-  if (tileCode && registry.some((entry) => entry.code === tileCode)) return { code: tileCode };
+  // Country pages load the registry lazily. Every map in the handoff
+  // manifest also has a portal entry, even while the registry is loading.
+  if (tileCode && (registry.some(entry => entry.code === tileCode) ||
+      (censusConfig !== RC && handoffRegions?.some(entry => entry.code === tileCode)))) return { code: tileCode };
   if (Number.isFinite(lat) && Number.isFinite(lng)) {
     const region = countryUnderPoint(lng, lat);
     if (region) return { code: region.code, name: region.name };
@@ -13201,6 +13204,11 @@ function countryUnderPoint(lng, lat) {
   if (handoffRegions) {
     const page = window.RegionResolve.resolveAt(handoffRegions, x, lat);
     if (page) return page;
+    // A simplified coastline can miss a pin on land. Require a positive
+    // match in the active geography before assigning it to that country.
+    if (censusConfig !== RC && censusAreaAtPoint(censusActive()?.geojson?.features, [x, lat])) {
+      return handoffRegions.find(entry => entry.code === censusCountry()) || null;
+    }
   }
   if (worldRegions) {
     const world = window.RegionResolve.resolveAt(worldRegions, x, lat);
