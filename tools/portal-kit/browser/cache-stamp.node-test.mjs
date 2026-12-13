@@ -121,7 +121,7 @@ async function ranRuntime(page) {
 }
 
 for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE, false], ["laptop, the workers' switch reads unanswered", LAPTOP, true]]) {
-  test(`a1 (${engine}, ${label}): after a release, a worker holding the earlier runtime runs the new one once the updated worker takes control`, { timeout: 180000 }, async () => {
+  test(`a1 (${engine}, ${label}): after a release, a worker holding the earlier runtime runs the new one once the updated worker takes control`, { timeout: 180000 }, async (t) => {
     phase = "old";
     // the step under way, named in the log should the test run out of time
     let step = "the earlier build's first load";
@@ -143,6 +143,12 @@ for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE,
     };
     const diagnosis = () => `worker states ${JSON.stringify(workerLog.slice(-12))}; events the workers hold ${JSON.stringify(holding)}; worker requests in flight ${inFlight.size}: ${[...inFlight.values()].slice(0, 12).join(" | ")}`;
     const overrun = setTimeout(() => console.log(`a1 ${engine} ${label}: still at "${step}" after 170 s; ${diagnosis()}`), 170000);
+    t.after(async () => {
+      clearTimeout(overrun);
+      release();
+      await ctx.close();
+      assert.deepEqual(attempts, [], "no request or socket reaches a hosted backend");
+    });
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
@@ -236,12 +242,8 @@ for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE,
       }
     }
     const shells = await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")));
-    clearTimeout(overrun);
-    release();
-    await ctx.close();
     assert.equal(ran.at(-1), NEW, `once the updated worker took control and kept the refreshed page, the next load runs the new runtime (ran: ${ran.join(", ")})`);
     assert.deepEqual(shells, [`pow-map-shell-${SW}`], "only the new worker's page cache is left");
-    assert.deepEqual(attempts, [], "no request or socket reaches a hosted backend");
     console.log(`a1 ${engine} ${label}: loads after the release until the new runtime ran: ${ran.length} (${ran.join(", ")}); worker requests by host ${JSON.stringify(workerHosts)}; worker states ${JSON.stringify(workerLog)}; events the workers hold ${JSON.stringify(holding)}`);
   });
 }
