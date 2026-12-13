@@ -509,7 +509,7 @@ function interactiveMap(rendered, isMobile) {
     syncDatedPlaces() {}, syncPulotuCultures() {}, syncPointsControl() {}, syncKeyToDots() {},
     datedGeojson: {}, datedHandlersAttached: false, ensureDashedRingImage() {}, DATED_AMBER: "#d68910",
     dotColourExpression: () => "#000", notePlaceInAddress() {}, DOT_MARK_MIN_ZOOM: 13, areaRadiusExpression: () => 1,
-    isApproximatePlace: (p) => Boolean(p && p.radius_m),
+    normaliseLng: (lng) => lng,
     datedPlacePopupHtml: (props) => props.name, religionTags: null,
     loadPulotuData: async () => ({ data: {} }), pulotuColourExpression: () => "#fff",
     PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false
@@ -528,6 +528,7 @@ function interactiveMap(rendered, isMobile) {
     constant("PROJECT_CODE_FOR_ISO"),
     lift("function projectCountryCode("), lift("function countryForPlace("), lift("function portalReviseHref("),
     lift("function reviseLinkHtml("), lift("function directionsUrl("), lift("function directionsOrigin("), lift("function haversineMetres("),
+    lift("function publishedArea("), lift("function isApproximatePlace("), lift("function datedAreaFeature("),
     lift("function isRepresentativeDot("), lift("function handlePlaceFeatureClick("), lift("function wireCardWays("),
     lift("function openPossiblePopup("),
     lift("function handleMapPlaceClick("), 'map.on("click", handleMapPlaceClick);',
@@ -642,6 +643,15 @@ function interactiveMap(rendered, isMobile) {
     assert.equal(controls.census.properties, area.properties);
     assert.equal(map.popupOpens.length, beforeClick + 3);
     checks += 10;
+
+    const blurred = feature("n555", "Generalised point", 300, 300);
+    blurred.geometry = { type: "Point", coordinates: [12.512345, 41.912345] };
+    blurred.properties.radius_m = 500;
+    rendered[LAYERS.places].push(blurred);
+    click(300, 300);
+    assert.equal(lastPopup().html, "Generalised point");
+    assert.deepEqual(Array.from(lastPopup().point), [12.512, 41.912]);
+    checks += 2;
 
     // replay the delegated handlers for each historical symbol over the ring
     ctx.addDatedPlacesLayer();
