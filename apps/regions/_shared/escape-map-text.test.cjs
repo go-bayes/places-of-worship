@@ -174,7 +174,7 @@ const noRawMarkup = (html, message) => {
   const body = { innerHTML: "" };
   const evidence = { hidden: true };
   const ctx = load(["escText", "safeHttpUrl", "renderEvidenceDrawer"], {
-    RC: {},
+    censusConfig: {},
     document: { getElementById: (id) => (id === "census-evidence" ? evidence : id === "census-evidence-body" ? body : null) }
   });
   ctx.renderEvidenceDrawer({

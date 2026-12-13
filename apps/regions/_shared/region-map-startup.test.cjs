@@ -71,7 +71,7 @@ ok(!/applyRegistryHomeShade|registryShadeRegion/.test(runtime), "no box is drawn
   ok(/\["pointerdown", "keydown", "wheel"\]/.test(first) && /geolocate\.on\("geolocate", start\)/.test(first) && /afterLoadWhenIdle\(run\)/.test(first),
     "a press, a key, the wheel or a location fix starts it, still after load and idle");
 }
-ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 2, "the handoff and the exact names the global map loads on demand are the manifest's only readers");
+ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 3, "country offers, census movement and global names share the same manifest read");
 // the global map's first screen fetches neither the manifest nor the outlines:
 // it names countries from the registry it already holds, and loads the exact
 // shapes only when a pin, a report or the contribute panel needs them
@@ -103,7 +103,7 @@ ok(/if \(lastFixWasAbroad\) foldCensusForAbroad\(\);/.test(runtime), "the defaul
   const make = () => {
     const log = [];
     const sandbox = {
-      HANDOFF_HOME: "nz", handoffRegions: null, censusPanelOpen: true,
+      HANDOFF_HOME: "nz", censusCountry: () => "nz", handoffRegions: null, censusPanelOpen: true,
       censusState: { enabled: true },
       normaliseLng: (x) => x,
       setCensusEnabled: (on) => { log.push(`census:${on}`); sandbox.censusState.enabled = on; return Promise.resolve(); },
@@ -171,8 +171,8 @@ const pending = [];
   const at = runtime.indexOf(startup);
   ok(at > 0 && runtime.indexOf(startup, at + 1) === -1, "one top-level startup census fetch");
   ok(at > runtime.indexOf("(function applyCarriedCensusView() {"), "the startup fetch follows the carried census view");
-  ok(at > runtime.indexOf("const SHA256_PATTERN = "), "the startup fetch follows the columnar transport constants");
-  ok(at > runtime.indexOf("// @columnar-transport-end"), "the startup fetch sits outside the columnar transport block");
+  const transport = runtime.indexOf("const fetchCensusSummary = window.PowCensus");
+  ok(transport >= 0 && at > transport, "the country transport is bound before the startup fetch");
   ok(/function showClickHint\(message, options = \{\}\) \{\n\s*if \(!clickHint\) return;/.test(runtime), "the loading hint tolerates a missing element");
   ok(!/map\.once\("idle", async \(\) => \{\n\s*if \(HAS_CENSUS\) await setCensusEnabled\(true\);/.test(runtime), "the default enable no longer waits for first idle");
 }
@@ -396,7 +396,7 @@ const pending = [];
   };
   const make = (map) => {
     const sandbox = {
-      map, HANDOFF_HOME: null,
+      map, HANDOFF_HOME: null, censusCountry() { return sandbox.HANDOFF_HOME; },
       LAYERS: { places: "pow-places-points", overview: "pow-overview-points" },
       window: {}
     };

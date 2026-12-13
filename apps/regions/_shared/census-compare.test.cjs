@@ -164,7 +164,7 @@ checks += 5;
   };
   const stores = { A: { geojson: { level: "A" } }, B: { geojson: { level: "B" } } };
   const box = {
-    map, RC: {}, censusState: { enabled: true, level: "A" },
+    map, censusConfig: {}, censusState: { enabled: true, level: "A" },
     CENSUS: { source: "census", fill: "census-fill", hatch: "census-hatch", firstHatch: "census-first", line: "census-line", hover: "census-hover" },
     censusActive: () => stores[box.censusState.level], censusLevelDef: () => ({ codeProp: "code" }), censusBeforeId: () => undefined,
     censusFillExpression: () => "#000", censusHatchOpacityExpression: () => 0, censusFirstHatchOpacity: () => 0,

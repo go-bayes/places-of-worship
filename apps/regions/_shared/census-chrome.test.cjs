@@ -79,6 +79,7 @@ function make({ mobile = false, loads = true } = {}) {
     // the shared one-sheet rule, checked in next-steps.test.cjs
     claimPanelSide: () => [], darkPanels: () => [], activePlacePopup: null,
     timeOpacityFactorNow: () => null,
+    censusFollower: null, censusConfig: { dataNoun: "Census" },
     RC: { dataNoun: "Census", datedPlaces: "x" },
     censusState: { enabled: false, level: "sa2", year: 2018, metric: "x" },
     censusToggle: toggle,

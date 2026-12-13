@@ -521,7 +521,7 @@ function interactiveMap(rendered, isMobile) {
     return runtime.slice(start, runtime.indexOf("\n});", start) + 4);
   };
   vm.runInContext([
-    "let activePlacePopup = null, activePlaceReviseArgs = null, placeHover = null, pinnedLabel = null;",
+    "const censusConfig = RC; let activePlacePopup = null, activePlaceReviseArgs = null, placeHover = null, pinnedLabel = null;",
     runtime.match(/^let placeCountryOverrides = .*;$/m)[0],
     runtime.match(/^const PLACE_COUNTRY_OVERRIDE_RULES = .*;$/m)[0],
     lift("async function loadPlaceCountryOverrides("),

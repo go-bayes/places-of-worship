@@ -39,7 +39,7 @@ function element(attrs = {}) {
   const button = element();
   button.kids[".census-switch-text"] = element();
   button.kids[".layer-check"] = element();
-  const ctx = { RC: { dataNoun: "Census" }, document: { getElementById: (id) => (id === "census-switch" ? button : null) }, censusLayerOff: () => false };
+  const ctx = { censusConfig: { dataNoun: "Census" }, document: { getElementById: (id) => (id === "census-switch" ? button : null) }, censusLayerOff: () => false };
   vm.runInNewContext(slice("function dataSourceNoun(", "\n{\n  const button"), ctx);
   ctx.syncCensusSwitch(false);
   assert.equal(button.kids[".census-switch-text"].textContent, "Census data");
@@ -70,7 +70,7 @@ checks += 1;
 // 2. the data maps pill's toggle: a check while on, none while off, one name
 {
   const offerGo = element();
-  const ctx = { RC: { countryCode: "nz", dataNoun: "Census" }, censusState: { enabled: true }, offerGo };
+  const ctx = { censusConfig: { countryCode: "nz", dataNoun: "Census" }, censusState: { enabled: true }, offerGo };
   vm.runInNewContext(slice("function dataSourceNoun(", "// the census switch names the layer") + slice("function renderOfferToggle() {", "function setOffer("), ctx);
   ctx.renderOfferToggle();
   assert.match(offerGo.innerHTML, /<span class="dm-check" aria-hidden="true">✓<\/span><span>NZ Data<\/span>/);

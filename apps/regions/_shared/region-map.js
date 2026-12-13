@@ -11,6 +11,7 @@
 // the whole country-specific surface: copy, camera, census levels, geocode
 // bias, cross-links. everything below reads this and the data products.
 const RC = window.REGION_CONFIG;
+let censusConfig = RC;
 // contribute routes (jb 2026-09-03): the portal and review links come from
 // the page's own wordmark config, so a page without a portal gets the osm
 // route alone; a github link, when present, stands in as "about the project"
@@ -18,7 +19,8 @@ const CONTRIBUTE_ROUTES = (() => {
   const links = RC.wordmarkLinks || [];
   const byId = (id) => links.find((link) => link && link.id === id) || null;
   return {
-    portal: byId("verification-link"),
+    // After a switch, route new submissions through the shared portal by country.
+    get portal() { return censusConfig === RC ? byId("verification-link") : null; },
     review: byId("review-link"),
     repo: links.find((link) => link && /github\.com/.test(String(link.href || ""))) || null,
     // the sources and credits page, when the page names one: the map's
@@ -2142,7 +2144,7 @@ async function loadPlaceCountryOverrides() {
 // revise-link country: the page's country, then an edition-specific override
 // or tile code supported by the portal, then the country under the point
 function countryForPlace(props, lat, lng) {
-  if (RC.countryCode) return { code: RC.countryCode };
+  if (censusConfig.countryCode) return { code: censusConfig.countryCode };
   const registry = window.POW_COUNTRY_REGISTRY?.countries || [];
   const override = placeCountryOverrides.get(props?.id);
   if (override && typeof props?.country_code === "string" && props.country_code === override.tileCountry &&
@@ -4422,7 +4424,7 @@ function addHomeShadeLayers(fadeIn = false) {
 let homeShadeExact = false;
 function applyHomeShade(doc) {
   if (!HANDOFF_HOME || !doc || !Array.isArray(doc.regions)) return;
-  const exact = homeShadeFeatures(doc.regions.find((r) => r.code === HANDOFF_HOME));
+  const exact = homeShadeFeatures(doc.regions.find((r) => r.code === censusCountry()));
   if (!exact) return;
   homeShadeExact = true;
   homeShadeData = exact;
@@ -4782,6 +4784,10 @@ syncCompassVisibility();
 // would. the blue dot survives; location is the user's own toggle.
 const cornerRefresh = document.getElementById("corner-refresh");
 function resetSite() {
+  censusFollower?.cancel();
+  if (censusConfig !== RC && homeLevels[RC.defaultLevel]?.geojson) {
+    displayCensus(RC, homeLevels[RC.defaultLevel], handoffRegions.find(r => r.code === HANDOFF_HOME));
+  }
   endNearMeRequest();
   setSummaryArea(null);
   clearPin();
@@ -6513,6 +6519,7 @@ function chooseSearchCandidate(option) {
   }
   if (option.kind === "country") {
     const [west, south, east, north] = option.bbox;
+    if (censusFollower) map.once("moveend", censusFollower.moved);
     // a country across the antimeridian is fitted on its own side
     map.fitBounds([[west, south], [west <= east ? east : east + 360, north]], { padding: chromePadding(), duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
     hideClickHint();
@@ -6521,6 +6528,7 @@ function chooseSearchCandidate(option) {
     return;
   }
   const [lon, lat] = option.coords;
+  if (censusFollower) map.once("moveend", censusFollower.moved);
   const bounds = searchFitBounds(option);
   // an area (a suburb, a town) names the summary and its pill until the map
   // is moved by hand; an address or a street clears an earlier name
@@ -9736,7 +9744,7 @@ function normaliseOverlayDomains(rc) {
     }
   };
 }
-const OVERLAY_DOMAINS = normaliseOverlayDomains(RC);
+let OVERLAY_DOMAINS = normaliseOverlayDomains(RC);
 // religion leads when present (it carries the place dots); otherwise the
 // config's first declared domain opens
 let activeDomainId = OVERLAY_DOMAINS.religion ? "religion" : Object.keys(OVERLAY_DOMAINS)[0];
@@ -9753,153 +9761,13 @@ let CENSUS_LEVELS = activeDomain().levels;
 // global map) forecloses every census entry point through this one
 // predicate; every live country page declares non-empty levels, so the
 // guards keyed on it are unreachable there
-const HAS_CENSUS = Boolean(CENSUS_LEVELS && Object.keys(CENSUS_LEVELS).length);
-// base metric definitions are shared across every country; a country whose
-// construct differs (for example, adherents reported by religious bodies
-// rather than a census self-identification question) overrides label/note
-// text per metric via RC.metricLabels, and can hide metrics that make no
-// sense for its construct via RC.metricsAvailable — the metric key, kind,
-// and value formatting never change, so existing countries are unaffected
-// when neither config field is present.
-// counts-only products (a source that publishes member counts but no area
-// denominator, for example Norway's SSB diocese series) opt in to the two
-// count metrics by listing religious_affiliation_count and, when the series
-// is annual, religious_affiliation_count_change in RC.metricsAvailable —
-// both are optIn, so a page that does not list them is byte-identical to
-// the pre-count runtime; the count change is a difference of counts and is
-// never labelled in percentage points
-const CENSUS_METRICS_BASE = {
-  religious_affiliation_percent: {
-    label: "Religious affiliation %",
-    kind: "seq",
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share of the stated religion-response denominator"
-  },
-  no_religion_percent: {
-    label: "No religion %",
-    kind: "seq",
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share of the stated religion-response denominator"
-  },
-  places_per_10000_residents: {
-    label: "Places per 10,000",
-    kind: "seq",
-    format: (v) => v.toFixed(1),
-    note: "current place counts repeated across census years"
-  },
-  place_density_per_sq_km: {
-    label: "Places per km²",
-    kind: "seq",
-    format: (v) => v.toFixed(2),
-    note: "current place counts repeated across census years"
-  },
-  religious_change: {
-    label: "Religious affiliation change",
-    kind: "div",
-    format: (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} pt`,
-    note: "percentage-point change since the previous census"
-  },
-  // denomination shares (opt-in: shown only for a country that lists them in
-  // metricsAvailable, so countries without a denomination breakdown are
-  // unaffected). Vanuatu carries all five back to the 1967 first census
-  customary_beliefs_percent: {
-    label: "Customary beliefs %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share reporting customary (kastom) beliefs"
-  },
-  presbyterian_percent: {
-    label: "Presbyterian %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with the Presbyterian Church"
-  },
-  anglican_percent: {
-    label: "Anglican %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with the Anglican Church"
-  },
-  catholic_percent: {
-    label: "Catholic %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with the Roman Catholic Church"
-  },
-  seventh_day_adventist_percent: {
-    label: "Seventh-day Adventist %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with the Seventh-day Adventist Church"
-  },
-  // Saint Vincent's division tables print eleven Christian-denomination
-  // share columns; the seven below join the opt-in family for them.
-  // Presbyterian/Congregational is the table's own combined category and
-  // stays distinct from the plain presbyterian_percent above
-  baptist_spiritual_percent: {
-    label: "Baptist (Spiritual) %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with the Baptist (Spiritual) denomination"
-  },
-  evangelical_percent: {
-    label: "Evangelical %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with Evangelical churches"
-  },
-  jehovahs_witness_percent: {
-    label: "Jehovah's Witness %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with Jehovah's Witnesses"
-  },
-  methodist_percent: {
-    label: "Methodist %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with the Methodist Church"
-  },
-  pentecostal_percent: {
-    label: "Pentecostal %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with Pentecostal churches"
-  },
-  presbyterian_congregational_percent: {
-    label: "Presbyterian/Congregational %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with Presbyterian or Congregational churches"
-  },
-  salvation_army_percent: {
-    label: "Salvation Army %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with the Salvation Army"
-  },
-  other_christian_percent: {
-    label: "Other Christian %", kind: "seq", optIn: true,
-    format: (v) => `${v.toFixed(1)}%`,
-    note: "share affiliated with other Christian denominations"
-  },
-  // count metrics (opt-in): for products whose source publishes counts with
-  // no area denominator, so no share metric would be honest. The count is
-  // the row's religious_affiliation_count; the change is a difference of
-  // counts between consecutive years in the series, never percentage points
-  religious_affiliation_count: {
-    label: "Membership (count)", kind: "seq", optIn: true,
-    format: (v) => Math.round(v).toLocaleString("en"),
-    note: "administrative membership count; the source publishes no area population denominator"
-  },
-  religious_affiliation_count_change: {
-    label: "Membership change (count)", kind: "div", optIn: true,
-    format: (v) => `${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("en")}`,
-    note: "change in the membership count since the previous year in the series"
-  },
-  // building-register count (opt-in): for products whose only indicator is a
-  // register of places (Bhutan's dzongkhag institutions), where mapping the
-  // count onto a membership field would misstate the construct. The value is
-  // the row's place_count as published; no denominator exists, so no share
-  place_count: {
-    label: "Places (count)", kind: "seq", optIn: true,
-    format: (v) => Math.round(v).toLocaleString("en"),
-    note: "register count of places; the source publishes no population denominator"
-  }
-};
+const HAS_CENSUS = Boolean(window.PowCensus && CENSUS_LEVELS && Object.keys(CENSUS_LEVELS).length);
+// the global map has no census and does not download the country module
+const CENSUS_METRICS_BASE = window.PowCensus?.metrics || {};
 // when a country sets metricsAvailable, its order also sets the dropdown
 // order (so a country can lead with its most informative metric); otherwise
 // the base order stands and opt-in metrics stay hidden
-function buildCensusMetrics() {
-  const domain = activeDomain();
+function buildCensusMetrics(domain = activeDomain()) {
   const allow = Array.isArray(domain.metricsAvailable) ? domain.metricsAvailable : null;
   const overrides = domain.metricLabels || {};
   const withOverride = (id) => {
@@ -10097,7 +9965,7 @@ function dataSourceNoun(lower = false) {
     pulotu = false;
   }
   if (pulotu) return "Pulotu";
-  const noun = RC.dataNoun || "Census";
+  const noun = censusConfig.dataNoun || "Census";
   return lower ? noun.toLowerCase() : noun;
 }
 // the census switch names the layer; while the layer is drawn the whole
@@ -10503,159 +10371,7 @@ async function loadCensusData(level) {
   return store.promise;
 }
 
-// @columnar-transport-begin
-// derived columnar transport for large area summaries (schemas/
-// area-summary-columns.v1.schema.json). a level opts in with summaryColumns in
-// its REGION_CONFIG; the governed product (def.summary) stays canonical and is
-// the fallback on any fetch, parse or shape failure, so a missing or damaged
-// transport degrades to today's behaviour. configuration, not country logic.
-// a deep copy of a value that came from JSON (primitives, arrays, plain objects)
-function cloneJsonValue(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) {
-    const copy = new Array(value.length);
-    for (let i = 0; i < value.length; i += 1) copy[i] = cloneJsonValue(value[i]);
-    return copy;
-  }
-  const copy = {};
-  for (const key of Object.keys(value)) copy[key] = cloneJsonValue(value[key]);
-  return copy;
-}
-
-const SHA256_PATTERN = /^[0-9a-f]{64}$/;
-const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-
-// the SHA-256 of fetched bytes as lower-case hex. needs a secure context
-// (crypto.subtle); where it is missing this throws and the loader falls back.
-async function sha256Hex(bytes) {
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-// validate the whole payload before any row is built, so a payload that is
-// damaged, from the wrong source or for the wrong product fails here (and
-// the loader falls back) rather than altering what the map shows.
-// expect: { sourceFile, sourceSha256, domain } from the level's configuration.
-function expandSummaryColumns(packed, expect = {}) {
-  if (!isPlainObject(packed) || packed.schema_version !== "area-summary-columns.v1") throw new Error("unsupported columnar schema_version");
-  const { n, keys, constants, encoded, columns, header } = packed;
-  if (typeof packed.source_file !== "string" || !packed.source_file) throw new Error("missing source_file");
-  if (typeof packed.source_sha256 !== "string" || !SHA256_PATTERN.test(packed.source_sha256)) throw new Error("missing or malformed source_sha256");
-  if (expect.sourceFile !== undefined && packed.source_file !== expect.sourceFile) throw new Error("source_file does not match the configured summary");
-  if (expect.sourceSha256 !== undefined && packed.source_sha256 !== expect.sourceSha256) throw new Error("source_sha256 does not match the pinned summary");
-  if (!Number.isInteger(n) || n < 1) throw new Error("malformed columnar summary: n");
-  if (!isPlainObject(header) || Object.hasOwn(header, "rows")) throw new Error("malformed columnar summary: header");
-  if (!isPlainObject(constants) || !isPlainObject(encoded) || !isPlainObject(columns)) throw new Error("malformed columnar summary: groups");
-  if (!Array.isArray(keys) || keys.length < 1) throw new Error("malformed columnar summary: keys");
-  const keySet = new Set();
-  for (const key of keys) {
-    if (typeof key !== "string" || !key || key === "__proto__") throw new Error("keys must be non-empty strings");
-    if (keySet.has(key)) throw new Error(`duplicate key ${key}`);
-    keySet.add(key);
-  }
-  // the three groups are disjoint and together are exactly the keys
-  let grouped = 0;
-  for (const group of [constants, encoded, columns]) {
-    for (const key of Object.keys(group)) {
-      if (!keySet.has(key)) throw new Error(`group key ${key} is not in keys`);
-      grouped += 1;
-    }
-  }
-  if (grouped !== keySet.size) throw new Error("keys, constants, encoded and columns disagree");
-  for (const key of keys) {
-    if (Number(Object.hasOwn(constants, key)) + Number(Object.hasOwn(encoded, key)) + Number(Object.hasOwn(columns, key)) !== 1) {
-      throw new Error(`key ${key} is not in exactly one group`);
-    }
-  }
-  // the runtime reads these two keys of every row, and a row is identified by
-  // the pair, so the pair must be present and unique
-  if (!keySet.has("area_code") || !keySet.has("year")) throw new Error("rows lack area_code or year");
-  if (expect.domain !== undefined && (header.domain || "religion") !== expect.domain) throw new Error("overlay domain mismatch");
-  const decoded = {};
-  for (const key of keys) {
-    if (Object.hasOwn(constants, key)) continue;
-    let column;
-    if (Object.hasOwn(encoded, key)) {
-      const entry = encoded[key];
-      if (!isPlainObject(entry) || !Array.isArray(entry.values) || !Array.isArray(entry.index) || entry.index.length !== n) throw new Error(`malformed encoded column ${key}`);
-      const { values, index } = entry;
-      column = index.map((position) => {
-        if (!Number.isInteger(position) || position < 0 || position >= values.length) throw new Error(`bad position in column ${key}`);
-        return values[position];
-      });
-    } else if (Array.isArray(columns[key]) && columns[key].length === n) {
-      column = columns[key];
-    } else {
-      throw new Error(`missing or short column ${key}`);
-    }
-    decoded[key] = column;
-  }
-  const code = (i) => (Object.hasOwn(constants, "area_code") ? constants.area_code : decoded.area_code[i]);
-  const year = (i) => (Object.hasOwn(constants, "year") ? constants.year : decoded.year[i]);
-  const seen = new Set();
-  for (let i = 0; i < n; i += 1) {
-    const id = `${code(i)}|${year(i)}`;
-    if (seen.has(id)) throw new Error(`duplicate area_code and year at row ${i}`);
-    seen.add(id);
-  }
-  // per key: a constant, or a decoded column. arrays and objects that come from
-  // a constant or a dictionary are shared by every row that holds them, so each
-  // row gets its own copy and no two rows alias one value
-  const nk = keys.length;
-  const isConstant = keys.map((key) => Object.hasOwn(constants, key));
-  const source = keys.map((key, k) => (isConstant[k] ? constants[key] : decoded[key]));
-  const copies = keys.map((key, k) => isConstant[k] || Object.hasOwn(encoded, key));
-  const rows = new Array(n);
-  for (let i = 0; i < n; i += 1) {
-    const row = {};
-    for (let k = 0; k < nk; k += 1) {
-      const value = isConstant[k] ? source[k] : source[k][i];
-      row[keys[k]] = copies[k] ? cloneJsonValue(value) : value;
-    }
-    rows[i] = row;
-  }
-  return { ...header, rows };
-}
-
-// the summary for one level: the columnar transport when the level opts in,
-// pins both SHA-256 values, and the fetched bytes verify; otherwise the
-// governed product. every transport failure (fetch, hash, parse, shape,
-// source, domain) takes the fallback. throws only when the governed product
-// itself cannot be read. expect.domain is the overlay domain the level loads
-// into.
-async function fetchColumnarSummary(def, fetchImpl, expect) {
-  const pinned = def.summaryColumnsSha256;
-  const source = def.summarySha256;
-  if (!SHA256_PATTERN.test(pinned || "") || !SHA256_PATTERN.test(source || "")) throw new Error("columnar summary is not pinned");
-  const res = await fetchImpl(def.summaryColumns);
-  if (!res.ok) return { unavailable: res.status };
-  const bytes = await res.arrayBuffer();
-  if (await sha256Hex(bytes) !== pinned) throw new Error("columnar summary does not match its pinned SHA-256");
-  const packed = JSON.parse(new TextDecoder("utf-8").decode(bytes));
-  return {
-    summary: expandSummaryColumns(packed, {
-      sourceFile: def.summary.split("/").pop(),
-      sourceSha256: source,
-      domain: expect.domain
-    })
-  };
-}
-
-async function fetchCensusSummary(def, fetchImpl = fetch, expect = {}) {
-  if (def.summaryColumns) {
-    try {
-      const out = await fetchColumnarSummary(def, fetchImpl, expect);
-      if (out.summary) return out.summary;
-      console.warn(`columnar summary unavailable (${out.unavailable}); using ${def.summary}`);
-    } catch (err) {
-      console.warn(`columnar summary unreadable (${err && err.message}); using ${def.summary}`);
-    }
-  }
-  const res = await fetchImpl(def.summary);
-  if (!res.ok) throw new Error("census fetch failed");
-  return res.json();
-}
-// @columnar-transport-end
+const fetchCensusSummary = window.PowCensus?.fetchCensusSummary;
 
 // resolves once the first place dots have drawn (or the map is idle, or after
 // a few seconds at most): the census boundaries are read and indexed after
@@ -10693,14 +10409,15 @@ function afterPlacesDrawn(timeoutMs = 6000) {
   });
   return placesDrawnPromise;
 }
-async function loadCensusDataInto(store, def) {
+async function loadCensusDataInto(store, def, pending = null) {
   // the message stays while the boundaries load and goes when they land
-  const loadingMessage = `Loading ${(RC.dataNoun || "Census").toLowerCase()} boundaries…`;
-  showClickHint(loadingMessage, { sticky: true });
+  const loadingMessage = `Loading ${(censusConfig.dataNoun || "Census").toLowerCase()} boundaries…`;
+  if (!pending) showClickHint(loadingMessage, { sticky: true });
+  const request = pending ? url => fetch(url, { signal: pending.signal }) : fetch;
   try {
     const [boundariesRes, summary] = await Promise.all([
-      fetch(def.boundaries),
-      fetchCensusSummary(def, fetch, { domain: censusState.domain })
+      request(def.boundaries),
+      fetchCensusSummary(def, request, { domain: censusState.domain })
     ]);
     if (!boundariesRes.ok) throw new Error("census fetch failed");
     // the files are in hand; reading and indexing them waits for the places
@@ -10714,6 +10431,7 @@ async function loadCensusDataInto(store, def) {
       throw new Error("overlay domain mismatch");
     }
     store.geojson = await boundariesRes.json();
+    if (pending) window.PowCensus.validatePair(pending.config, def, summary, store.geojson);
     store.rows = summary.rows || [];
     // partial-layer declaration (ruled 2026-07-13): a level whose record is
     // partial — a unit or wave subset, a coarser or percentage-only grain, or
@@ -10742,13 +10460,13 @@ async function loadCensusDataInto(store, def) {
       store.universalFlagsByYear.set(year,
         computeUniversalFlags(store.rows.filter((r) => r.year === year)));
     }
-    computeCensusDomains(store);
+    if (!pending) computeCensusDomains(store);
   } catch (err) {
     store.geojson = null;
-    showClickHint(`${RC.dataNoun || "Census"} data failed to load`, { durationMs: 3200 });
+    if (!pending) showClickHint(`${censusConfig.dataNoun || "Census"} data failed to load`, { durationMs: 3200 });
   } finally {
     store.loading = false;
-    if (clickHint && clickHint.textContent === loadingMessage) hideClickHint();
+    if (!pending && clickHint && clickHint.textContent === loadingMessage) hideClickHint();
   }
   return store.geojson;
 }
@@ -10917,7 +10635,7 @@ function addCensusLayers() {
     map.addSource(CENSUS.source, {
       type: "geojson",
       data: store.geojson,
-      attribution: RC.censusSourceAttribution
+      attribution: censusConfig.censusSourceAttribution
     });
   }
   const codeProp = censusLevelDef().codeProp;
@@ -10929,7 +10647,7 @@ function addCensusLayers() {
     // fill opacity is configurable per country: archipelagos and other
     // small-landmass geographies need a lighter wash so island features
     // stay visible beneath the choropleth (jb 2026-07-09, bahamas)
-    paint: { "fill-color": censusFillExpression(), "fill-opacity": RC.censusFillOpacity ?? 0.55 }
+    paint: { "fill-color": censusFillExpression(), "fill-opacity": censusConfig.censusFillOpacity ?? 0.55 }
   }, beforeId);
   // partial layers carry the ruled diagonal hatch over the same ramp; the
   // layer only exists when the active level declares partiality, so every
@@ -10976,10 +10694,11 @@ function removeCensusLayers() {
   if (map.getSource(CENSUS.source)) map.removeSource(CENSUS.source);
 }
 
+let censusHoverPopup;
 function attachCensusHandlers() {
   if (censusHandlersAttached) return;
   censusHandlersAttached = true;
-  const censusHoverPopup = new maplibregl.Popup({
+  censusHoverPopup = new maplibregl.Popup({
     closeButton: false,
     closeOnClick: false,
     maxWidth: "280px",
@@ -11038,7 +10757,7 @@ function openCensusPopup(feature, lngLat, opts = {}) {
     return Number.isNaN(when.getTime()) ? "" : when.toLocaleDateString("en-NZ", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   };
   const placeSnapshotLabel = (row) => {
-    if (!RC.popupPlaceSnapshotNote || !Number.isFinite(row?.place_count)) return "";
+    if (!censusConfig.popupPlaceSnapshotNote || !Number.isFinite(row?.place_count)) return "";
     const basis = row.place_count_basis?.replace(/^current /i, "");
     const date = row.site_snapshot_date;
     const timestamp = date && `${date}T00:00:00Z`;
@@ -11089,8 +10808,8 @@ function openCensusPopup(feature, lngLat, opts = {}) {
     // a page whose product carries no OSM place layer overrides the pending
     // wording (a register product's empty area is absent-in-source, not
     // pending) and drops the OSM credit, which only backs placeInfo lines
-    const pendingNote = RC.pendingAreaNote ||
-      `Place density from OpenStreetMap. ${RC.dataNoun || "Census"} religious-affiliation data are pending for this area.`;
+    const pendingNote = censusConfig.pendingAreaNote ||
+      `Place density from OpenStreetMap. ${censusConfig.dataNoun || "Census"} religious-affiliation data are pending for this area.`;
     const snapshot = placeSnapshotLabel(row);
     const html =
       censusAreaHeaderHtml(name) +
@@ -11125,9 +10844,9 @@ function openCensusPopup(feature, lngLat, opts = {}) {
   const hasAffiliationPercent = "religious_affiliation_percent" in CENSUS_METRICS;
   // popup headers keep the original short words unless a country
   // explicitly overrides the metric labels (byte-identical NZ/VU popups)
-  const affiliationLabel = RC.metricLabels?.religious_affiliation_percent?.label || "Religious";
-  const noReligionLabel = RC.metricLabels?.no_religion_percent?.label || "No religion";
-  const countLabel = RC.metricLabels?.religious_affiliation_count?.label || "Membership (count)";
+  const affiliationLabel = censusConfig.metricLabels?.religious_affiliation_percent?.label || "Religious";
+  const noReligionLabel = censusConfig.metricLabels?.no_religion_percent?.label || "No religion";
+  const countLabel = censusConfig.metricLabels?.religious_affiliation_count?.label || "Membership (count)";
   const countDef = CENSUS_METRICS.religious_affiliation_count;
   // the place columns come from the area summary's OSM-derived counts; a
   // country that hides the place metrics (no extraction pass yet) drops
@@ -11191,8 +10910,8 @@ function openCensusPopup(feature, lngLat, opts = {}) {
   const placeTotalHtml = hasPlaces && placeRow && Number.isFinite(placeRow.place_count)
     ? censusPlaceTotalHtml(placeRow.place_count, placeRow.places_per_10000_residents, placeSnapshotDate(placeRow) || (PLACE_SNAPSHOT ? PLACE_SNAPSHOT.words : ""))
     : "";
-  const flagNote = anyFlagged && RC.censusFlagNote
-    ? `<div class="place-note">${RC.censusFlagNote}</div>`
+  const flagNote = anyFlagged && censusConfig.censusFlagNote
+    ? `<div class="place-note">${censusConfig.censusFlagNote}</div>`
     : "";
   // small-cell footnotes: rendered only when a marked row is present, so the
   // popup is byte-identical for every product that carries neither token
@@ -11231,7 +10950,7 @@ function openCensusPopup(feature, lngLat, opts = {}) {
   if (hasNoReligion) factMeasures.push({ label: noReligionLabel, key: "no_religion_percent" });
   if (showActive && activeIsShare) factMeasures.push({ label: activeDef.label, key: activeMetric });
   const factChange = pulotuState.active ? null : censusFactChange(store, code, factMeasures);
-  const factWords = censusChangeFactWords(factChange, (RC.dataNoun || "census").toLowerCase() === "census" ? "censuses" : "releases");
+  const factWords = censusChangeFactWords(factChange, (censusConfig.dataNoun || "census").toLowerCase() === "census" ? "censuses" : "releases");
   const factHtml = factWords
     ? `<div class="census-fact"><button type="button" class="counts-link census-fact-more" aria-expanded="false">Another fact</button><p class="census-fact-line" hidden>${escText(factWords)}</p></div>`
     : "";
@@ -11240,7 +10959,7 @@ function openCensusPopup(feature, lngLat, opts = {}) {
     `<div class="card-scroll">` +
     changeHtml +
     `<div class="census-table-wrap"><table class="census-table">` +
-    `<thead><tr><th>${RC.dataNoun || "Census"}</th>${showActive ? `<th>${activeDef.label}</th>` : ""}${hasCountMetric ? `<th>${countLabel}</th>` : ""}${hasAffiliationPercent ? `<th>${affiliationLabel}</th>` : ""}${hasNoReligion ? `<th>${noReligionLabel}</th>` : ""}</tr></thead>` +
+    `<thead><tr><th>${censusConfig.dataNoun || "Census"}</th>${showActive ? `<th>${activeDef.label}</th>` : ""}${hasCountMetric ? `<th>${countLabel}</th>` : ""}${hasAffiliationPercent ? `<th>${affiliationLabel}</th>` : ""}${hasNoReligion ? `<th>${noReligionLabel}</th>` : ""}</tr></thead>` +
     `<tbody>${rowsHtml}</tbody></table></div>` +
     placeTotalHtml +
     factHtml +
@@ -11249,7 +10968,7 @@ function openCensusPopup(feature, lngLat, opts = {}) {
     flagNote +
     smallCellNote +
     smallDenomNote +
-    `<div class="place-note">${RC.popupDenominatorNote || "Percentages use the stated religion-response denominator."}</div>` +
+    `<div class="place-note">${censusConfig.popupDenominatorNote || "Percentages use the stated religion-response denominator."}</div>` +
     `<div class="place-note">${levelDef.credit}${hasPlaces ? " · places © OpenStreetMap (ODbL)" : ""}</div>` +
     `</div>`;
   foldCensusOnPhone();
@@ -11399,7 +11118,7 @@ function censusChangeHtml(store, code) {
   }).join("");
   const title = change ? def.label : `${def.label}, change between censuses`;
   // a page whose censuses differ in what they counted says so beside the bars
-  const caveat = RC.censusChangeNote ? `<p class="census-change-note">${escText(RC.censusChangeNote)}</p>` : "";
+  const caveat = censusConfig.censusChangeNote ? `<p class="census-change-note">${escText(censusConfig.censusChangeNote)}</p>` : "";
   return `<div class="place-note">${escText(title)}</div><ul class="census-change">${items}</ul>${caveat}`;
 }
 
@@ -12095,7 +11814,7 @@ function renderPulotuLegend() {
     `<div class="census-legend-title">Pulotu cultures: ${escText(def.label)} (${tp.label})</div>` +
     rows + missingRow +
     `<div class="census-legend-note">${tp.note}</div>` +
-    `<div class="census-legend-note">Pulotu cultures are documented cultural reconstructions, not counts — the timeline steps through Pulotu's own three time points, never ${(RC.dataNoun || "census").toLowerCase()} years. © Pulotu (D-PLACE CLDF v1.3.1, CC BY 4.0)</div>`;
+    `<div class="census-legend-note">Pulotu cultures are documented cultural reconstructions, not counts — the timeline steps through Pulotu's own three time points, never ${(censusConfig.dataNoun || "census").toLowerCase()} years. © Pulotu (D-PLACE CLDF v1.3.1, CC BY 4.0)</div>`;
 }
 // the pulotu timeline replaces the census year slider wholesale: three
 // stops, worded not numbered, because the dataset's temporal model has
@@ -12581,7 +12300,7 @@ function renderCensusFold() {
   const frameEl = censusFold.querySelector(".census-fold-frame");
   const levelEl = censusFold.querySelector(".census-fold-level");
   if (!metricEl || !frameEl || !levelEl) return;
-  let metric = RC.dataNoun || "Census";
+  let metric = censusConfig.dataNoun || "Census";
   let year = "";
   let level = "";
   if (pulotuState.active) {
@@ -12628,7 +12347,7 @@ function updateDataPassport() {
   const store = censusActive();
   const meta = store && store.meta;
   if (!store || !store.geojson || !meta) { hideAll(); return; }
-  const providers = passportProviders(meta) || RC.dataNoun || "Census";
+  const providers = passportProviders(meta) || censusConfig.dataNoun || "Census";
   const level = censusLevelDef();
   const years = store.years || [];
   const waveText = years.length > 1
@@ -12670,10 +12389,10 @@ function renderEvidenceDrawer(meta) {
   const boundaryNote = b && (b.source_dataset_id || b.boundary_set_id)
     ? `<p class="evidence-note">Boundaries: ${escText(b.source_dataset_id || b.boundary_set_id)}${b.vintage ? ` (${escText(b.vintage)} vintage)` : ""}</p>`
     : "";
-  const flagNote = RC.censusFlagNote ? `<p class="evidence-note">${escText(RC.censusFlagNote)}</p>` : "";
+  const flagNote = censusConfig.censusFlagNote ? `<p class="evidence-note">${escText(censusConfig.censusFlagNote)}</p>` : "";
   // attribution is author-controlled html, same trust as the map credit line
-  const attribution = RC.censusSourceAttribution
-    ? `<p class="evidence-note">${RC.censusSourceAttribution}</p>`
+  const attribution = censusConfig.censusSourceAttribution
+    ? `<p class="evidence-note">${censusConfig.censusSourceAttribution}</p>`
     : "";
   evidence.hidden = false;
   body.innerHTML =
@@ -12717,7 +12436,7 @@ function updateCensusLegend() {
     censusLegend.hidden = false;
     scale.innerHTML =
       `<div class="census-legend-title">${censusLevelDef().label} boundaries</div>` +
-      `<div class="census-legend-note">${RC.dataNoun || "Census"} religious-affiliation data are pending. ` +
+      `<div class="census-legend-note">${censusConfig.dataNoun || "Census"} religious-affiliation data are pending. ` +
       `The areas are ready to receive it.</div>`;
     return;
   }
@@ -12887,8 +12606,8 @@ function syncCensusTimeSlider() {
   if (years.length < 2 || !hasAnyData) {
     const tickYears = hasAnyData ? years : (store.years || []);
     const note = hasAnyData
-      ? `single ${(RC.dataNoun || "census").toLowerCase()} year mapped so far`
-      : `${RC.dataNoun || "Census"} data for this level is pending — the year control activates when it arrives`;
+      ? `single ${(censusConfig.dataNoun || "census").toLowerCase()} year mapped so far`
+      : `${censusConfig.dataNoun || "Census"} data for this level is pending — the year control activates when it arrives`;
     timeEl.hidden = false;
     timeEl.innerHTML =
       (tickYears.length ? censusTicksMarkup(tickYears, timeEl) : "") +
@@ -12903,7 +12622,7 @@ function syncCensusTimeSlider() {
   timeEl.hidden = false;
   timeEl.innerHTML =
     `<div class="census-time-row">` +
-      `<input id="census-slider" class="census-slider" type="range" min="0" max="${years.length - 1}" step="1" value="${idx}" aria-label="${RC.dataNoun || "Census"} year" aria-valuetext="${escText(String(years[idx]))}">` +
+      `<input id="census-slider" class="census-slider" type="range" min="0" max="${years.length - 1}" step="1" value="${idx}" aria-label="${censusConfig.dataNoun || "Census"} year" aria-valuetext="${escText(String(years[idx]))}">` +
     `</div>` +
     censusTicksMarkup(years, timeEl);
   attachCensusTimeListeners();
@@ -12956,6 +12675,7 @@ async function setCensusEnabled(on) {
   // a censusless page has nothing to enable; returning before the state
   // write means the flag can never be left true with no store
   if (!HAS_CENSUS) return;
+  if (!on) censusFollower?.cancel();
   censusState.enabled = on;
   censusLayerSettled = true;
   syncCensusChrome();
@@ -13230,7 +12950,7 @@ if (censusDomainSelect && Object.keys(OVERLAY_DOMAINS).length > 1) {
 // layer; everywhere else the census is the sole source and the select
 // stays hidden
 if (censusSourceSelect && RC.pulotuCultures) {
-  for (const [value, label] of [["census", RC.dataNoun || "Census"], ["pulotu", "Pulotu cultures"]]) {
+  for (const [value, label] of [["census", censusConfig.dataNoun || "Census"], ["pulotu", "Pulotu cultures"]]) {
     const option = document.createElement("option");
     option.value = value;
     option.textContent = label;
@@ -13357,6 +13077,63 @@ map.on("zoomend", () => {
   ensureCustomLayers();
 });
 
+// The contributor context belongs to the page. Only the census travels.
+// Prepare the new pair separately. A late response cannot populate the
+// current level cache, even when the two countries use the same level id.
+const homeLevels = censusState.levels;
+let censusFollower;
+function followHeld() {
+  return !censusState.enabled || pulotuState.active || placesDotState.mode === "period" ||
+    activeDomainId !== "religion" || timeState.playing || compareState.a || mapTapChoosesArea() ||
+    pairOpen || pinCard || contributeIsOpen() || activePlacePopup || activePossiblePopup || handoffTapTarget || nearMeBusy || viewFromLocation ||
+    Object.values(censusState.levels).some(store => store.loading);
+}
+async function stageCensus(config, signal) {
+  const level = config.defaultLevel;
+  if (config === RC && homeLevels[level]?.geojson) return homeLevels[level];
+  const store = { loading: true };
+  const data = await loadCensusDataInto(store, config.censusLevels[level], { config, signal });
+  return data && store;
+}
+function displayCensus(config, store, target) {
+  const level = config.defaultLevel;
+  const previousYear = censusState.year;
+  const metrics = buildCensusMetrics(config);
+  const metric = Object.hasOwn(metrics, censusState.metric) ? censusState.metric : config.defaultMetric;
+  const year = store.years.reduce((a, b) => Math.abs(a - previousYear) <= Math.abs(b - previousYear) ? a : b);
+  const code = config.countryCode.toLowerCase();
+  const url = new URL(location.href);
+  url.pathname = new URL(REGIONS_BASE + code + "/", url).pathname;
+  // Keep the existing privacy-filtered camera and filters. Reload and
+  // sharing now open the country actually displayed without adding history.
+  history.replaceState(history.state, "", url);
+  censusYearRequestToken++;
+  censusYearMoved = null;
+  censusHoverPopup?.remove();
+  removeCensusLayers();
+  censusConfig = config;
+  document.title = config.title;
+  if (config !== RC) hideOnboard(true);
+  OVERLAY_DOMAINS = normaliseOverlayDomains(config);
+  CENSUS_LEVELS = config.censusLevels;
+  CENSUS_METRICS = metrics;
+  CENSUS_TIMELINE = config.timeline?.slice().sort((a, b) => a.year - b.year) || null;
+  censusState.levels = config === RC ? homeLevels : {};
+  censusState.levels[level] = store;
+  Object.assign(censusState, { metric, year, level });
+  computeCensusDomains(store);
+  window.PowCensus.syncControls(config, RC, level, censusLevelSelect);
+  populateMetricOptions();
+  syncCensusYearSelect();
+  syncCensusTimeSlider();
+  addCensusLayers();
+  applyCensusPaint();
+  applyHomeShade({ regions: [target] });
+  setOffer("toggle");
+  syncCensusChrome();
+  announce(target.name + " · " + censusState.year + " · " + censusLevelDef().label);
+}
+
 // ---- border handoff ------------------------------------------------------
 // moving from one country's data map to a neighbour's should not need the
 // hub (JW request, 2026-07-14). when the map centre leaves this country's
@@ -13376,6 +13153,7 @@ let offerSavedLabel = null;
 // map, which has no home — null switches the engine to global semantics
 // (hint state, zoom-driven refresh, deferred manifest fetch)
 const HANDOFF_HOME = RC.countryCode ? RC.countryCode.toLowerCase() : null;
+const censusCountry = () => censusConfig.countryCode?.toLowerCase();
 // legacy arrival marker from older handoff links; consumed and ignored
 const HANDOFF_ORIGIN_PARAM = "handoff-from";
 // offers need a country-scale view; below this zoom the centre names
@@ -13402,7 +13180,7 @@ const normaliseLng = window.RegionResolve.normaliseLng;
 function handoffNeighbourAt(lng, lat) {
   if (!handoffRegions) return null;
   // no homeCode on the global map: every data country resolves, none is home
-  return window.RegionResolve.resolveAt(handoffRegions, lng, lat, HANDOFF_HOME ? { homeCode: HANDOFF_HOME } : undefined);
+  return window.RegionResolve.resolveAt(handoffRegions, lng, lat, HANDOFF_HOME ? { homeCode: censusCountry() } : undefined);
 }
 
 // any country under a point for the contribute entry: the page manifest
@@ -13437,8 +13215,8 @@ function contributeDecision() {
     });
   }
   let country = null;
-  if (RC.countryCode) {
-    const code = String(RC.countryCode).toLowerCase();
+  if (censusConfig.countryCode) {
+    const code = censusCountry();
     const entry = handoffRegions ? handoffRegions.find((r) => r.code === code) : null;
     country = { code, name: entry ? entry.name : "" };
   } else if (map.getZoom() >= CONTRIBUTE_NAME_MIN_ZOOM) {
@@ -13492,18 +13270,26 @@ function renderOfferToggle() {
   const want = on ? "true" : "false";
   // the name follows the source on screen, so a source switch re-renders
   const noun = dataSourceNoun(true);
-  const label = `${RC.countryCode.toUpperCase()} Data: ${noun} data on the map`;
+  const label = `${censusConfig.countryCode.toUpperCase()} Data: ${noun} data on the map`;
   if (offerGo.getAttribute("aria-pressed") === want && offerGo.getAttribute("aria-label") === label && offerGo.querySelector(".dm-check")) return;
   // on: the whole zone lights in the action colour with a check before the
   // name; off: the quiet zone with no check. the name stays the same in both
   // states and the pressed state carries which
-  offerGo.innerHTML = `<span class="dm-check" aria-hidden="true"${on ? "" : " hidden"}>✓</span><span>${RC.countryCode.toUpperCase()} Data</span>`;
+  offerGo.innerHTML = `<span class="dm-check" aria-hidden="true"${on ? "" : " hidden"}>✓</span><span>${censusConfig.countryCode.toUpperCase()} Data</span>`;
   offerGo.setAttribute("aria-pressed", want);
   offerGo.setAttribute("aria-label", label);
 }
 
 function setOffer(mode, region) {
   if (!offerGo) return;
+  if (HANDOFF_HOME) {
+    const cell = offerShell.querySelector(".dm-cell-label");
+    const label = mode === "offer" ? region.code.toUpperCase() + " →" : censusConfig.countryCode + " Data";
+    if (cell && cell.textContent !== label) {
+      cell.textContent = label;
+      document.getElementById("datamaps-caret")?.setAttribute("aria-label", mode === "offer" ? region.name + " data and other countries" : "Search all country data maps");
+    }
+  }
   // the pulotu panel names the offer when its cultures are out of view
   if (typeof refreshPulotuForView === "function") setTimeout(refreshPulotuForView, 0);
   if (mode === offerMode) {
@@ -13554,7 +13340,7 @@ function setOffer(mode, region) {
     offerGo.setAttribute("href", handoffHref(region));
     offerGo.removeAttribute("role");
     offerGo.setAttribute("aria-label", `Open the ${region.name} data map`);
-    prefetchHandoffPage(region.code);
+    if (!HANDOFF_HOME || handoffTapTarget) prefetchHandoffPage(region.code);
   } else if (mode === "hint") {
     // global-only state: a data country sits under the centre but the
     // view is too far out for a direct offer; the hint promises data on
@@ -13748,7 +13534,7 @@ function judgeFix() {
   if (!handoffRegions || !latestFix) return;
   const lng = normaliseLng(latestFix.longitude);
   const lat = latestFix.latitude;
-  const home = handoffRegions.find((r) => r.code === HANDOFF_HOME);
+  const home = handoffRegions.find((r) => r.code === censusCountry());
   // home means on home land or over water inside the home rectangle —
   // the same nulls the handoff resolver treats as "not a neighbour"
   const abroad = Boolean(home) &&
@@ -13764,6 +13550,16 @@ geolocate.on("geolocate", (event) => {
 });
 
 if (offerGo && !RC.disableBorderHandoff) {
+  if (HANDOFF_HOME && HAS_CENSUS) {
+    censusFollower = window.PowCensus.follow({
+      map, home: RC, current: censusCountry, hold: followHeld,
+      regions: async () => (await readRegionManifest())?.regions,
+      offer: (target) => setOffer("offer", target),
+      stage: stageCensus, commit: displayCensus,
+      failed: (target) => showClickHint(target.name + " data unavailable")
+    });
+    geolocate.on("geolocate", censusFollower.cancel);
+  }
   const armOffers = () => {
     const regionsRead = HANDOFF_HOME
       ? readRegionManifest()
@@ -14023,6 +13819,7 @@ map.on("moveend", (event) => {
   if (byHand && pairHeldCurrent) hidePairExtents(false);
   if (byHand) {
     viewFromLocation = false;
+    censusFollower?.moved();
   } else if (userLocation || nearMeBusy || nearMeIntent) {
     // a move the page made while a location fix is held stays out of links
     viewFromLocation = true;

@@ -27,13 +27,14 @@ const eq = (a, b, message) => {
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 
 // load the transport block from the runtime source, with stubbed globals
-const begin = runtime.indexOf("// @columnar-transport-begin");
-const end = runtime.indexOf("// @columnar-transport-end");
+const transport = fs.readFileSync(path.join(__dirname, "census-country.js"), "utf8");
+const begin = transport.indexOf("// @columnar-transport-begin");
+const end = transport.indexOf("// @columnar-transport-end");
 ok(begin > 0 && end > begin, "the runtime marks its columnar transport block");
 const warnings = [];
 const sandbox = { console: { warn: (m) => warnings.push(m) }, crypto: crypto.webcrypto, TextDecoder, fetch: undefined };
 vm.createContext(sandbox);
-vm.runInContext(`${runtime.slice(begin, end)}\nthis.expandSummaryColumns = expandSummaryColumns; this.fetchCensusSummary = fetchCensusSummary;`, sandbox);
+vm.runInContext(`${transport.slice(begin, end)}\nthis.expandSummaryColumns = expandSummaryColumns; this.fetchCensusSummary = fetchCensusSummary;`, sandbox);
 const { expandSummaryColumns, fetchCensusSummary } = sandbox;
 
 // the popup reads the area-summary snapshot alongside its counts. use the
@@ -54,7 +55,7 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     getElement() { return { querySelector: () => null }; },
   };
   const context = {
-    RC: { popupPlaceSnapshotNote: true },
+    censusConfig: { popupPlaceSnapshotNote: true },
     CENSUS_METRICS: { religious_affiliation_percent: {}, places_per_10000_residents: {} },
     censusState: { year: 2023, metric: "religious_affiliation_percent" },
     censusLevelDef: () => ({ codeProp: "code", nameProp: "name", credit: "Stats NZ" }),
@@ -357,7 +358,7 @@ const fallsBack = async (name, table, def, why) => {
   }
   // the loader reads the summary only through the fallback-aware function,
   // which receives the overlay domain it must match
-  ok(/fetchCensusSummary\(def, fetch, \{ domain: censusState\.domain \}\)/.test(runtime) && !/fetch\(def\.summary\)/.test(runtime), "loadCensusDataInto goes through fetchCensusSummary with its domain");
+  ok(/fetchCensusSummary\(def, request, \{ domain: censusState\.domain \}\)/.test(runtime) && !/fetch\(def\.summary\)/.test(runtime), "loadCensusDataInto goes through fetchCensusSummary with its domain");
   ok(!/countryCode\s*(===|==)\s*["'](us|br|dk|mx|nz|au)["']/i.test(runtime.slice(begin, end)), "no country logic in the transport");
 
   console.log(`area-summary-columns: ${checks} checks passed`);

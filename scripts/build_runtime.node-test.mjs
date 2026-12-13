@@ -71,3 +71,33 @@ test("the committed minified files are current", () => {
     assert.equal(readFileSync(join(ROOT, path), "utf8"), text, `${path} is stale: run node scripts/build_runtime.mjs`);
   }
 });
+
+test("each destination has a matching census and boundary set, including partial maps", () => {
+  const read = name => readFileSync(join(ROOT, name), "utf8");
+  const context = createContext({ window: {} });
+  runInContext(read("apps/regions/_shared/census-country.js"), context);
+  const { validatePair, destination } = context.window.PowCensus;
+  const configs = JSON.parse(read("apps/shared/data/census-maps.json"));
+  assert.ok(configs.au && configs.vu);
+  for (const config of Object.values(configs)) {
+    const level = config.censusLevels[config.defaultLevel];
+    const data = path => JSON.parse(read(join("apps/regions/au", path)));
+    validatePair(config, level, data(level.summary), data(level.boundaries));
+  }
+  const level = configs.vu.censusLevels[configs.vu.defaultLevel];
+  const summary = { country_code: "VU", rows: [{ area_code: "1", year: 2020 }] };
+  const empty = { type: "FeatureCollection", features: [{ properties: { [level.codeProp]: "1" }, geometry: null }] };
+  assert.throws(() => validatePair(configs.vu, level, summary, empty), /no matching/);
+  assert.throws(() => validatePair(configs.au, level, summary, empty), /invalid census/);
+
+  const map = {
+    getContainer: () => ({ clientWidth: 360, clientHeight: 640 }),
+    getZoom: () => 6, unproject: ([lng, lat]) => ({ lng, lat })
+  };
+  const a = { code: "au", rings: [[]] }, b = { code: "vu", rings: [[]] };
+  const pick = resolveAt => destination(map, [a, b], "au", { normaliseLng: x => x, resolveAt });
+  assert.equal(pick(() => null), null);
+  assert.equal(pick((_, x) => x < 180 ? a : b), null);
+  assert.equal(pick((_, x, y) => x === 180 && y === 320 ? a : b), null);
+  assert.equal(pick((_, x) => x === 180 ? null : b), b);
+});

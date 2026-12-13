@@ -25,6 +25,8 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { mapPages, pageConfig } from "./build_boot_shell.mjs";
 import { transformSync } from "esbuild";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -104,9 +106,43 @@ export function bootHome(table, boot) {
   return transformSync(data + boot, { minify: true, format: "iife", charset: "utf8" }).code;
 }
 
+// Country pages own the definitions. Derive a passive, integrity-pinned
+// copy so a map can change census without evaluating another page's HTML.
+export function censusFiles() {
+  const entries = {};
+  const fields = ["countryCode", "title", "censusLevels", "defaultLevel", "defaultMetric", "defaultYear",
+    "timeline", "metricLabels", "metricsAvailable", "dataNoun", "popupDenominatorNote",
+    "popupPlaceSnapshotNote", "pendingAreaNote", "censusFlagNote", "censusChangeNote",
+    "censusFillOpacity", "censusSourceAttribution"];
+  for (const file of mapPages()) {
+    if (!file.startsWith("apps/regions/")) continue;
+    const rc = pageConfig(readFileSync(join(ROOT, file), "utf8"));
+    const code = rc.countryCode.toLowerCase();
+    if (file !== `apps/regions/${code}/index.html` || !/^[a-z]{2}$/.test(code) ||
+        rc.overlays || !rc.censusLevels?.[rc.defaultLevel]) throw new Error(`check census definition in ${file}`);
+    entries[code] = Object.fromEntries(fields.filter(k => k in rc).map(k => [k, rc[k]]));
+    for (const level of Object.values(rc.censusLevels)) {
+      for (const key of ["summary", "summaryColumns", "boundaries"]) {
+        if (!level[key]) continue;
+        if (!/^data\/[\w.-]+\.(?:geo)?json$/.test(level[key])) throw new Error(`unexpected path in ${file}: ${level[key]}`);
+        level[key] = `../${code}/${level[key]}`;
+      }
+    }
+  }
+  const json = JSON.stringify(entries, null, 2) + "\n";
+  const digest = createHash("sha256").update(json).digest("base64");
+  const source = readFileSync(join(ROOT, DIR, "census-country.js"), "utf8");
+  return {
+    "apps/shared/data/census-maps.json": json,
+    [`${DIR}/census-country.min.js`]: minify(source.replace("__CENSUS_INTEGRITY__", () => `sha256-${digest}`))
+      .replace("region-map.js by", "census-country.js by")
+  };
+}
+
 function main() {
   const check = process.argv.includes("--check");
   const files = outputs(readFileSync(join(ROOT, SOURCE), "utf8"));
+  Object.assign(files, censusFiles());
   files[BOOT_HOME] = bootHome(readFileSync(join(ROOT, "apps/shared/data/tz-home.js"), "utf8"), readFileSync(join(ROOT, "apps/shared/map-boot.js"), "utf8"));
   const stale = [];
   for (const [path, text] of Object.entries(files)) {

@@ -36,7 +36,7 @@ assert.equal(typeof normaliseLng, "function", "the resolver exports normaliseLng
 function load({ portal = null, rc = {}, region = null } = {}) {
   const sandbox = {
     URLSearchParams,
-    RC: rc,
+    RC: rc, censusConfig: rc,
     CONTRIBUTE_ROUTES: { portal },
     PORTAL_BASE: "../nz/",
     projectCountryCode: (code) => (code === "gb" ? "uk" : code),
@@ -71,6 +71,13 @@ const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
     "../nz/verification.html?country=nz&nominate=1&lat=-41.286500&lng=174.776200",
     "a query already on the portal href is kept and extended with &"
   );
+}
+
+// A new nomination follows the displayed country without rewriting the page config.
+{
+  const ctx = load({ rc: { countryCode: "au" } });
+  ctx.censusConfig = { countryCode: "VU" };
+  assert.match(nominate(ctx, "-17.74", "168.32"), /country=vu&nominate=1/);
 }
 
 // nominate link: a country page

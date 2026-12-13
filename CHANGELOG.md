@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-14
+
+- On country data maps, the census follows a settled view of another country. The map keeps your measure where available and shows the local year and geography. Clear **Follow map** in the census panel to stay with one country. On a phone, the Data button now shows when another country is available.
+
 ### 2026-12-13
 
 - The places summary has a close button that stays in view as you scroll. Signed-in visitors now start loading the overview in Backdrop while the map scripts download.

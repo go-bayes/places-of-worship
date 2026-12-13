@@ -294,6 +294,24 @@
       });
     }
 
+    // A prospective automatic switch owns its data requests. Reserve the
+    // compressed pair against the switcher's existing page budget before
+    // starting it early. Larger destinations wait for a settled view.
+    window.datamapsReserveCensus = async (code) => {
+      if (!prefetchReady || !connectionAllowsPrefetch()) return false;
+      if (code === currentCode) return true;
+      try {
+        const region = (await loadCatalogue()).find(item => item.code === code);
+        if (!region) return false;
+        const bytes = region.summary[3] + region.boundary[3];
+        if (!Number.isFinite(bytes) || bytes <= 0 || prefetchBytes + bytes > PREFETCH_LIMIT_BYTES) return false;
+        prefetchBytes += bytes;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     async function prefetchCountry(code, includeSummary, includeBoundary, includePage = true) {
       if (!connectionAllowsPrefetch() || code === currentCode) return;
       try {
@@ -655,7 +673,7 @@
         // the options themselves are not tab stops
         a.tabIndex = -1;
         a.href = c.href;
-        const here = c.dir === herePath;
+        const here = c.dir === normDir(window.location.pathname);
         if (here) a.setAttribute("aria-current", "page");
         const name = document.createElement("div");
         name.className = "dm-name";
