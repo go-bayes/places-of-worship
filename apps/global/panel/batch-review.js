@@ -376,11 +376,11 @@ function detailsList(rows) {
 export function streetViewUrl(loc) {
   return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${loc.latitude.toFixed(6)},${loc.longitude.toFixed(6)}`;
 }
-/** @param {Location} loc */
+/** @param {{latitude: number, longitude: number}} loc */
 function streetViewEmbedUrl(loc) {
   const key = typeof window !== "undefined" ? String(/** @type {any} */ (window).GOOGLE_MAPS_API_KEY || "") : "";
   if (!key) return "";
-  const params = new URLSearchParams({ key, location: `${loc.latitude.toFixed(6)},${loc.longitude.toFixed(6)}`, radius: "1120", source: "outdoor", heading: "0", pitch: "0" });
+  const params = new URLSearchParams({ key, location: `${loc.latitude.toFixed(6)},${loc.longitude.toFixed(6)}`, radius: "100", source: "outdoor", heading: "0", pitch: "0" });
   return `https://www.google.com/maps/embed/v1/streetview?${params.toString()}`;
 }
 /** @param {{ latitude: number, longitude: number }} loc */
@@ -456,7 +456,7 @@ export function cardHtml(card, at) {
   // Street View and Satellite where the map may show the point
   const hasEmbed = Boolean(map.tiles && card.location && streetViewEmbedUrl(card.location));
   const go = map.tiles && card.location
-    ? `<div class="br-go" id="br-go">${hasEmbed ? '<button type="button" class="br-action br-link" data-act="streetview-inline" aria-expanded="false">Show Street View</button>' : ""}<a class="br-action br-link" data-link="streetview" href="${esc(streetViewUrl(card.location))}" target="_blank" rel="noopener noreferrer">Street View <span class="link-dest">Google ↗</span></a>${at.satellite === null || at.satellite === undefined ? "" : `<button type="button" class="br-action br-link" data-act="satellite" aria-pressed="${at.satellite}">Satellite</button>`}</div>${hasEmbed ? '<div class="br-sv-host" id="br-sv-host" hidden></div>' : ""}`
+    ? `<div class="br-go" id="br-go">${hasEmbed ? '<button type="button" class="br-action br-link" data-act="streetview-inline" aria-expanded="false">Show Street View</button>' : ""}<a class="br-action br-link" data-link="streetview" href="${esc(streetViewUrl(card.location))}" target="_blank" rel="noopener noreferrer" aria-label="Open Street View in Google">${hasEmbed ? "" : "Street View "}<span class="link-dest">Google ↗</span></a>${at.satellite === null || at.satellite === undefined ? "" : `<button type="button" class="br-action br-link" data-act="satellite" aria-pressed="${at.satellite}">Satellite</button>`}</div>${hasEmbed ? '<div class="br-sv-host" id="br-sv-host" hidden></div>' : ""}`
     : "";
   const more = [
     whyCut ? `<section class="br-guide" id="br-why-full"><h4>Why, in full</h4>${list(why.map((w) => w.text))}</section>` : why.length > 2 ? `<section class="br-guide"><h4>Also why</h4>${list(why.slice(2).map((w) => w.text))}</section>` : "",
@@ -614,6 +614,8 @@ export async function openBatchReview(host) {
   /** @typedef {"batches" | "card" | "done" | "card-history" | "batch-history" | "signoff"} View */
   /** @type {View} */
   let view = "batches";
+  // A reviewer can leave the batch while a page of cards is in flight.
+  const batchVisible = () => view !== "batches";
   /** @type {Map<string, Card>} */
   const full = new Map();
   /** @type {Map<string, Promise<void>>} */
@@ -652,6 +654,7 @@ export async function openBatchReview(host) {
   const close = () => {
     if (closed) return;
     closed = true;
+    backdropSelect()?.removeEventListener("pow-style", syncSatellite);
     opening += 1;
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("keydown", onAnyKey, true);
@@ -831,7 +834,7 @@ export async function openBatchReview(host) {
       }
       if (closed || token !== opening || batch !== b) { done(); return; }
       const here = painted && cards[index] ? cards[index].ref : null;
-      const fresh = page.rows.map((r) => cardView(r, b));
+      const fresh = Array.from(page.rows, (r) => cardView(r, b));
       for (const c of fresh) if (c.full) full.set(c.ref, c);
       cards = cards.concat(fresh);
       // unsent writes of this batch keep their place: the card shows as decided
@@ -839,7 +842,7 @@ export async function openBatchReview(host) {
       cards = sortCards(cards);
       if (here) index = Math.max(0, cards.findIndex((c) => c.ref === here));
       // a page after the first: its located cards get their marks
-      if (painted && view !== "batches") drawMarks();
+      if (painted && batchVisible()) drawMarks();
       const last = page.next === null;
       if (!painted && (last || cards.some((c) => effectiveGroup(c) === "needs_you" && !c.later))) {
         painted = true;
@@ -987,6 +990,8 @@ export async function openBatchReview(host) {
     const topH = top ? Math.ceil(top.getBoundingClientRect().height) : 0;
     body.style.setProperty("--br-ask-h", `${boxH}px`);
     body.style.setProperty("--br-top-h", `${topH}px`);
+    // Leave the selected panorama in view. The guide follows it in the scroll.
+    if (body.querySelector("#br-sv-host:not([hidden])")) return;
     const view = body.getBoundingClientRect();
     const need = last.getBoundingClientRect().bottom + 4 - (view.bottom - boxH);
     if (need <= 0) return;
@@ -1027,7 +1032,15 @@ export async function openBatchReview(host) {
     sel.dispatchEvent(ev);
   }
   // whether Satellite is on (null when the site offers no satellite backdrop)
-  const satelliteState = () => (hasBackdrop("satellite") && host.map ? backdropSelect()?.value === "satellite" : null);
+  const satelliteState = () => {
+    const sel = backdropSelect();
+    if (!sel || !host.map || !hasBackdrop("satellite")) return null;
+    return (sel.value === "auto" ? sel.selectedOptions[0]?.dataset.style : sel.value) === "satellite";
+  };
+  function syncSatellite() {
+    body.querySelector('[data-act="satellite"]')?.setAttribute("aria-pressed", String(satelliteState() === true));
+  }
+  backdropSelect()?.addEventListener("pow-style", syncSatellite);
   function cameraPadding() {
     // Focus: the panel covers the map, so the map is centred plainly
     if (focus) return { top: 0, bottom: 0, left: 0, right: 0 };
@@ -1045,6 +1058,8 @@ export async function openBatchReview(host) {
     try {
       camera = { center: m.getCenter(), zoom: m.getZoom(), bearing: m.getBearing ? m.getBearing() : 0, pitch: m.getPitch ? m.getPitch() : 0, padding: m.getPadding ? m.getPadding() : undefined };
     } catch { camera = null; }
+    // On maps with automatic styles, the camera alone controls the switch.
+    if (hasBackdrop("auto")) return;
     // Satellite at card zoom, from the site's own backdrops, or the backdrop
     // the person chose in the menu while signed in (panel.js keeps that
     // choice). the switch to Satellite outlines the menu until it is first
@@ -1132,7 +1147,7 @@ export async function openBatchReview(host) {
         if (!want.length) return;
         want.forEach((r) => pointsTried.add(r));
         await ensureFull(want);
-        if (!closed && batch && batch.batch_id === id && view !== "batches") drawMarks();
+        if (!closed && batch && batch.batch_id === id && batchVisible()) drawMarks();
       }
     } finally {
       pointsFor = null;
@@ -1229,16 +1244,14 @@ export async function openBatchReview(host) {
       if (camera) m.jumpTo(camera);
     } catch {}
   }
-  // Satellite: the site's satellite backdrop on, or back to streets
-  // the person's own choice, as in the menu (which a phone does not show):
-  // panel.js keeps it on this device, so later cards and a reload open on
-  // it, and the menu's outline clears
+  // Satellite: the site's satellite backdrop on, or back to Toner where offered
+  // Treat a press as a manual choice for later cards and visits.
   function toggleSatellite() {
     const sel = backdropSelect();
-    const on = sel?.value === "satellite";
-    const want = on ? "streets" : "satellite";
+    const on = satelliteState() === true;
+    const want = on ? (hasBackdrop("toner") ? "toner" : "streets") : "satellite";
     if (!sel || !hasBackdrop(want)) return;
-    if (!on && backdropWas === null) backdropWas = sel.value;
+    if (!on && !hasBackdrop("auto") && backdropWas === null) backdropWas = sel.value;
     sel.value = want;
     sel.dispatchEvent(new Event("change", { bubbles: true }));
     sel.classList.remove("pow-backdrop-auto");
@@ -1443,6 +1456,8 @@ export async function openBatchReview(host) {
     drafts[ref] = s;
   }
 
+  // Keep a reviewer's choice when the same card is redrawn.
+  const hiddenPanoramas = new Set();
   /** @param {Card} card */
   function wireCard(card) {
     body.querySelectorAll("[data-answer]").forEach((b) => b.addEventListener("click", () => void answer(/** @type {any} */ (b.getAttribute("data-answer")), true)));
@@ -1450,15 +1465,23 @@ export async function openBatchReview(host) {
     body.querySelector('[data-act="save-fix"]')?.addEventListener("click", () => void answer("corrected", true));
     body.querySelector('[data-act="open-fix"]')?.addEventListener("click", () => openFix());
     body.querySelector('[data-act="satellite"]')?.addEventListener("click", () => toggleSatellite());
-    body.querySelector('[data-act="streetview-inline"]')?.addEventListener("click", (event) => {
-      const btn = /** @type {HTMLButtonElement} */ (event.currentTarget);
+    const btn = /** @type {HTMLButtonElement | null} */ (body.querySelector('[data-act="streetview-inline"]'));
+    function toggleStreetView() {
+      if (!btn) return;
       const svHost = /** @type {HTMLElement | null} */ (body.querySelector("#br-sv-host"));
       if (!svHost || !card.location) return;
       if (!svHost.hidden) {
         svHost.hidden = true;
-        svHost.textContent = "";
+        hiddenPanoramas.add(card.ref);
         btn.setAttribute("aria-expanded", "false");
         btn.textContent = "Show Street View";
+        return;
+      }
+      hiddenPanoramas.delete(card.ref);
+      if (svHost.firstChild) {
+        svHost.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+        btn.textContent = "Hide Street View";
         return;
       }
       const url = streetViewEmbedUrl(card.location);
@@ -1474,7 +1497,11 @@ export async function openBatchReview(host) {
       svHost.hidden = false;
       btn.setAttribute("aria-expanded", "true");
       btn.textContent = "Hide Street View";
-    });
+    }
+    btn?.addEventListener("click", toggleStreetView);
+    // Only a complete, selected preview card may start an embed. Never prefetch a panorama.
+    if (btn && card.full && batch?.review_location === "preview" && card.licence.status === "accepted" &&
+        card.tiles === "allowed" && mapState(card).tiles && !hiddenPanoramas.has(card.ref)) toggleStreetView();
     body.querySelector('[data-act="cancel-fix"]')?.addEventListener("click", () => { const f = /** @type {HTMLElement} */ (body.querySelector("#br-fix")); f.hidden = true; say("Correction cancelled; nothing was saved."); });
     body.querySelector("#br-details")?.addEventListener("toggle", (e) => { try { localStorage.setItem(DETAILS_KEY, /** @type {HTMLDetailsElement} */ (e.target).open ? "open" : "closed"); } catch {} });
     // typing is kept for the card while the reviewer moves about

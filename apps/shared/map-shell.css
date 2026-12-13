@@ -1202,3 +1202,114 @@ html .census-card-popup .maplibregl-popup-content,
 html #counts,
 html #census-panel,
 html #census-evidence-body { touch-action: pan-y pinch-zoom; }
+
+/* keep colour for the data on the world map */
+body.world-map .map-chrome, body.world-map .maplibregl-popup-content,
+body.world-map #map-tilt {
+  --surface: #111;
+  --surface-sheet: #111;
+  --surface-read: #111;
+  --chrome-face: #111;
+  --chrome-wash: #262626;
+  --chrome-line: #545454;
+  --ink: #fff;
+  --muted: #ccc;
+  --action: #666;
+  --link: #fff;
+  --caution: #fff;
+  --shadow-1: none;
+  --shadow-2: none;
+  --r-sm: 2px;
+  --r-md: 2px;
+  --r-lg: 2px;
+  --r-pill: 2px;
+  color-scheme: dark;
+}
+body.world-map #onboard {
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  box-shadow: none;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--chrome-line);
+  flex-direction: column;
+  gap: 0;
+}
+body.world-map .start-strip { display: flex; }
+body.world-map #start-menu, body.world-map #onboard #onboard-dismiss {
+  display: flex; justify-content: space-between; align-items: center;
+  margin: 0; gap: 12px; background: transparent; color: var(--ink); font: inherit;
+  font-size: var(--fs-chrome); font-weight: 600; min-width: 44px; height: 44px;
+  order: 0; border: 0; padding: 0 14px; cursor: pointer;
+}
+body.world-map #start-menu { flex: 1; }
+body.world-map #onboard #onboard-dismiss {
+  justify-content: center; font-size: var(--fs-chrome-xl); border-left: 1px solid var(--chrome-line);
+}
+body.world-map #onboard .onboard-actions,
+body.world-map #onboard .onboard-starts { display: grid; grid-template-columns: 1fr; gap: 0; margin: 0; }
+body.world-map #onboard .onboard-starts .onboard-start,
+body.world-map #onboard .onboard-about {
+  display: flex; align-items: center; justify-content: start; padding: 6px 14px; min-height: 44px;
+  text-align: left; font-size: var(--fs-chrome); color: var(--ink); background: transparent;
+  border: 0; border-top: 1px solid var(--chrome-line);
+}
+body.world-map #onboard :is(button,a):hover { background: var(--chrome-wash); }
+body.world-map #onboard :is(button,a):focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+body.world-map #contribute-panel #contribute-sign-in,
+body.world-map .maplibregl-popup-content .popup-actions a.popup-revise {
+  background: var(--ink); color: var(--surface); border-color: var(--ink);
+}
+body.world-map .local-guide summary { cursor: pointer; padding: 12px 0; }
+body.world-map .local-guide p { margin: 4px 0; }
+body.world-map #contribute-panel .local-guide details { background: transparent; border: 0; padding: 0; }
+body.world-map #contribute-panel .local-guide strong { color: var(--ink); }
+body.world-map #map-tilt {
+  position: absolute; z-index: 2; top: calc(var(--safe-top) + 62px); right: var(--safe-right);
+  width: 44px; height: 44px; border: 1px solid var(--chrome-line);
+  color: var(--ink); background: var(--surface); font: 600 14px var(--font);
+  cursor: pointer;
+}
+/* keep the native style selector and its saved-choice handler on small screens */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body.world-map #wordmark.shell-pill {
+    display: flex; position: absolute; top: calc(var(--safe-top) + 62px);
+    right: var(--safe-right); width: 44px; height: 44px; padding: 0;
+    background: #111; border: 1px solid var(--chrome-line); z-index: 2;
+  }
+  body.world-map #wordmark > :not(select) { display: none; }
+  body.world-map #wordmark > #basemapSelect {
+    display: block; width: 44px; min-width: 44px; height: 44px; padding: 0;
+    margin: -1px; font-size: 16px; border: 0; color: transparent;
+    appearance: none; -webkit-appearance: none;
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' stroke='white' stroke-width='1.6' fill='none'%3E%3Cpath d='M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'/%3E%3C/svg%3E") center no-repeat;
+  }
+  body.world-map #wordmark > #basemapSelect option { color: var(--ink); background: var(--surface); }
+  body.world-map #wordmark > #basemapSelect:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+  body.world-map #map-tilt { top: calc(var(--safe-top) + 105px); }
+  body.world-map:has(.place-card-popup, #contribute-panel:not([hidden]), #onboard.visible #start-choices:not([hidden])) #wordmark { visibility: hidden; }
+}
+body.world-map #map-tilt:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+body.world-map:has(.place-card-popup, #contribute-panel:not([hidden]), #onboard.visible #start-choices:not([hidden])) #map-tilt { visibility: hidden; }
+body.world-map .maplibregl-popup.place-card-popup .maplibregl-popup-content { background: var(--surface); box-shadow: none; border-radius: 2px; }
+body.world-map .maplibregl-popup-content :is(button, a) { border-radius: 2px; }
+body.world-map .place-card-popup .maplibregl-popup-content :is(.card-onward button, .card-streetview, .card-more > summary) {
+  background: none; border: 0; padding-left: 0;
+}
+body.world-map .place-card-popup .card-more { border-top: 1px solid var(--chrome-line); }
+body.world-map .place-card-popup .card-more-what { display: none; }
+body.world-map .place-card-popup .card-first-row .card-onward + button.card-streetview { border-left: 1px solid var(--chrome-line); padding-inline: 10px; }
+body.world-map .place-card-popup .maplibregl-popup-content :is(button, summary):hover { background: var(--chrome-wash); }
+body.world-map .selected-place-ring { box-shadow: 0 0 0 2px #111; }
+.maplibregl-popup-content button.card-streetview {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--chrome-wash);
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-md);
+  padding: 6px 10px;
+  min-height: 44px;
+}
+.maplibregl-popup-content button.card-streetview:focus-visible { outline: 2px solid var(--ink); }
+.maplibregl-popup-content .streetview.sv-compact { height: 200px; min-height: 200px; }

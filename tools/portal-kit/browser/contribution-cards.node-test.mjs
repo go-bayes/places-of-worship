@@ -153,7 +153,7 @@ test("the place card on a laptop: Street View first, in the card, with google's 
   await t.ctx.close();
 });
 
-test("the place card on a phone: Street View (google's page) beside the way on in the first row, Directions under More, no editor link", { skip }, async () => {
+test("the place card on a phone: Street View opens with the selected place and can be hidden, Directions under More, no editor link", { skip }, async () => {
   const t = await open(PHONE);
   await blockGoogle(t);
   // signed out: a signed-in phone folds the first row under "Place details"
@@ -163,9 +163,15 @@ test("the place card on a phone: Street View (google's page) beside the way on i
   const card = await openPlaceByName(t, CATHEDRAL.name);
   const row = card.locator(".card-first-row");
   await row.waitFor({ timeout: 10000 });
-  const sv = row.locator("a.card-streetview");
-  assert.equal((await sv.innerText()).replace(/\s+/g, " ").trim().startsWith("Street View"), true);
-  assert.match(await sv.getAttribute("href"), /google\.com\/maps\/@\?api=1&map_action=pano/);
+  const sv = row.locator("button.card-streetview");
+  const frame = card.locator(".streetview iframe");
+  await frame.waitFor();
+  assert.equal(await sv.getAttribute("aria-expanded"), "true");
+  assert.match(await card.locator(".sv-fallback a").getAttribute("href"), /google\.com\/maps\/@\?api=1&map_action=pano/);
+  await sv.tap();
+  assert.equal(await frame.isVisible(), false);
+  await sv.tap();
+  assert.equal(await frame.count(), 1);
   assert.equal(await row.locator('a[href*="/maps/dir/"]').count(), 0);
   assert.equal(await card.locator('details.card-more a[href*="/maps/dir/"]').count(), 1, "Directions is under More");
   assert.equal(await card.locator('a[href*="openstreetmap.org/edit"]').count(), 0);

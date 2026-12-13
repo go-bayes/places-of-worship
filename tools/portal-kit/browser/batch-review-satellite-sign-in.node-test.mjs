@@ -1,5 +1,5 @@
 // the backdrop at sign-in: anyone signed in (a contributor correcting a
-// record on the public map, a reviewer, the lead) opens the map on Satellite
+// record on the public map, a reviewer, the lead) opens at street zoom on Satellite
 // where the site offers it, unless a backdrop chosen while signed in is kept
 // on this device (s1). the choice is made before the map's first style, so
 // the places are never dropped: a place clicked as soon as it draws after
@@ -86,7 +86,7 @@ const settled = (page) => page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE
 const settledOut = (page) => page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && !document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
 const menu = (page) => page.evaluate(() => {
   const s = document.getElementById("basemapSelect");
-  return { value: s.value, outlined: s.classList.contains("pow-backdrop-auto"), outline: getComputedStyle(s).outlineStyle, options: [...s.options].map((o) => o.value), styles: window.__styles.slice(), lost: window.__placesLost };
+  return { value: s.value === "auto" ? s.selectedOptions[0].dataset.style : s.value, outlined: s.classList.contains("pow-backdrop-auto"), outline: getComputedStyle(s).outlineStyle, options: [...s.options].map((o) => o.value), styles: window.__styles.slice(), lost: window.__placesLost };
 });
 async function signOut(page) {
   await page.click("#contribute-toggle");
@@ -112,7 +112,7 @@ async function clickPlace(page, name = CATHEDRAL) {
 const onSatellite = (styles) => styles.length === 1 && /\(satellite\)/.test(styles[0]);
 
 for (const engine of ENGINES) {
-  test("s1 and s4 (" + engine + "): signed out and signed in the map keeps the site's default backdrop, on both global and country pages, and the card's editor opens", { skip: skip || absent(engine), timeout: 180000 }, async () => {
+  test("s1 and s4 (" + engine + "): street links use Satellite when signed in, on both global and country pages, and the card's editor opens", { skip: skip || absent(engine), timeout: 180000 }, async () => {
     const t = await context(engine);
     try {
       const { page } = t;
@@ -127,8 +127,8 @@ for (const engine of ENGINES) {
       await signInTo(page, "kit-ra");
       await settled(page);
       const ra = await menu(page);
-      assert.equal(ra.value, out.value, "signed in: keeps default backdrop");
-      assert.ok(ra.styles.length === 1 && !/\(satellite\)/.test(ra.styles[0]), "signed in: default style, not Satellite (" + ra.styles.join(", ") + ")");
+      assert.equal(ra.value, "satellite", "signed in at street zoom");
+      assert.ok(onSatellite(ra.styles), "one opening style at street zoom");
       await clickPlace(page);
       const suggest = page.locator('.place-card-popup button[data-act="suggest"]');
       if (await suggest.isVisible().catch(() => false)) await suggest.click();
@@ -138,7 +138,7 @@ for (const engine of ENGINES) {
       await signInTo(page, "kit-lead", COUNTRY_AT);
       await settled(page);
       const lead = await menu(page);
-      assert.notEqual(lead.value, "satellite", "a country page keeps default backdrop too");
+      assert.equal(lead.value, "satellite", "country street link");
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
@@ -169,7 +169,7 @@ for (const engine of ENGINES) {
       const site = (await menu(page)).value;
       await signInTo(page, "kit-ra");
       await settled(page);
-      assert.equal((await menu(page)).value, site);
+      assert.equal((await menu(page)).value, "satellite");
       await page.selectOption("#basemapSelect", "streets");
       const chosen = await menu(page);
       assert.equal(chosen.value, "streets");

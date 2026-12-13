@@ -659,7 +659,7 @@ async function mapPage(engine, size = LAPTOP) {
   page.on("pageerror", (e) => errors.push(String(e)));
   return { ctx, page, errors };
 }
-const MAP_AT = "/apps/global/#map=16/-41.2780/174.7790";
+const MAP_AT = "/apps/global/#map=12/-41.2780/174.7790";
 async function signIn(page) {
   await page.goto(SITE + "/apps/global/sign-in.html?return=" + encodeURIComponent(SITE + MAP_AT));
   await page.click('button[data-subject="kit-lead"]');
@@ -668,7 +668,7 @@ async function signIn(page) {
   const note = page.locator("#onboard-dismiss");
   if (await note.isVisible().catch(() => false)) await note.click();
 }
-const menu = (page) => page.evaluate(() => { const s = document.getElementById("basemapSelect"); return { value: s.value, outlined: s.classList.contains("pow-backdrop-auto"), outline: getComputedStyle(s).outlineStyle, options: [...s.options].map((o) => o.value) }; });
+const menu = (page) => page.evaluate(() => { const s = document.getElementById("basemapSelect"); return { value: s.value === "auto" ? s.selectedOptions[0].dataset.style : s.value, outlined: s.classList.contains("pow-backdrop-auto"), outline: getComputedStyle(s).outlineStyle, options: [...s.options].map((o) => o.value) }; });
 async function openCard(page, size = LAPTOP) {
   const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
   const located = new Set(fixture.batches.flatMap((b) => b.cards).filter((c) => c.card && c.card.location && c.card.tiles === "allowed" && !(c.flags || []).length).map((c) => c.candidate_ref));
@@ -687,7 +687,7 @@ async function openCard(page, size = LAPTOP) {
 }
 
 for (const engine of ENGINES) {
-  test("e9 (" + engine + "): signed out and signed in the map keeps the site's default backdrop; batch review's first located card switches to Satellite with the card's Satellite pressed; signing out returns the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+  test("e9 (" + engine + "): contributors start on Toner; batch review's first located card switches to Satellite with the card's Satellite pressed; signing out returns the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
     const t = await mapPage(engine);
     try {
       const { page } = t;
@@ -700,7 +700,7 @@ for (const engine of ENGINES) {
       await signIn(page);
       await page.waitForTimeout(800);
       const signed = await menu(page);
-      assert.equal(signed.value, out.value, "a signed-in page keeps the site's default map instead of forcing Satellite");
+      assert.equal(signed.value, "toner", "a signed-in area view uses Toner");
       // a card at street zoom in batch review switches to Satellite
       const tiles = [];
       const count = (r) => { if (isMaptilerUrl(r.url()) && /\/tiles\//.test(r.url())) tiles.push(r.url().split("?")[0]); };
@@ -732,8 +732,8 @@ for (const engine of ENGINES) {
       const { page } = t;
       await signIn(page);
       await openCard(page);
-      await page.waitForFunction(() => document.getElementById("basemapSelect").value === "satellite", null, { timeout: 10000 });
-      assert.equal((await menu(page)).outlined, true);
+      await page.waitForFunction(() => document.getElementById("basemapSelect").selectedOptions[0]?.dataset.style === "satellite", null, { timeout: 10000 });
+      assert.equal((await menu(page)).outlined, false);
       await page.selectOption("#basemapSelect", "streets");
       const chosen = await menu(page);
       assert.equal(chosen.value, "streets");
@@ -762,26 +762,26 @@ for (const engine of ENGINES) {
       const { page } = t;
       await signIn(page);
       await openCard(page, PHONE);
-      await page.waitForFunction(() => document.getElementById("basemapSelect").value === "satellite", null, { timeout: 10000 });
-      assert.equal((await menu(page)).outlined, true);
+      await page.waitForFunction(() => document.getElementById("basemapSelect").selectedOptions[0]?.dataset.style === "satellite", null, { timeout: 10000 });
+      assert.equal((await menu(page)).outlined, false);
       const button = page.locator('[data-act="satellite"]');
       assert.equal(await button.getAttribute("aria-pressed"), "true");
       await button.click();
       const off = await menu(page);
-      assert.equal(off.value, "streets", "the button leaves Satellite");
+      assert.equal(off.value, "toner", "the button leaves Satellite");
       assert.equal(off.outlined, false, "the outline clears");
       assert.equal(await button.getAttribute("aria-pressed"), "false");
-      assert.equal(await page.evaluate((k) => localStorage.getItem(k), BACKDROP_KEYS[0]), "streets", "the choice is kept on this device");
+      assert.equal(await page.evaluate((k) => localStorage.getItem(k), BACKDROP_KEYS[0]), "toner", "the choice is kept on this device");
       await page.locator("#br-card-title").focus();
       await page.keyboard.press("j");
       await page.waitForTimeout(600);
-      assert.equal((await menu(page)).value, "streets", "the next card stays off Satellite");
+      assert.equal((await menu(page)).value, "toner", "the next card stays off Satellite");
       await page.click('.br-head [data-act="close"]');
-      assert.equal((await menu(page)).value, "streets", "closing the panel keeps the choice");
+      assert.equal((await menu(page)).value, "toner", "closing the panel keeps the choice");
       await page.reload();
       await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
       await openCard(page, PHONE);
-      assert.equal((await menu(page)).value, "streets", "after a reload a card opens off Satellite");
+      assert.equal((await menu(page)).value, "toner", "after a reload a card opens off Satellite");
       assert.equal((await menu(page)).outlined, false);
       assert.equal(await page.locator('[data-act="satellite"]').getAttribute("aria-pressed"), "false");
       assert.deepEqual(t.errors, []);

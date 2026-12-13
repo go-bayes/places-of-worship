@@ -154,6 +154,11 @@ function load(extra = {}) {
   assert.match(phoneRow, /<div class="card-first-row"><nav><\/nav><a class="card-directions card-streetview" href="https:\/\/www\.google\.com\/maps\/@\?api=1&amp;map_action=pano[^"]*"[^>]*>Street View</, "a phone's first row: Street View (google's page) beside the way on");
   assert.match(phoneRow, /<details class="card-more">[^]*>Directions<span class="link-dest">/, "a phone's Directions is under More");
   assert.doesNotMatch(phoneRow.split('<details class="card-more">')[0], /maps\/dir\//, "and not in the first row");
+  const inline = phone.placeCardHtml(props, [174.7, -41.3], { compact: true, streetViewPanel: "pano-2" });
+  assert.match(inline, /aria-controls="pano-2"/);
+  assert.match(inline, /class="streetview sv-compact" id="pano-2" hidden/);
+  assert.equal((inline.match(/id="pano-2"/g) || []).length, 1);
+  checks += 3;
   const sideways = load({ IS_MOBILE: false, matchMedia: (q) => ({ matches: q === "(hover: none)" }) });
   assert.doesNotMatch(sideways.placeCardHtml(props, [174.7, -41.3], { name: "St Mary" }), /Edit in OSM/, "a phone on its side gets no editor link either");
   assert.doesNotMatch(runtime.slice(runtime.indexOf("function contributeOsmRouteMarkup"), runtime.indexOf("let contributeOpener")), /openstreetmap\.org\/edit|Edit OpenStreetMap/, "the contribute panel's route views openstreetmap and never opens its editor");

@@ -27,7 +27,7 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261212a";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261212a";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261213f";
 // the backdrop a signed-in person chose in the menu, and whether the menu has
 // been opened since batch review's switch to Satellite (both kept on this device)
 export const BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
@@ -661,17 +661,11 @@ export async function start(host) {
   document.body.classList.add("pow-signed-in");
   document.body.dataset.powRoles = session.roles.join(" ");
 
-  // the backdrop a signed-in person chooses in the menu is kept on this
-  // device. a signed-in page opens on it, or on Satellite while there is
-  // none (region-map.js chooses before the map's first style, so signing in,
-  // which returns to a fresh page, never reloads the style under the places);
-  // batch review opens its cards on it too. from that switch to Satellite the
-  // menu is outlined in the action blue until it is first opened or changed,
-  // so the way to another backdrop shows. signing out reloads the page, which
-  // opens on the site's default
+  // The map owns automatic and fixed styles. Older maps without the
+  // automatic option still rely on the panel to remember a manual change.
   {
     const sel = document.getElementById("basemapSelect");
-    if (sel instanceof HTMLSelectElement) {
+    if (sel instanceof HTMLSelectElement && !sel.querySelector('option[value="auto"]')) {
       sel.addEventListener("change", (event) => {
         if (/** @type {any} */ (event).powAuto || !BOUND) return;
         try { localStorage.setItem(BACKDROP_CHOICE_KEY, sel.value); } catch {}

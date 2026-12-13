@@ -29,7 +29,9 @@ window.POW_TZ_HOME = {"zones":{"Africa/Abidjan":"ci","Africa/Accra":"gh","Africa
   var MIN_ZOOM = { phone: 3.0, desktop: 1.5 };
 
   function styleUrl(key) {
-    return "https://api.maptiler.com/maps/backdrop/style.json?key=" + encodeURIComponent(key);
+    var choice = w.REGION_CONFIG && w.REGION_CONFIG.defaultBasemap;
+    var style = choice === "satellite" || choice === "toner" ? choice : "backdrop";
+    return "https://api.maptiler.com/maps/" + style + "/style.json?key=" + encodeURIComponent(key);
   }
 
   // "#map=zoom/lat/lng[/bearing/pitch]" as the runtime reads it, or null
@@ -67,7 +69,7 @@ window.POW_TZ_HOME = {"zones":{"Africa/Abidjan":"ci","Africa/Accra":"gh","Africa
     var camera = cameraFromHash(hashParam(hash, "map")) || homeCamera(rc, table, zone, forced) ||
       (rc && rc.center ? { center: rc.center, zoom: rc.initialZoom } : null);
     if (!camera || !isFinite(camera.zoom)) return null;
-    var least = phone ? MIN_ZOOM.phone : MIN_ZOOM.desktop;
+    var least = rc && rc.homeView === "world" ? 0 : phone ? MIN_ZOOM.phone : MIN_ZOOM.desktop;
     return { center: camera.center, zoom: Math.min(18, Math.max(least, camera.zoom)) };
   }
 
@@ -145,7 +147,13 @@ window.POW_TZ_HOME = {"zones":{"Africa/Abidjan":"ci","Africa/Accra":"gh","Africa
     });
   };
 
-  if (key) {
+  // The runtime resolves the account's choice and zoom before requesting a
+  // style. Avoid fetching the public style speculatively on the same visit.
+  var savedSession = false;
+  try {
+    savedSession = Boolean(w.localStorage.getItem("powConvexAuth:v1") || w.localStorage.getItem("powConvexAuth:preview:v1"));
+  } catch (err) {}
+  if (key && !savedSession) {
     var lists = [];
     boot.style = json(styleUrl(key)).then(function (style) {
       if (!style || !style.sources) return null;

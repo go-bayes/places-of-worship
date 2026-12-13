@@ -29,6 +29,23 @@ vm.runInContext(["MIXED_CITIES", "SHAPE_MIN_ZOOM"].map(constant).join("") +
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
 
+const boot = fs.readFileSync(path.join(__dirname, "..", "..", "shared", "map-boot.js"), "utf8");
+for (const [rc, expected] of [[{}, "backdrop"], [{defaultBasemap:"toner"}, "toner"]]) {
+  const window = { REGION_CONFIG: rc };
+  vm.runInNewContext(boot, {window});
+  assert.equal(window.PowBoot.styleUrl("test"), "https://api.maptiler.com/maps/" + expected + "/style.json?key=test");
+  assert.equal(vm.runInNewContext(constant("DEFAULT_BASEMAP_ID") + "DEFAULT_BASEMAP_ID", {RC:rc}), expected);
+  checks += 2;
+}
+for (const boot of [true, false]) {
+  const rc = { onboarding: { title: "Explore", compact: true } };
+  const markup = vm.runInNewContext(lift("onboardCopy") + lift("onboardCardMarkup") + "onboardCardMarkup(rc, {boot})", {rc, boot});
+  assert.match(markup, /aria-expanded="false" aria-controls="start-choices"/);
+  assert.match(markup, /id="start-choices" hidden/);
+  assert.doesNotMatch(markup, /onboard-body/);
+  checks += 3;
+}
+
 // the census card's "Another fact": the largest change between two censuses
 // in a row, with its years
 const change = call("largestCensusChange", [
@@ -59,14 +76,14 @@ assert.equal(call("censusNumber", null), null);
 assert.equal(call("censusNumber", 0), 0, "a real zero stays zero");
 checks += 11;
 
-// "Somewhere mixed": the first of the mixed cities the page offers, not a
+// "Visit a city": the first of the mixed cities the page offers, not a
 // start already offered
 const presets = [{ label: "Wellington", coords: [174.78, -41.29] }, { label: "London", coords: [-0.13, 51.5] }, { label: "Singapore", coords: [103.8, 1.35] }];
 assert.equal(call("mixedCity", presets).label, "Singapore");
 assert.equal(call("mixedCity", presets, [{ label: "Singapore" }]).label, "London");
 assert.equal(call("mixedCity", [{ label: "Wellington", coords: [174.78, -41.29] }]), null);
-assert.match(source, /label: "Somewhere mixed", title: /);
-assert.match(lift("showPairCities"), /go\.textContent = "Somewhere mixed";/);
+assert.match(source, /label: `Visit \$\{mixed\.label\}`, title: /);
+assert.match(lift("showPairCities"), /go\.textContent = `Visit \$\{mixed\.label\}`;/);
 checks += 5;
 
 // the one-time note on shapes: shown once the shapes show, never again, and

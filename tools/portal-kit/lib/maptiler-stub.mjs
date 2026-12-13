@@ -129,9 +129,13 @@ const original = (proto, name) => originals.get(proto)?.[name] || proto[name];
 
 // the stand-in as a context's first route (so every later route is tried
 // before it, and falls back to it for a maptiler request)
+// A selected point can open a panorama even in a test using a raw context.
+const panorama = (url) => url.hostname === "www.google.com" && url.pathname === "/maps/embed/v1/streetview";
+const offlineView = (route) => route.fulfill({ contentType: "text/html", body: "Street View (local test)" });
 export async function installMaptilerStub(context) {
   const proto = Object.getPrototypeOf(context);
   patchRoutes(proto);
+  await original(proto, "route").call(context, panorama, offlineView);
   await original(proto, "route").call(context, MAPTILER, answer);
   return context;
 }
@@ -165,6 +169,7 @@ function patchRoutes(proto, { context = true } = {}) {
     // clearing a context's routes puts the stand-in back
     proto.unrouteAll = async function (options) {
       await saved.unrouteAll.call(this, options);
+      await saved.route.call(this, panorama, offlineView);
       await saved.route.call(this, MAPTILER, answer);
     };
   }

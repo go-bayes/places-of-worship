@@ -1,17 +1,17 @@
 {
-  "sw_version": "20261214zm",
+  "sw_version": "20261214zu",
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
-        "20261212b"
+        "20261213a"
       ],
-      "sha256": "e5152cfac84f4203e079fa249ffaf7a1bc04709a79e996732d3d90de6eb26d67"
+      "sha256": "8862576172895fead12064fe2045e9e439bbe36d89f3456d7c3972e84fcb2247"
     },
     "apps/global/panel/batch-review.js": {
       "stamps": [
-        "20261212a"
+        "20261213f"
       ],
-      "sha256": "0c9eff9a54a0949676bf85f6e94f17ff872423481ed0ed538fdf4855ec2ebe0b"
+      "sha256": "7c20bd351bb0ee5621e086434b74c6ad4d22017046d06faf92877ccfe9343b65"
     },
     "apps/global/panel/contributions.js": {
       "stamps": [
@@ -33,9 +33,9 @@
     },
     "apps/global/panel/panel.js": {
       "stamps": [
-        "20261212d"
+        "20261213j"
       ],
-      "sha256": "be30024f3922a7dde266821ca4f73790a41a85a24988ac8827de7d6165ddf215"
+      "sha256": "617a66e50140fffd6d2f3d2bceb9690623be6fa897af044dce6c92d643d6f5d7"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
@@ -87,9 +87,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261214zm"
+        "20261214zu"
       ],
-      "sha256": "4ac69b6f4e29341a5875e1473e314c83f8e11bae94563fdecf5e69e5d5274d1a"
+      "sha256": "ea1f8f19084f1e7fe6d8451a86b0a473d5d9eff956ffa08544a7dac89fff6539"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [
@@ -291,21 +291,21 @@
     },
     "apps/shared/map-boot-home.js": {
       "stamps": [
-        "20261210a"
+        "20261213w"
       ],
-      "sha256": "d2a7dba8470836acc6ced66b3cc826b4a8fe1a9d49d14a9360a3dce586cbb8ee"
+      "sha256": "ba4e0534e2be5e8f11a75ab5b17edcc21dda72b7c285061216c8b0b35f42c680"
     },
     "apps/shared/map-boot.js": {
       "stamps": [
-        "20261210a"
+        "20261213w"
       ],
-      "sha256": "b412ee04b9ef5d6a88b03b1e0e45929048309daf7adb8dee671a5407ad674177"
+      "sha256": "0684ddeff38589417b4e04817b72d66689efcf1896376675bc19290b6217fdfc"
     },
     "apps/shared/map-shell.min.css": {
       "stamps": [
-        "20261212e"
+        "20261212f"
       ],
-      "sha256": "857491e2ad26ca0ed6f15ea454cba1751693bce642071e029293ad973e265067"
+      "sha256": "83999d69350e37729d3de4196d4c5fef821ec8da53dae1caaf7f2d0fa64b1e96"
     },
     "apps/shared/region-resolve.js": {
       "stamps": [

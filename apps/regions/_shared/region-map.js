@@ -100,6 +100,13 @@ function onboardCardMarkup(rc, opts = {}) {
   const shell = opts.boot
     ? `<div id="onboard" class="visible boot-onboard" inert>`
     : `<div id="onboard" role="region" aria-labelledby="onboard-heading">`;
+  if (onboarding.compact) return `${shell}
+    <div class="start-strip">
+      <button id="start-menu" type="button" aria-expanded="false" aria-controls="start-choices"><span id="onboard-heading">${onboarding.title}</span> <span aria-hidden="true">＋</span></button>
+      <button id="onboard-dismiss" type="button" aria-label="Dismiss">×</button>
+    </div>
+    <div id="start-choices" hidden><div class="onboard-actions"></div>${about}</div>
+  </div>`;
   // a card the visitor reads first, not a dialog: it is first in the order
   // of keys and holds no focus
   return `${shell}
@@ -108,7 +115,7 @@ function onboardCardMarkup(rc, opts = {}) {
       ${parts.lead ? `<p>${parts.lead}</p>` : ""}
     </div>
     <div class="onboard-actions">
-      <button type="button" id="onboard-dismiss">Got it</button>
+      <button type="button" id="onboard-dismiss">${onboarding.dismiss || "Got it"}</button>
     </div>
   </div>`;
 }
@@ -292,7 +299,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
   <div id="wordmark" class="shell-pill shell-top-right shell-divided">
     ${wordmarkLinks}
     <button id="contribute-toggle" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place">Contribute</button>
-    <select id="basemapSelect" class="shell-pill-select" aria-label="Theme"></select>
+    <select id="basemapSelect" class="shell-pill-select" aria-label="Map style" title="Map style"></select>
   </div>
   <!-- one way in to correcting and adding, on every layout: the wordmark's
        Contribute opens it under the pill on a desktop, the bar's Contribute
@@ -481,8 +488,8 @@ const CONFIG = {
   center: HOME_CAMERA ? HOME_CAMERA.center : RC.center,
   initialZoom: HOME_CAMERA ? HOME_CAMERA.zoom : RC.initialZoom,
   streetViewMinZoom: 14,
-  mobileMinZoom: 3.0,
-  desktopMinZoom: 1.5,
+  mobileMinZoom: RC.homeView === "world" ? 0 : 3.0,
+  desktopMinZoom: RC.homeView === "world" ? 0 : 1.5,
   tiles: {
     // the openstreetmap edition of 2026-09-01 (tools/tiles-r2/README.md,
     // "OpenStreetMap edition build"): in every country the dots and counts
@@ -671,28 +678,30 @@ const maptilerStyles = hasMaptilerKey
   ]
 : [];
 const basemapOptions = [cartoStyle, ...maptilerStyles];
-// default to maptiler's backdrop theme (jb 2026-07-09): terrain-shaded
-// with buildings, streets, and the topographic features places sit in;
-// dataviz stays selectable for a quieter canvas under the choropleth.
-// fall back to the free carto style when no maptiler key is configured;
-// the error handler below also drops to carto if maptiler credit runs out
-const DEFAULT_BASEMAP_ID = "backdrop";
+// keep the opening style in step with map-boot.js
+const DEFAULT_BASEMAP_ID = ["toner", "satellite"].includes(RC.defaultBasemap) ? RC.defaultBasemap : "backdrop";
 const defaultBasemapId = hasMaptilerKey
   ? (basemapOptions.some((s) => s.id === DEFAULT_BASEMAP_ID) ? DEFAULT_BASEMAP_ID : BACKDROP_BASEMAP_ID)
   : cartoStyle.id;
-// the backdrop a signed-in person opens on: the one they chose while
-// signed in (the panel keeps it on this device), else Satellite where the
-// site offers it. signing in returns to a fresh page, so the choice is made
-// here, before the first style: the map never loads a second style under
-// the places at sign-in. signed out, the site's default
+// Choose once before the first style request, including for street-level links.
+const HASH_CAMERA = parseCameraHash(readHashParam("map"));
+const contributorMap = hasMaptilerKey && powSessionSaved();
+function contributorStyle(zoom, current) {
+  // Leave a full zoom level between thresholds to avoid switching on small adjustments.
+  return zoom >= 16 || (current === "satellite" && zoom >= 15) ? "satellite" : "toner";
+}
 const POW_BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
 function signedInBasemapId() {
-  if (!hasMaptilerKey || !powSessionSaved()) return null;
+  if (!contributorMap) return null;
   let chosen = null;
   try { chosen = localStorage.getItem(POW_BACKDROP_CHOICE_KEY); } catch {}
   return chosen && basemapOptions.some((s) => s.id === chosen) ? chosen : null;
 }
-const openingBasemapId = signedInBasemapId() || defaultBasemapId;
+// An explicit Satellite link leaves the saved preference intact.
+const fixedBasemap = hasMaptilerKey && DEFAULT_BASEMAP_ID === "satellite" ? "satellite" : signedInBasemapId();
+const openingBasemapId = fixedBasemap || (contributorMap
+  ? contributorStyle(HASH_CAMERA ? HASH_CAMERA.zoom : CONFIG.initialZoom)
+  : defaultBasemapId);
 let activeBasemapId = openingBasemapId;
 
 const initialBasemap = basemapOptions.find((s) => s.id === openingBasemapId) || cartoStyle;
@@ -801,8 +810,6 @@ function roundNearFixes(view, fixes) {
   const round2 = (value) => Math.round(value * 100) / 100;
   return { ...view, center: [round2(view.center[0]), round2(view.center[1])] };
 }
-// a shared link's camera wins over the page's own
-const HASH_CAMERA = parseCameraHash(readHashParam("map"));
 
 const map = new maplibregl.Map({
   container: "map",
@@ -1029,13 +1036,18 @@ function basemapFailure(e, styleLoaded) {
 }
 let maptilerFallbackDone = false;
 let basemapFellBackFrom = null;
+let retryAutomatic = false;
 let basemapWatch = null;
 function fallBackToPlainBasemap() {
   if (maptilerFallbackDone || activeBasemapId === cartoStyle.id) return false;
   maptilerFallbackDone = true;
   basemapFellBackFrom = activeBasemapId;
+  retryAutomatic = contributorMap && (basemapSelect?.value === "auto" || (!basemapSelect?.value && !fixedBasemap));
   activeBasemapId = cartoStyle.id;
-  if (basemapSelect) basemapSelect.value = cartoStyle.id;
+  if (basemapSelect) {
+    basemapSelect.value = cartoStyle.id;
+    basemapSelect.dispatchEvent(new Event("pow-style"));
+  }
   if (basemapWatch) clearTimeout(basemapWatch);
   map.setStyle(cartoStyle.style, basemapStyleOptions());
   // the banner says a plainer background map is showing, once it has loaded
@@ -1070,6 +1082,24 @@ map.on("error", (e) => {
 if (!IS_MOBILE) {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
   map.addControl(new maplibregl.FullscreenControl({ container: document.body }), "bottom-right");
+}
+
+if (RC.showTiltControl) {
+  const tilt = document.createElement("button");
+  tilt.id = "map-tilt";
+  tilt.type = "button";
+  function syncTilt() {
+    const pitched = map.getPitch() > 1;
+    tilt.textContent = pitched ? "2D" : "3D";
+    tilt.title = pitched ? "Return to overhead view" : "Tilt map";
+    tilt.setAttribute("aria-label", tilt.title);
+  }
+  tilt.addEventListener("click", () => {
+    map.easeTo({ pitch: map.getPitch() > 1 ? 0 : 52, duration: 620 });
+  });
+  map.on("pitchend", syncTilt);
+  syncTilt();
+  document.getElementById("region-root").appendChild(tilt);
 }
 
 // blue-dot location for all devices: permission-gated by the browser and
@@ -1909,8 +1939,8 @@ function placeActionsHtml(props, coords, opts = {}) {
   return `<div class="popup-actions">${parts.join("")}</div>` +
     `<details class="card-more"><summary>More<span class="card-more-what">Directions, OpenStreetMap, Share</span></summary><div class="popup-actions">${more.filter(Boolean).join("")}</div></details>`;
 }
-// a phone's card keeps its facts and ways on in reach: Street View (google's
-// own page) beside "Next nearest" in its first row, the correction route on
+// a phone's card keeps its facts and ways on in reach: Street View
+// beside "Next nearest" in its first row, the correction route on
 // its own row, and the other outside services (directions, the record on
 // openstreetmap) with Share under one "More" row. no link to the editor
 function placeMoreActionsHtml(props, latFixed, lngFixed, opts = {}) {
@@ -1928,7 +1958,10 @@ function placeMoreActionsHtml(props, latFixed, lngFixed, opts = {}) {
 // the html of the card's ways on (or ""); coords is [lng, lat], or null for
 // no Street View. the link keeps the card-directions class, whose style is
 // the first row's outside link
-function cardFirstRowHtml(onward, coords) {
+function cardFirstRowHtml(onward, coords, panel = "") {
+  if (panel && Array.isArray(coords)) {
+    return `<div class="card-first-row">${onward || ""}<button type="button" class="sv-toggle card-directions card-streetview" aria-expanded="false" aria-controls="${escText(panel)}">Street View</button></div>`;
+  }
   const streetView = Array.isArray(coords)
     ? `<a class="card-directions card-streetview" href="${escText(streetViewPageUrl(coords[1].toFixed(6), coords[0].toFixed(6)))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`
     : "";
@@ -1948,26 +1981,29 @@ function placeShareButtonHtml(props) {
 // the rest scrolls when a short screen cannot hold it
 function placeCardHtml(props, coords, opts = {}) {
   const { title, subtitle } = placeTitles(props);
+  // On a phone the whole panorama should fit before the scrollable facts.
+  const preview = opts.compact && opts.streetViewPanel && !opts.approximate
+    ? cardFirstRowHtml(opts.onwardHtml || "", coords, opts.streetViewPanel) +
+      `<div class="streetview sv-compact" id="${escText(opts.streetViewPanel)}" hidden></div>`
+    : "";
   // a name may be in any script: its direction follows its own text; the
   // english name under it is marked as english
   return `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${escText(title)}</h2></div>` +
     (subtitle ? `<div class="popup-subtitle" lang="en" dir="ltr">${escText(subtitle)}</div>` : "") +
-    `<div class="card-scroll">` +
+    `<div class="card-scroll">` + preview +
     placeFactsHtml(props) +
     distanceRowsHtml(coords) +
     `<p class="place-status">${escText(recordStatusLine(PLACE_SNAPSHOT))}</p>` +
     (opts.compact
-      // a phone: facts, then the ways on, then the correction route and "More"
-      ? cardFirstRowHtml(opts.onwardHtml || "", opts.approximate ? null : coords) +
+      ? (preview ? "" : cardFirstRowHtml(opts.onwardHtml || "", opts.approximate ? null : coords)) +
         (opts.fromList ? `<button type="button" class="card-back">Back to the list</button>` : "") +
         placeActionsHtml(props, coords, { revise: true, name: opts.name, streetViewPanel: opts.streetViewPanel, compact: true, approximate: opts.approximate, radius: opts.radius }) +
-        (opts.streetViewPanel ? `<div class="streetview" id="${opts.streetViewPanel}" hidden></div>` : "") +
         `</div>`
       : placeCardActionsHtml(props, coords, opts));
 }
 function placeCardActionsHtml(props, coords, opts) {
   return placeActionsHtml(props, coords, { revise: true, name: opts.name, copy: opts.copy, streetViewPanel: opts.streetViewPanel, approximate: opts.approximate, radius: opts.radius }) +
-    (opts.streetViewPanel ? `<div class="streetview" id="${opts.streetViewPanel}" hidden></div>` : "") +
+    (opts.streetViewPanel && !opts.approximate ? `<div class="streetview" id="${opts.streetViewPanel}" hidden></div>` : "") +
     (opts.onwardHtml || "") +
     (opts.fromList ? `<button type="button" class="card-back">Back to the list</button>` : "") +
     `</div>`;
@@ -2837,19 +2873,20 @@ function showPinnedLabel(name, coords) {
   pinnedTimer = setTimeout(() => pinnedLabel.remove(), 2200);
 }
 
-function initBasemapSelect() {
+function initBasemapSelect(followZoom = false) {
   basemapSelect.innerHTML = "";
-  basemapOptions.forEach((style) => {
+  const first = ["backdrop", "satellite", "toner"];
+  const rank = (style) => first.includes(style.id) ? first.indexOf(style.id) : first.length;
+  [...basemapOptions].sort((a, b) => rank(a) - rank(b)).forEach((style) => {
     const option = document.createElement("option");
     option.value = style.id;
     option.textContent = style.label;
     basemapSelect.appendChild(option);
   });
-  basemapSelect.value = openingBasemapId;
-  // No need to setStyle here; initial style is already chosen above.
-  basemapSelect.addEventListener("change", (event) => {
-    const selected = basemapOptions.find((style) => style.id === event.target.value);
-    if (selected) {
+  basemapSelect.value = activeBasemapId;
+  const applyStyle = (id) => {
+    const selected = basemapOptions.find((style) => style.id === id);
+    if (selected && (!followZoom || activeBasemapId !== id)) {
       activeBasemapId = selected.id;
       map.setStyle(selected.style || selected.url, basemapStyleOptions());
       // a style chosen by hand gets its own chance, and its own fallback
@@ -2857,6 +2894,41 @@ function initBasemapSelect() {
       if (typeof showBasemapFallback === "function") showBasemapFallback(false);
       watchBasemapStyle();
     }
+  };
+  const automatic = followZoom ? document.createElement("option") : null;
+  const follow = () => {
+    if (!automatic || basemapSelect.value !== "auto" || maptilerFallbackDone) return;
+    const id = contributorStyle(map.getZoom(), activeBasemapId);
+    automatic.textContent = id === "toner" ? "Auto · Toner" : "Auto · Satellite";
+    automatic.dataset.style = id;
+    applyStyle(id);
+    basemapSelect.dispatchEvent(new Event("pow-style"));
+  };
+  if (automatic) {
+    automatic.value = "auto";
+    automatic.textContent = "Automatic";
+    basemapSelect.appendChild(automatic);
+    if (!fixedBasemap && !maptilerFallbackDone) basemapSelect.value = "auto";
+    map.on("zoomend", follow);
+    follow();
+  }
+  basemapSelect.addEventListener("change", (event) => {
+    const id = event.target.value;
+    if (automatic && !event.powAuto) {
+      // A manual setting also works before the account panel has loaded.
+      try {
+        if (id === "auto") localStorage.removeItem(POW_BACKDROP_CHOICE_KEY);
+        else localStorage.setItem(POW_BACKDROP_CHOICE_KEY, id);
+      } catch {}
+      automatic.textContent = "Automatic";
+      if (id === "auto") {
+        maptilerFallbackDone = false;
+        follow();
+        return;
+      }
+    }
+    applyStyle(id);
+    if (automatic) basemapSelect.dispatchEvent(new Event("pow-style"));
   });
   basemapSelect.disabled = basemapOptions.length <= 1;
 }
@@ -2870,7 +2942,7 @@ function streetViewEmbedUrl(lat, lng) {
   const params = new URLSearchParams({
     key: GOOGLE_MAPS_KEY,
     location: `${lat},${lng}`,
-    radius: "1120",
+    radius: "100",
     source: "outdoor",
     heading: "0",
     pitch: "0"
@@ -2950,7 +3022,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261212d", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213j", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
@@ -3384,6 +3456,11 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     zoomToRepresentative(coords);
     return;
   }
+  // generalised records use the area card and never request imagery
+  if (isApproximatePlace(props)) {
+    openDatedPlaceCard(feature, opts);
+    return;
+  }
   foldCensusOnPhone();
   // a place opened while a decade's list is showing offers the way back to
   // recorded starts at that decade
@@ -3405,10 +3482,9 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
   const tradition = focusKeyFor(props.religion, KNOWN_RELIGIONS);
   const trail = Array.isArray(opts.trail) ? opts.trail : [];
   const onward = onwardPlaces(collectPlaceRows(coords, { allTraditions: true, limit: Infinity }).rows, selfKey, tradition, KNOWN_RELIGIONS, trail);
-  // street view on a desktop is a button that opens the embed in the card;
-  // nothing is reserved for it until it is asked for. a phone, or a page
-  // without the embed key, links to google's own street view page instead
-  const panoId = !IS_MOBILE && GOOGLE_MAPS_KEY ? `pano-${Date.now()}` : "";
+  // short screens keep the link out so imagery cannot block the controls
+  const roomForView = !IS_MOBILE || (window.innerHeight >= 620 && window.innerWidth >= 320);
+  const panoId = roomForView && GOOGLE_MAPS_KEY ? `pano-${Date.now()}` : "";
   const popup = new maplibregl.Popup({ maxWidth: IS_MOBILE ? "340px" : "480px", closeOnClick: true, className: "place-card-popup" })
     .setLngLat(coords)
     // a phone's card keeps "Next nearest" alone as its way on, so it fits the screen
@@ -3472,7 +3548,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     requestAnimationFrame(() => clampPopupToViewport(popup));
   }
   toggle.addEventListener("click", () => setStreetViewOpen(pane.hidden));
-  if (!IS_MOBILE && !TOUCH_ONLY) setStreetViewOpen(true);
+  setStreetViewOpen(!opts.restored);
 
   function attachResizeHandle(target, frame) {
     if (!target || target.querySelector(".sv-resize-handle")) return;
@@ -3531,7 +3607,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     frame.style.cssText = "display:block;width:100%;height:100%;border:0;";
     pane.textContent = "";
     pane.appendChild(frame);
-    attachResizeHandle(pane, frame);
+    if (!IS_MOBILE && !TOUCH_ONLY) attachResizeHandle(pane, frame);
     // google's embed answers with its own error page where its key does not
     // allow this address, which this page cannot detect: google's own street
     // view page is always one tap away beside it
@@ -4435,7 +4511,7 @@ map.on("sourcedata", (event) => {
 if (!RC.countryCode) void loadPlaceCountryOverrides();
 
 map.on("load", () => {
-  initBasemapSelect();
+  initBasemapSelect(contributorMap);
   updateCounts();
   map.once("idle", ensureCustomLayers);
   map.once("idle", nudgeMap);
@@ -5100,6 +5176,22 @@ if (onboard) {
   // the page painted the card before the map library arrived; it stays put.
   // every census panel opens folded, so there is nothing for it to fold yet
   if (shouldShowOnboard()) onboard.classList.add("visible");
+  const startMenu = document.getElementById("start-menu");
+  const choices = document.getElementById("start-choices");
+  if (startMenu && choices) {
+    function expand(open) {
+      choices.hidden = !open;
+      startMenu.setAttribute("aria-expanded", String(open));
+      startMenu.lastElementChild.textContent = open ? "−" : "＋";
+    }
+    startMenu.addEventListener("click", () => expand(choices.hidden));
+    onboard.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || choices.hidden) return;
+      event.stopPropagation();
+      expand(false);
+      startMenu.focus();
+    });
+  }
   if (onboardDismiss) {
     onboardDismiss.addEventListener("click", () => {
       hideOnboard(true);
@@ -14834,9 +14926,17 @@ function retryMapLoad() {
   if (!kind && basemapFallbackShown) {
     const chosen = basemapOptions.find((style) => style.id === basemapFellBackFrom);
     showBasemapFallback(false);
+    if (retryAutomatic && basemapSelect?.querySelector('option[value="auto"]')) {
+      basemapSelect.value = "auto";
+      basemapSelect.dispatchEvent(new Event("change"));
+      return;
+    }
     if (chosen) {
       activeBasemapId = chosen.id;
-      if (basemapSelect) basemapSelect.value = chosen.id;
+      if (basemapSelect) {
+        basemapSelect.value = chosen.id;
+        basemapSelect.dispatchEvent(new Event("pow-style"));
+      }
       maptilerFallbackDone = false;
       map.setStyle(chosen.style || chosen.url, basemapStyleOptions());
       watchBasemapStyle();
@@ -16177,7 +16277,7 @@ document.addEventListener("click", (event) => {
       if (found) {
         map.off("idle", look);
         const [lng, lat] = found.geometry.coordinates;
-        void handlePlaceFeatureClick(found, { lng, lat }, { focus: true });
+        void handlePlaceFeatureClick(found, { lng, lat }, { focus: true, restored: true });
         return;
       }
       if (tries > 6) {
@@ -16196,7 +16296,7 @@ document.addEventListener("click", (event) => {
   const row = cityChips && cityChips.closest(".dock-cities-row");
   if (row && IS_MOBILE && cityPresets.length) row.classList.add("dock-cities-phone");
 }
-// "Somewhere mixed": a city start where many traditions sit close together,
+// a city start where many traditions sit close together,
 // the first of MIXED_CITIES the page offers that is not already a start
 // the list is read from a turn that moves on once each visit, so a
 // returning visitor meets another of them
@@ -16306,8 +16406,8 @@ function showPairCities(opener, opts = {}) {
       const go = document.createElement("button");
       go.type = "button";
       go.className = "dock-chip pair-mixed";
-      go.textContent = "Somewhere mixed";
-      go.setAttribute("aria-label", `Somewhere mixed: ${mixed.label}`);
+      go.textContent = `Visit ${mixed.label}`;
+      go.setAttribute("aria-label", `Visit ${mixed.label}, where many traditions are close together`);
       go.addEventListener("click", () => pairToCity(mixed));
       wrap.append(go);
     }
@@ -16534,9 +16634,13 @@ async function addOnboardStarts() {
     const pair = readyPairCities(cityPresets, entry ? entry.bbox : null);
     if (pair) starts.push({ label: `Compare ${pair[0].label} and ${pair[1].label}`, className: "onboard-start-pair", run: () => openReadyPair(pair[0], pair[1]) });
     const mixed = mixedCity(cityPresets, [city, ...(pair || [])], mixedTurn());
-    if (mixed) starts.push({ label: "Somewhere mixed", title: `${mixed.label}: many traditions close together`, className: "onboard-start-mixed", run: () => startAtCity(mixed) });
+    if (mixed) starts.push({ label: `Visit ${mixed.label}`, title: "Many traditions close together", className: "onboard-start-mixed", run: () => startAtCity(mixed) });
   }
+  if (RC.showTiltControl && hasMaptilerKey && RC.homeView !== "world") starts.push({ label: "World · Satellite", href: "?style=satellite" });
   if (compareStart) starts.push(compareStart);
+  if (!HAS_CENSUS && powPanelOn()) {
+    starts.push({ label: "Contribute", className: "onboard-start-help", run: () => setContributeOpen(true, IS_MOBILE ? contributeGo : contributeToggle) });
+  }
   if (!starts.length) return;
   const group = document.createElement("div");
   group.className = "onboard-starts";
