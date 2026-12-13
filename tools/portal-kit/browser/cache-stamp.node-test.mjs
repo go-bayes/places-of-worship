@@ -50,7 +50,7 @@ before(async () => {
     let rel = normalize(decodeURIComponent(url.pathname)).replace(/^\/+/, "");
     if (rel.endsWith("/") || rel === "") rel += "index.html";
     const file = join(ROOT, rel);
-    if (!file.startsWith(ROOT) || rel.split("/").some((p) => p.startsWith(".")) || !rel.startsWith("apps/") || !existsSync(file) || !statSync(file).isFile()) {
+    if (!file.startsWith(ROOT) || rel.split("/").some((p) => p.startsWith(".")) || (!rel.startsWith("apps/") && rel !== "schemas/denomination-taxonomy.json") || !existsSync(file) || !statSync(file).isFile()) {
       res.writeHead(404).end();
       return;
     }
@@ -162,6 +162,12 @@ for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE,
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     assert.ok(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), "the earlier worker answers the page");
     assert.equal(await ranRuntime(page), `earlier:${OLD}`, "the earlier build runs from the worker");
+
+    // let the earlier map finish its opening requests before the release.
+    // the runtime stamp is set while the document is still loading. reloading
+    // then can cancel a request through the worker under browser automation.
+    await page.waitForFunction(() => window.map && window.map.loaded(), null, { timeout: 30000 });
+    await page.waitForLoadState("networkidle", { timeout: 20000 });
 
     // the release: the test waits for the updated worker to take control
     // (activated, the earlier version's page cache gone) rather than counting
