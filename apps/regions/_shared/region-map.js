@@ -226,7 +226,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
       <span class="census-fold-text"><span class="census-fold-metric"></span><span class="census-fold-frame"></span><span class="census-fold-level"></span></span>
       <span class="census-fold-change"><span class="census-fold-change-long">Change measure or year</span><span class="census-fold-change-short">Change</span> <span aria-hidden="true">▾</span></span>
     </button>
-    <button id="census-select-area" class="shell-pill" type="button" aria-controls="census-panel">Select an area</button>
+    <button id="census-select-area" title="Select an area" class="shell-pill" type="button" aria-controls="census-panel">Select an area</button>
     <button id="census-switch" class="shell-pill" type="button" aria-pressed="true"><span class="layer-check" aria-hidden="true">✓</span><span class="census-switch-text">${RC.dataNoun || "Census"} data</span></button>
     </div>
     <section id="census-panel" hidden aria-labelledby="census-panel-heading">
@@ -798,6 +798,7 @@ function roundNearFixes(view, fixes) {
 
 const map = new maplibregl.Map({
   container: "map",
+  transformRequest: window.PowCensus?.areaRequest,
   // the style is set straight after, with the transform below
   center: HASH_CAMERA ? HASH_CAMERA.center : CONFIG.center,
   zoom: HASH_CAMERA ? HASH_CAMERA.zoom : CONFIG.initialZoom,
@@ -9827,7 +9828,7 @@ const censusState = {
   if (Number.isInteger(y) && y >= 1000 && y <= 9999) censusState.year = y;
 })();
 function writeCensusHash() {
-  const carriable = censusState.enabled && !pulotuState.active;
+  const carriable = censusState.enabled && !pulotuState.active && !globalThis.PowCensus?.sources?.other;
   writeHashParam("d", carriable ? `${censusState.metric}:${censusState.year}` : null);
 }
 
@@ -9893,13 +9894,13 @@ function syncCensusPanel() {
   }  if (censusPanel && !censusPanel.hidden) fitCensusPanel();
   if (censusPanel && !censusPanel.hidden && IS_MOBILE) foldCredits();
   // the open summary takes the bar's place, so the bar folds away
-  if (censusFold) censusFold.hidden = off || censusPanelOpen || countsUserEnabled;
+  if (censusFold) censusFold.hidden = (!off && censusPanelOpen) || countsUserEnabled;
   const foldRow = document.getElementById("census-fold-row");
   // every screen keeps the row for its on and off switch in both states, so
   // the census layer is one tap from off and one tap from on again
   if (foldRow && censusFold) foldRow.hidden = censusFold.hidden && countsUserEnabled;
   const selectArea = document.getElementById("census-select-area");
-  if (selectArea) selectArea.hidden = Boolean(censusFold && censusFold.hidden);
+  if (selectArea) selectArea.hidden = off || Boolean(censusFold && censusFold.hidden);
   syncCensusSwitch(off);
   // a phone shows the data pill only while the layer is off (its press turns
   // it on); with the layer on, the folded bar is the census row
@@ -9911,7 +9912,7 @@ function syncCensusPanel() {
     if (shown && typeof closeCountriesList === "function") closeCountriesList();
   }
   if (!censusToggle) return;
-  // the pill names the source on screen, census or pulotu
+  // The accessible name keeps the action and layer together.
   const noun = dataSourceNoun();
   const caret = censusToggle.querySelector(".census-caret");
   const shortLabel = censusToggle.querySelector(".census-label-short");
@@ -9923,12 +9924,12 @@ function syncCensusPanel() {
     // panel, and the accessible name keeps both visible labels
     censusToggle.removeAttribute("aria-expanded");
     censusToggle.removeAttribute("aria-controls");
-    censusToggle.setAttribute("aria-label", `Show ${noun} Data on the map`);
+    censusToggle.setAttribute("aria-label", `Layers · Show ${noun} Data on the map`);
     if (caret) caret.hidden = true;
     if (shortLabel) shortLabel.textContent = `Show ${noun}`;
     return;
   }
-  censusToggle.removeAttribute("aria-label");
+  censusToggle.setAttribute("aria-label", `Layers · ${noun} data`);
   censusToggle.setAttribute("aria-controls", "census-panel");
   censusToggle.setAttribute("aria-expanded", censusPanelOpen ? "true" : "false");
   if (caret) {
@@ -9969,6 +9970,8 @@ function dataSourceNoun(lower = false) {
     pulotu = false;
   }
   if (pulotu) return "Pulotu";
+  const sources = globalThis.PowCensus?.sources;
+  if (sources?.other) return sources.label;
   const noun = censusConfig.dataNoun || "Census";
   return lower ? noun.toLowerCase() : noun;
 }
@@ -10692,6 +10695,7 @@ function addCensusLayers() {
 }
 
 function removeCensusLayers() {
+  globalThis.PowCensus?.sources?.paint(map, false, CENSUS.fill);
   [CENSUS.hover, CENSUS.line, CENSUS.firstHatch, CENSUS.hatch, CENSUS.fill].forEach((id) => {
     if (map.getLayer(id)) map.removeLayer(id);
   });
@@ -11023,7 +11027,7 @@ function openCensusPopup(feature, lngLat, opts = {}) {
 // with census shading on, a place's card offers the census for the area it
 // stands in ("Census for Te Aro"), which opens that area's card
 function censusAreaForPlace(coords) {
-  if (typeof HAS_CENSUS === "undefined" || !HAS_CENSUS || !censusState.enabled || censusLayerOff()) return null;
+  if (typeof HAS_CENSUS === "undefined" || !HAS_CENSUS || !censusState.enabled || censusLayerOff() || globalThis.PowCensus?.sources?.other) return null;
   const store = censusActive();
   const def = censusLevelDef();
   if (!store || !store.geojson || !def || !Array.isArray(coords)) return null;
@@ -11133,7 +11137,7 @@ function censusChangeHtml(store, code) {
 // from pretending the present is the past
 const PLACE_SNAPSHOT_HORIZON = 15;
 function placeSnapshotStale() {
-  return censusState.enabled &&
+  return censusState.enabled && !globalThis.PowCensus?.sources?.other &&
     (new Date().getFullYear() - censusState.year) > PLACE_SNAPSHOT_HORIZON;
 }
 // place-dot visibility modes (docs/development/temporal-place-layer.md):
@@ -11588,7 +11592,7 @@ async function loadPulotuData() {
   if (pulotuStore) return pulotuStore;
   if (pulotuLoading) return pulotuLoading;
   pulotuLoading = (async () => {
-    const res = await fetch(RC.pulotuCultures.data);
+    const res = await fetch(censusConfig.pulotuCultures.data);
     const gj = await res.json();
     for (const f of gj.features) {
       const values = f.properties.values || {};
@@ -11599,14 +11603,14 @@ async function loadPulotuData() {
     }
     pulotuStore = {
       data: gj,
-      countryFeatures: gj.features.filter((f) => f.properties.country_iso2 === RC.countryCode)
+      countryFeatures: gj.features.filter((f) => f.properties.country_iso2 === censusConfig.countryCode)
     };
     return pulotuStore;
   })();
-  return pulotuLoading;
+  try { return await pulotuLoading; } finally { pulotuLoading = null; }
 }
 async function addPulotuLayer() {
-  if (!RC.pulotuCultures || map.getLayer(PULOTU.layer)) return;
+  if (!censusConfig.pulotuCultures || map.getLayer(PULOTU.layer)) return;
   const store = await loadPulotuData();
   // a source flip can arrive before the style finishes its first load
   // (or right after a basemap switch); adding layers then throws, so
@@ -11636,7 +11640,7 @@ async function addPulotuLayer() {
       settle();
     });
   }
-  if (map.getLayer(PULOTU.layer)) return;
+  if (!pulotuState.active || map.getLayer(PULOTU.layer)) return;
   // a basemap switch drops the layer but can leave the source; reuse it
   if (!map.getSource(PULOTU.source)) {
     map.addSource(PULOTU.source, { type: "geojson", data: store.data });
@@ -11649,7 +11653,7 @@ async function addPulotuLayer() {
     type: "circle",
     source: PULOTU.source,
     layout: { visibility: "none" },
-    filter: ["==", ["get", "country_iso2"], RC.countryCode],
+    filter: ["==", ["get", "country_iso2"], censusConfig.countryCode],
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 5.0, 9, 8.0, 16, 11.0],
       "circle-color": pulotuColourExpression(),
@@ -11888,39 +11892,52 @@ function populateMetricOptions() {
   }
 }
 // under the pulotu source the census fill and hover hide (never-merge,
-// enforced at source level); the boundary line stays for orientation
+// enforced at source level), including hatching and area boundaries
 function setCensusFillForSource() {
-  const vis = pulotuState.active ? "none" : "visible";
-  for (const id of [CENSUS.fill, CENSUS.hover, CENSUS.firstHatch]) {
+  const sources = window.PowCensus.sources;
+  sources.paint(map, censusState.enabled, CENSUS.fill);
+  const vis = sources.other ? "none" : "visible";
+  for (const id of [CENSUS.fill, CENSUS.hover, CENSUS.firstHatch, CENSUS.line, CENSUS.hatch]) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
   }
 }
 // the source switch: the panel's metric select, timeline, legend, and
 // layers all follow. pow place dots stay under the points control's own
 // modes in either source (the pi's "retain the pows optionally")
+let sourceRequest = 0;
+function chooseSource(src) {
+  const sources = window.PowCensus.sources;
+  pulotuState.active = sources.options(censusConfig, src);
+  if (pulotuStore) {
+    pulotuStore.countryFeatures = pulotuStore.data.features.filter(f => f.properties.country_iso2 === censusConfig.countryCode);
+  }
+  if (map.getLayer(PULOTU.layer)) {
+    map.setFilter(PULOTU.layer, ["==", ["get", "country_iso2"], censusConfig.countryCode]);
+    if (!pulotuState.active) map.setLayoutProperty(PULOTU.layer, "visibility", "none");
+  }
+  if (censusLevelSelect) censusLevelSelect.hidden = sources.other;
+}
 async function setDataSource(src) {
-  const wantPulotu = src === "pulotu" && censusConfig === RC && !!RC.pulotuCultures;
-  if (pulotuState.active === wantPulotu) return;
-  pulotuState.active = wantPulotu;
-  if (censusSourceSelect) censusSourceSelect.value = wantPulotu ? "pulotu" : "census";
+  const request = ++sourceRequest;
+  censusChangedWhileOpen = false;
+  censusHoverPopup?.remove();
+  if (areaPick === "open") endAreaPick(false);
+  if (src !== "census" && compareState.a) endCompare();
+  chooseSource(src);
+  const wantPulotu = pulotuState.active;
+  setCensusFillForSource();
   if (wantPulotu) {
     try {
       await addPulotuLayer();
-    } catch (e) {
-      // a failed load must not strand a half-switched panel: revert to
-      // the census source and let the user retry
-      pulotuState.active = false;
-      if (censusSourceSelect) censusSourceSelect.value = "census";
-      return;
+    } catch {
+      if (request === sourceRequest) {
+        showClickHint("Pulotu unavailable");
+        return setDataSource("census");
+      }
     }
+    if (request !== sourceRequest) return;
   }
-  // geography has no meaning for a point layer; the select returns with
-  // the census source
-  if (censusLevelSelect) censusLevelSelect.hidden = wantPulotu;
-  const panel = document.getElementById("census-panel");
-  if (panel) panel.classList.toggle("pulotu-mode", wantPulotu);
   populateMetricOptions();
-  setCensusFillForSource();
   syncPulotuCultures();
   if (wantPulotu) {
     applyPulotuPaint();
@@ -11950,12 +11967,12 @@ function refreshPulotuForView() {
   if (pulotuLegendKey(feats, pulotuViewOffer()) === pulotuViewKey) return;
   renderPulotuLegend();
 }
-if (RC.pulotuCultures && typeof map !== "undefined" && map && typeof map.on === "function") {
+if (HAS_CENSUS && typeof map !== "undefined" && map && typeof map.on === "function") {
   // after the move's other handlers, the data maps pill's offer among them
   map.on("moveend", () => setTimeout(refreshPulotuForView, 0));
 }
 function syncPulotuCultures() {
-  if (!RC.pulotuCultures) return;
+  if (!censusConfig.pulotuCultures) return;
   // a basemap switch drops the layer; rebuild it when the pulotu source
   // is active, then let the rebuilt layer take the current paint and
   // visibility
@@ -12121,7 +12138,7 @@ function syncPlaceDotEra() {
 function effectiveDotMode() {
   if (activeDomainId !== "religion") return "off";
   const chosen = effectivePointsMode();
-  if (censusState.enabled) return chosen;
+  if (censusState.enabled && !globalThis.PowCensus?.sources?.other) return chosen;
   return chosen === "off" ? "off" : "all";
 }
 // the possible or former rings draw only beside the september snapshot dots: the
@@ -12163,7 +12180,7 @@ function syncPointsControl(mode) {
   select.hidden = activeDomainId !== "religion";
   // period needs the census year, so it is unavailable while the layer is off
   const period = select.querySelector('option[value="period"]');
-  if (period) period.disabled = !censusState.enabled;
+  if (period) period.disabled = !censusState.enabled || period.hidden || Boolean(globalThis.PowCensus?.sources?.other);
   // while the decade control is open the menu names it
   const shown = mode === "all" && timeState.on ? "starts" : mode;
   if (select.value !== shown) select.value = shown;
@@ -12310,8 +12327,14 @@ function renderCensusFold() {
   let metric = censusConfig.dataNoun || "Census";
   let year = "";
   let level = "";
-  if (pulotuState.active) {
-    metric = "Pulotu cultures";
+  const sources = globalThis.PowCensus?.sources;
+  if (sources?.custom) {
+    metric = sources.label;
+    year = ", " + (sources.gap ? "Unavailable here" : sources.extra.year);
+    level = sources.extra?.geography || "";
+  } else if (pulotuState.active) {
+    metric = "Pulotu";
+    year = ", " + pulotuTimePoint().label;
   } else {
     const def = CENSUS_METRICS[censusState.metric];
     if (def && def.label) metric = String(def.label).replace(/\s*\(?%\)?\s*$/, "");
@@ -12323,11 +12346,12 @@ function renderCensusFold() {
     level = levelDef && levelDef.label ? levelDef.label : "";
   }
   metricEl.textContent = metric;
-  frameEl.textContent = year;
+  frameEl.textContent = year.replace(/^, /, " · ");
   fitWholeWords(metricEl, metric);
   // the geography is the first part to give way when the bar is short
   levelEl.textContent = level ? `\u00a0· ${level}` : "";
   censusFold.title = `${metric}${year}${level ? ` · ${level}` : ""}. Change the data shown`;
+  sources?.caption(censusConfig, censusFold);
   // an open comparison follows the measure and year; a new level ends it.
   // while the second area is still to choose, the chooser stays as it is
   if (compareState.a && (compareState.b || compareState.level !== censusState.level)) renderCompare();
@@ -12346,8 +12370,7 @@ function updateDataPassport() {
   if (pulotuState.active) {
     passport.hidden = false;
     passport.innerHTML =
-      `<div class="passport-line passport-source">Pulotu database of Pacific cultures</div>` +
-      `<div class="passport-line passport-frame">curated culture records · Traditional / Post-contact / Current</div>`;
+      `<div class="passport-line passport-source">Pulotu · Pacific cultures</div>`;
     if (evidence) evidence.hidden = true;
     return;
   }
@@ -12719,6 +12742,7 @@ async function setCensusEnabled(on) {
     updateCensusLegend();
     writeCensusHash();
   }
+  if (on) censusFollower?.resume?.();
   // the data maps pill's home state is the census toggle; its dot
   // follows the layer wherever the enable/disable came from
   syncCensusChrome();
@@ -12843,6 +12867,7 @@ if (censusToggle) {
 // the census button, which now reads as expanded, since the bar hides
 if (censusFold) {
   censusFold.addEventListener("click", () => {
+    if (censusLayerOff()) { censusPanelOpen = true; censusToggle.click(); return; }
     censusFoldedForOnboard = false;
     if (IS_MOBILE) closeSummary();
     censusPanelOpen = true;
@@ -12893,13 +12918,13 @@ let censusChangedWhileOpen = false;
 if (censusPanel) {
   ["change", "input"].forEach((type) => censusPanel.addEventListener(type, (event) => {
     // the places menu changes the dots, not what an area's card says
-    if (event.target && event.target.matches && event.target.matches("select:not(#censusPoints), input[type=range]")) censusChangedWhileOpen = true;
+    if (event.target && event.target.matches && event.target.matches("select:is(#censusMetric,#censusLevel,#censusYear), input[type=range]")) censusChangedWhileOpen = true;
   }));
 }
 function pickAreaAfterFold() {
   const changed = censusChangedWhileOpen;
   censusChangedWhileOpen = false;
-  if (!IS_MOBILE || !changed || censusLayerOff() || areaPick) return;
+  if (!IS_MOBILE || !changed || censusLayerOff() || areaPick || globalThis.PowCensus?.sources?.other) return;
   startAreaPick("open", "Tap an area to open its card");
 }
 if (censusLevelSelect && HAS_CENSUS) {
@@ -12953,18 +12978,9 @@ if (censusDomainSelect && Object.keys(OVERLAY_DOMAINS).length > 1) {
     void setOverlayDomain(censusDomainSelect.value);
   });
 }
-// the data-source select exists only where a page opts into the pulotu
-// layer; everywhere else the census is the sole source and the select
-// stays hidden
-if (censusSourceSelect && RC.pulotuCultures) {
-  for (const [value, label] of [["census", censusConfig.dataNoun || "Census"], ["pulotu", "Pulotu cultures"]]) {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    censusSourceSelect.appendChild(option);
-  }
-  censusSourceSelect.value = "census";
-  censusSourceSelect.hidden = false;
+// Rebuild the layer list on each country change, including the return home.
+if (censusSourceSelect && HAS_CENSUS) {
+  window.PowCensus.sources.options(censusConfig);
   censusSourceSelect.addEventListener("change", () => {
     void setDataSource(censusSourceSelect.value);
   });
@@ -13091,7 +13107,7 @@ const homeLevels = censusState.levels;
 let homeLevel, homeRegion;
 let censusFollower;
 function followHeld() {
-  return !censusState.enabled || !censusActive()?.geojson || pulotuState.active || placesDotState.mode === "period" ||
+  return !censusActive()?.geojson || effectiveDotMode() === "period" ||
     activeDomainId !== "religion" || timeState.playing || compareState.a || mapTapChoosesArea() ||
     pairOpen || pinCard || contributeIsOpen() || activePlacePopup || activePossiblePopup || handoffTapTarget || nearMeBusy || viewFromLocation ||
     Object.values(censusState.levels).some(store => store.loading);
@@ -13141,6 +13157,8 @@ function displayCensus(config, store, target, regions) {
   Object.assign(censusState, { metric, year, level });
   computeCensusDomains(store);
   window.PowCensus.syncControls(config, RC, level, censusLevelSelect);
+  sourceRequest++;
+  chooseSource(window.PowCensus.sources.id);
   populateMetricOptions();
   syncCensusYearSelect();
   syncCensusTimeSlider();
@@ -13149,7 +13167,7 @@ function displayCensus(config, store, target, regions) {
   if (target) applyHomeShade({ regions: [target] });
   setOffer("toggle");
   syncCensusChrome();
-  announce((target?.name || config.countryCode) + " · " + censusState.year + " · " + censusLevelDef().label);
+  announce(censusFold.querySelector(".census-fold-text").innerText);
 }
 
 // ---- border handoff ------------------------------------------------------
@@ -13258,7 +13276,7 @@ function contributeDecision() {
 // valid even before the layer's first load completes (they hold the
 // defaults); only the pulotu source withholds them
 function handoffCarrySegment() {
-  return HAS_CENSUS && !pulotuState.active ? `&d=${censusState.metric}:${censusState.year}` : "";
+  return HAS_CENSUS && !pulotuState.active && !globalThis.PowCensus?.sources?.other ? `&d=${censusState.metric}:${censusState.year}` : "";
 }
 
 function handoffHref(target) {
@@ -13576,7 +13594,7 @@ geolocate.on("geolocate", (event) => {
 if (offerGo && !RC.disableBorderHandoff) {
   if (HANDOFF_HOME && HAS_CENSUS) {
     censusFollower = window.PowCensus.follow({
-      map, home: RC, current: censusCountry, hold: followHeld,
+      map, home: RC, current: censusCountry, hold: followHeld, hidden: censusLayerOff,
       regions: async () => (await readRegionManifest())?.regions,
       offer: (target) => setOffer("offer", target),
       stage: stageCensus, commit: displayCensus,
@@ -15353,7 +15371,7 @@ function nameReadyCompare() {
 function offerCompareAt(point, known = null) {
   const old = document.getElementById("compare-offer");
   if (old) old.remove();
-  if (!HAS_CENSUS || !censusState.enabled || compareState.a) return;
+  if (!HAS_CENSUS || !censusState.enabled || compareState.a || globalThis.PowCensus?.sources?.other) return;
   const store = censusActive();
   const def = censusLevelDef();
   const area = known || !point || !store || !store.geojson || !def ? null : censusAreaAtPoint(store.geojson.features, point);
@@ -16545,7 +16563,7 @@ function keepResumeView() {
     c: [Number(c.lng.toFixed(5)), Number(c.lat.toFixed(5))],
     z: Number(map.getZoom().toFixed(2)),
     f: traditionFocus || null,
-    d: HAS_CENSUS && censusState.enabled && !pulotuState.active ? `${censusState.metric}:${censusState.year}` : null
+    d: HAS_CENSUS && censusState.enabled && !pulotuState.active && !globalThis.PowCensus?.sources?.other ? `${censusState.metric}:${censusState.year}` : null
   };
   try {
     localStorage.setItem(RESUME_KEY, JSON.stringify(view));

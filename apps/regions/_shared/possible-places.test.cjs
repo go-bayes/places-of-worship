@@ -513,7 +513,7 @@ function interactiveMap(rendered, isMobile) {
     normaliseLng: (lng) => lng,
     datedPlacePopupHtml: (props) => props.name, religionTags: null,
     loadPulotuData: async () => ({ data: {} }), pulotuColourExpression: () => "#fff",
-    PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false
+    pulotuState: { active: true }, PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false
   });
   const mapListener = (event) => {
     const start = runtime.indexOf(`map.on("${event}", () => {`);

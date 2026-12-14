@@ -1,5 +1,5 @@
 // the census button follows the layer (jb 2026-10-14, option b): while the
-// census layer is off the panel and its folded bar are hidden, the button
+// layer is off the panel hides and the country stays visible. The button
 // turns the layer back on, the data maps pill's dot agrees, and the panel
 // state survives for the layer's return. the folded panel is one bar that
 // opens it, phones open folded, and the onboarding card folds an open panel
@@ -135,7 +135,7 @@ const on = (t) => {
   assert.equal(t.fold.hidden, t.state().censusPanelOpen, "the folded bar shows exactly when the panel is folded");
   assert.equal(t.toggle.getAttribute("aria-controls"), "census-panel", "the button controls the panel");
   assert.equal(t.toggle.getAttribute("aria-expanded"), t.state().censusPanelOpen ? "true" : "false", "aria-expanded follows the panel");
-  assert.equal(t.toggle.getAttribute("aria-label"), null, "the visible label names the button");
+  assert.equal(t.toggle.getAttribute("aria-label"), "Layers · Census data", "the layer picker names its source");
   assert.equal(t.toggle.children[".census-caret"].hidden, false, "the caret shows");
   assert.equal(t.toggle.children[".census-caret"].textContent, t.state().censusPanelOpen ? "▴" : "▾", "the caret follows the panel");
   assert.equal(t.toggle.children[".census-label-short"].textContent, "Census", "the short label is the noun");
@@ -144,10 +144,10 @@ const on = (t) => {
 };
 const off = (t) => {
   assert.equal(t.panel.hidden, true, "the panel hides while the layer is off");
-  assert.equal(t.fold.hidden, true, "the folded bar hides while the layer is off");
+  assert.equal(t.fold.hidden, false, "the country stays visible while the layer is off");
   assert.equal(t.toggle.hasAttribute("aria-expanded"), false, "no expanded state while off");
   assert.equal(t.toggle.hasAttribute("aria-controls"), false, "no controlled panel while off");
-  assert.equal(t.toggle.getAttribute("aria-label"), "Show Census Data on the map", "the action names the layer");
+  assert.equal(t.toggle.getAttribute("aria-label"), "Layers · Show Census Data on the map", "the action names the layer");
   assert.equal(t.toggle.children[".census-caret"].hidden, true, "no fold caret while off");
   assert.equal(t.toggle.children[".census-label-short"].textContent, "Show Census", "the short label reads as the action");
   assert.equal(t.toggle.classList.contains("census-off"), true, "the off class is set");

@@ -357,7 +357,7 @@ function locked() {
 
 // Only the latest completed gesture may commit. Cancellation includes
 // programmatic moves, new location fixes and changes in the controls.
-function follow({ map, home, current, regions, hold, offer, stage, commit, failed }) {
+function follow({ map, home, current, regions, hold, offer, stage, commit, failed, hidden }) {
   let timer, controller, generation = 0;
   let enabled = true;
   function cancel() {
@@ -373,6 +373,15 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
       const list = await regions().catch(() => null);
       if (ticket !== generation || map.isMoving() || !list || hold()) return;
       const target = destination(map, list, current(), window.RegionResolve);
+      // A hidden layer follows a deliberate pan by name only. No area data
+      // are requested until the visitor shows the layer again.
+      if (hidden?.()) {
+        if (enabled && !locked()) {
+          sources.preview(target);
+          if (target) offer(target);
+        }
+        return;
+      }
       if (!target) return;
       offer(target);
       const allowed = () => ticket === generation && enabled && canLoad() && !locked() && !hold() && !map.isMoving();
@@ -416,7 +425,10 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
       }
     }, 120);
   }
-  map.on("movestart", cancel);
+  map.on("movestart", () => {
+    cancel();
+    if (sources.pending) sources.preview(null);
+  });
   document.addEventListener("visibilitychange", cancel);
   document.getElementById("census-wrap")?.addEventListener("change", cancel, true);
   const panel = document.getElementById("census-panel");
@@ -434,7 +446,12 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
   label.append(input, " Follow map");
   label.classList.add("follow-map");
   panel.insertBefore(label, document.getElementById("census-area-row"));
-  return { moved, cancel };
+  function resume() {
+    if (!sources.pending) return;
+    sources.preview(null);
+    moved();
+  }
+  return { moved, cancel, resume };
 }
 
 // Rebuild only the controls that describe this census. Page-specific
@@ -455,11 +472,184 @@ function syncControls(rc, home, level, select) {
   const input = document.getElementById("census-area-input");
   input.value = "";
   input.dispatchEvent(new Event("input"));
-  const source = document.getElementById("censusSource");
-  if (source) source.hidden = rc !== home || !home.pulotuCultures;
+
   const period = document.querySelector('#censusPoints option[value="period"]');
   if (period) period.disabled = period.hidden = rc !== home;
 }
 
-window.PowCensus = { metrics: CENSUS_METRICS_BASE, fetchCensusSummary, destination, validatePair, follow, syncControls };
+// The map requests only the shaded images for the selected measure.
+const incomes = ["#e1f5ed", "#a1dfcf", "#56bfb4", "#278e99", "#215c79", "#19314e"];
+const areaMaps = {
+  AU: [
+    { id: "disadvantage", label: "Disadvantage", year: 2021,
+      credit: "ABS · Relative disadvantage (IRSD)", geography: "SA2",
+      colours: ["#54274b", "#a44054", "#dc7752", "#efa965", "#f9deb0"],
+      bins: ["1–2 · most disadvantaged", "3–4", "5–6", "7–8", "9–10 · least disadvantaged"],
+      note: "National deciles for areas in Australia. A rank describes an area as a whole." }
+  ],
+  NZ: [
+    { id: "household", label: "Household income", year: 2023,
+      credit: "Stats NZ · Median household income (NZD)", geography: "SA2",
+      colours: incomes, bins: ["Under $50k", "$50k to under $75k", "$75k to under $100k", "$100k to under $125k", "$125k to under $150k", "$150k or more"],
+      note: "Total annual income of households in occupied private dwellings." },
+    { id: "personal", label: "Personal income", year: 2023,
+      credit: "Stats NZ · Median personal income (15+, NZD)", geography: "SA2",
+      colours: incomes, bins: ["Under $25k", "$25k to under $35k", "$35k to under $45k", "$45k to under $55k", "$55k to under $65k", "$65k or more"],
+      note: "Total annual income of usual residents aged 15 and over." },
+    { id: "unemployment", label: "Unemployment", year: 2023,
+      credit: "Stats NZ · Unemployment rate (15+)", geography: "SA2",
+      colours: incomes, bins: ["Under 2%", "2% to under 4%", "4% to under 6%", "6% to under 8%", "8% to under 10%", "10% or more"],
+      note: "Calculated from census counts of usual residents aged 15 and over. The rate is the percentage of the labour force who were unemployed. Rounding can affect small areas." }
+  ]
+};
+function areaCredit(key, layer, country) {
+  const details = document.createElement("details");
+  const heading = document.createElement("summary");
+  heading.textContent = "About these data";
+  details.append(heading, layer.note + " ");
+  const nz = country === "NZ";
+  const link = (text, href) => {
+    const a = document.createElement("a");
+    a.textContent = text;
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  };
+  if (nz) {
+    details.append("This work is based on Stats NZ’s data which are licensed by Stats NZ for reuse under the ",
+      link("Creative Commons Attribution 4.0 International licence", "https://creativecommons.org/licenses/by/4.0/"), ". ",
+      link("2023 Census", "https://www.stats.govt.nz/2023-census/"));
+  } else {
+    details.append("Adapted from Australian Bureau of Statistics, © Commonwealth of Australia, ",
+      link("SEIFA 2021", "https://www.abs.gov.au/statistics/people/people-and-communities/socio-economic-indexes-areas-seifa-australia/2021"),
+      " and ASGS Edition 3. ", link("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"));
+  }
+  details.append(". Shading groups statistical areas (SA2) into bands.");
+  key.append(details);
+}
+
+// Ranges of non-empty tile numbers, generated from the image paths. A
+// transparent pixel covers empty ocean without a network request.
+const coverage = /* area coverage */ {};
+function areaRequest(url, type) {
+  if (type !== "Tile" || !url.includes("/_shared/layers/")) return { url };
+  const parts = /\/_shared\/layers\/([a-z]+)\/(\d+)\/(\d+)-(\d+)\.png$/.exec(url);
+  if (!parts) return { url };
+  const [, name, z, x, y] = parts;
+  const ranges = coverage[name]?.[z];
+  if (!ranges) return { url };
+  const index = Number(x) * (2 ** Number(z)) + Number(y);
+  for (let i = 0; i < ranges.length; i += 2) {
+    if (index < ranges[i]) break;
+    if (index <= ranges[i + 1]) return { url };
+  }
+  return { url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==" };
+}
+
+// The chosen layer can outlive a country's coverage. Keep it selected
+// across gaps without drawing a substitute or changing the place dots.
+const sources = {
+  id: "census",
+  label: "",
+  extra: null,
+  gap: false,
+  get other() { return this.id !== "census"; },
+  get custom() { return this.gap || Boolean(this.extra); },
+  options(rc, id = this.id) {
+    const select = document.getElementById("censusSource");
+    const entries = [{ id: "census", label: "Religion" }];
+    if (rc.pulotuCultures) entries.push({ id: "pulotu", label: "Pulotu" });
+    entries.push(...(areaMaps[rc.countryCode] || []));
+    const chosen = entries.find(entry => entry.id === id);
+    this.id = id;
+    this.gap = !chosen;
+    if (chosen) this.label = chosen.label;
+    else entries.push({ id, label: this.label + " · unavailable" });
+    this.extra = chosen?.colours ? chosen : null;
+    select.replaceChildren(...entries.map(entry => new Option(entry.label, entry.id)));
+    select.value = id;
+    select.hidden = entries.length === 1;
+    select.setAttribute("aria-label", "Map layer");
+    const panel = document.getElementById("census-panel");
+    panel.classList.toggle("alternate", this.custom);
+    panel.classList.toggle("pulotu-mode", id === "pulotu" && !this.gap);
+    document.getElementById("census-wrap").classList.toggle("other-source", this.other);
+    let key = document.getElementById("layer-key");
+    if (!key) {
+      key = document.createElement("div");
+      key.id = "layer-key";
+      document.getElementById("census-options").after(key);
+    }
+    key.hidden = !this.custom;
+    key.replaceChildren();
+    if (this.gap) {
+      key.textContent = this.label + " is unavailable here.";
+    } else if (this.extra) {
+      const { credit, year, bins, colours, geography } = this.extra;
+      key.textContent = [credit, year, geography].filter(Boolean).join(" · ");
+      for (const [i, bin] of bins.entries()) {
+        const line = document.createElement("div");
+        const chip = document.createElement("span");
+        chip.style.background = colours[i];
+        line.append(chip, bin);
+        key.append(line);
+      }
+      key.append("Clear areas · no data");
+      areaCredit(key, this.extra, rc.countryCode);
+    }
+    return id === "pulotu" && !this.gap;
+  },
+  paint(map, enabled, before) {
+    const id = "area-overlay";
+    const active = enabled && this.extra;
+    const key = active ? id + "-" + active.id : null;
+    const old = map.getLayer(id)?.source;
+    if (old === key) return;
+    if (old) {
+      map.removeLayer(id);
+      map.removeSource(old);
+    }
+    if (!key || !map.getLayer(before)) return;
+    if (!map.getSource(key)) map.addSource(key, {
+      type: "raster", tileSize: 1024, maxzoom: 9,
+      tiles: [new URL("../_shared/layers/", location.href).href + active.id + "/{z}/{x}-{y}.png"],
+      attribution: active.credit
+    });
+    map.addLayer({ id, source: key, type: "raster",
+      paint: { "raster-opacity": 0.8, "raster-fade-duration": 0 } }, before);
+  },
+  preview(target) {
+    const fold = document.getElementById("census-fold");
+    this.pending = target;
+    fold.classList.toggle("preview-country", Boolean(target));
+    fold.querySelector(".layer-country").textContent = target?.name || this.name;
+    fold.title = target ? target.name + " · Layers off" : this.title;
+  },
+  caption(rc, fold) {
+    const name = rc.title.split(" · ").at(-1);
+    let country = fold.querySelector(".layer-country");
+    if (!country) {
+      country = document.createElement("span");
+      country.className = "layer-country";
+      fold.querySelector(".census-fold-text").prepend(country);
+    }
+    const prev = country.textContent;
+    if (prev !== name) {
+      country.textContent = name;
+      if (prev && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        country.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 320 });
+      }
+    }
+    const heading = document.getElementById("census-panel-heading");
+    heading.classList.remove("sr-only");
+    heading.textContent = name;
+    fold.title = name + " · " + fold.title;
+    this.name = name;
+    this.title = fold.title;
+    if (this.pending) this.preview(this.pending);
+  }
+};
+
+window.PowCensus = { sources, areaRequest, metrics: CENSUS_METRICS_BASE, fetchCensusSummary, destination, validatePair, follow, syncControls };
 })();

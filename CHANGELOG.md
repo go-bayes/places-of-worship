@@ -4,6 +4,7 @@
 
 ### 2026-12-14
 
+- Tap the country name to choose a layer. The eye hides the layer and leaves the country name in view. You can explore relative disadvantage in Australia, income and unemployment in New Zealand, and Pulotu records in parts of the Pacific.
 - On country data maps, the census follows a settled view of another country. The map keeps your measure where available and shows the local year and geography. Clear **Follow map** in the census panel to stay with one country. On a phone, the Data button now shows when another country is available.
 
 ### 2026-12-13

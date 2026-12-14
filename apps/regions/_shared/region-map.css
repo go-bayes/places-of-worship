@@ -1106,3 +1106,65 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   cursor: pointer;
 }
 #census-follow { margin: 0; width: 18px; height: 18px; accent-color: var(--action); }
+
+/* A stable country and layer label beside a separate visibility switch. */
+#census-wrap #census-toggle .census-label-long,
+#census-wrap #census-toggle .census-label-short { display: none; }
+#census-wrap #census-toggle::before { content: "Layers"; }
+#census-wrap #census-fold-row { flex-wrap: nowrap; align-items: center; }
+#census-fold-row #census-fold {
+  flex: 1 1 auto; text-align: left; flex-wrap: nowrap; padding: 6px 16px;
+  line-height: 1.25; min-height: 50px; border-radius: 18px;
+}
+#census-fold-row #census-fold .census-fold-text {
+  display: block; white-space: normal; flex: auto; font-size: .8125rem; color: #d6e3f5;
+}
+#census-fold .layer-country { display: block; font-size: .9375rem; font-weight: 700; color: white; }
+#census-fold .layer-country::after { content: " ▾"; font-size: .8rem; color: #b2c7e4; }
+#census-fold-row #census-fold .census-fold-metric { display: inline; white-space: normal; font-weight: 400; }
+#census-fold .census-fold-change, #census-fold .census-fold-dot,
+#census-wrap.other-source #census-select-area,
+#census-panel.alternate :is(#census-passport,#censusMetric,#censusLevel,#census-area-row,#census-legend,#census-evidence,#census-partial-note) { display: none; }
+#census-wrap #census-switch {
+  width: 44px; height: 44px; flex: 0 0 44px; padding: 0; justify-content: center; order: 3;
+  border-radius: 50%; gap: 0;
+}
+#census-switch .census-switch-text, #census-switch .layer-check {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+#census-wrap #census-switch::before {
+  content: ""; width: 23px; height: 23px; background: currentColor; border: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9'%3E%3Cpath d='M2 12Q12 -4 22 12Q12 28 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+#census-switch.census-switch-off::after { content: ""; position: absolute; width: 26px; height: 2px; background: currentColor; transform: rotate(45deg); }
+#census-panel-heading { margin: 0 34px 10px 56px; line-height: 1.25; min-height: 44px; display: flex; align-items: center; font-size: 1.05rem; }
+#census-panel > #census-switch { position: absolute; left: 13px; top: 10px; }
+#census-panel #census-close { display: flex; top: 9px; }
+#census-options #censusSource { flex-basis: 100%; width: 100%; }
+#layer-key { font-size: .875rem; line-height: 1.6; margin: 10px 0; }
+#layer-key > div { display: flex; align-items: center; gap: 8px; }
+#layer-key span { width: 24px; height: 12px; border-radius: 2px; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #census-fold .census-fold-level { display: none; }
+  #census-fold-row #census-select-area { font-size: 0; flex: 0 0 44px; padding: 0; order: 2; }
+  #census-fold-row #census-select-area::before {
+    content: ""; display: inline-block; width: 16px; height: 16px; border: 2px dashed currentColor; border-radius: 4px;
+  }
+}
+
+#census-fold-row #census-fold.preview-country .census-fold-text > :not(.layer-country),
+#census-panel.pulotu-mode #census-area-row,
+#census-panel.alternate .select-wrap:has(#censusMetric, #censusLevel) { display: none; }
+#census-fold.preview-country .census-fold-text::after { content: "Layers off"; }
+#census-panel.pulotu-mode #census-legend { display: flex; flex-direction: column-reverse; }
+#census-panel.pulotu-mode #census-legend[hidden] { display: none; }
+
+@media (pointer: coarse), (max-width: 640px) {
+  #census-panel #census-options select { min-height: 44px; font-size: 1rem; }
+}
+#census-switch.census-switch-off { position: relative; }
+#layer-key > div:first-child { margin-top: 8px; }
+#layer-key > div:last-child { margin-bottom: 8px; }
+#layer-key span { box-shadow: inset 0 0 0 1px #ffffff45; }
+#layer-key summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+#layer-key a { color: #b6dcff; }

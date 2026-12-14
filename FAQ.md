@@ -313,6 +313,14 @@ interface should accept valid dates from 1600 onward so RAs can record mission,
 colonial, and denominational evidence without forcing it into modern census
 target years.
 
+## What happens when I move to another country with a layer selected?
+
+With **Follow map** on, the country name changes when you settle over a country with a data map. If a layer is unavailable there, the map clears the shading or symbols and keeps your selection. Move back to restore the layer. Tap the country name to choose a different layer. Use the **Places** menu to hide or show worship places separately.
+
+The [Australian map](https://religionmap.org/apps/regions/au/) groups areas by their national rank on the [2021 Index of Relative Socio-economic Disadvantage](https://www.abs.gov.au/statistics/people/people-and-communities/socio-economic-indexes-areas-seifa-australia/2021). The [New Zealand map](https://religionmap.org/apps/regions/nz/) shows bands of median household income, median personal income and unemployment from the [2023 Census](https://www.stats.govt.nz/2023-census/). Each measure describes a statistical area. You cannot infer the circumstances of a congregation or household from the colour of an area.
+
+On the [Vanuatu map](https://religionmap.org/apps/regions/vu/), Pulotu points represent cultures. Use the time control to explore Pulotu’s traditional, post-contact and current periods. The dates of those periods vary across cultures.
+
 ## Will the map generate tasks automatically?
 
 That is the target workflow. A deterministic task generator should read the

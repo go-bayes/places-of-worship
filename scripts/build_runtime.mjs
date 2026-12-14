@@ -106,6 +106,30 @@ export function bootHome(table, boot) {
   return transformSync(data + boot, { minify: true, format: "iife", charset: "utf8" }).code;
 }
 
+// Coalesce adjacent image tiles so empty ocean needs no request.
+function areaCoverage() {
+  const root = join(ROOT, DIR, "layers");
+  const coverage = {};
+  for (const name of ["disadvantage", "household", "personal", "unemployment"]) {
+    coverage[name] = [];
+    for (let z = 0; z <= 9; z++) {
+      const size = 2 ** z;
+      const cells = readdirSync(join(root, name, String(z))).map(file => {
+        const match = /^(\d+)-(\d+)\.png$/.exec(file);
+        if (!match || +match[1] >= size || +match[2] >= size) throw new Error("unexpected image " + file);
+        return Number(match[1]) * size + Number(match[2]);
+      }).sort((a, b) => a - b);
+      const ranges = [];
+      for (const cell of cells) {
+        if (ranges.at(-1) + 1 === cell) ranges[ranges.length - 1] = cell;
+        else ranges.push(cell, cell);
+      }
+      coverage[name].push(ranges);
+    }
+  }
+  return coverage;
+}
+
 // Country pages own the definitions. Derive a passive, integrity-pinned
 // copy so a map can change census without evaluating another page's HTML.
 export function censusFiles() {
@@ -113,13 +137,16 @@ export function censusFiles() {
   const fields = ["countryCode", "title", "censusLevels", "defaultLevel", "defaultMetric", "defaultYear",
     "timeline", "metricLabels", "metricsAvailable", "dataNoun", "popupDenominatorNote",
     "popupPlaceSnapshotNote", "pendingAreaNote", "censusFlagNote", "censusChangeNote",
-    "censusFillOpacity", "censusSourceAttribution"];
+    "censusFillOpacity", "censusSourceAttribution", "pulotuCultures"];
   for (const file of mapPages()) {
     if (!file.startsWith("apps/regions/")) continue;
     const rc = pageConfig(readFileSync(join(ROOT, file), "utf8"));
     const code = rc.countryCode.toLowerCase();
     if (file !== `apps/regions/${code}/index.html` || !/^[a-z]{2}$/.test(code) ||
         rc.overlays || !rc.censusLevels?.[rc.defaultLevel]) throw new Error(`check census definition in ${file}`);
+    if (rc.pulotuCultures && !/^\.\.\/_shared\/data\/pulotu_cultures\.geojson\?v=\w+$/.test(rc.pulotuCultures.data)) {
+      throw new Error("unexpected culture layer in " + file);
+    }
     entries[code] = Object.fromEntries(fields.filter(k => k in rc).map(k => [k, rc[k]]));
     for (const level of Object.values(rc.censusLevels)) {
       for (const key of ["summary", "summaryColumns", "boundaries"]) {
@@ -131,7 +158,8 @@ export function censusFiles() {
   }
   const json = JSON.stringify(entries, null, 2) + "\n";
   const digest = createHash("sha256").update(json).digest("base64");
-  const source = readFileSync(join(ROOT, DIR, "census-country.js"), "utf8");
+  const source = readFileSync(join(ROOT, DIR, "census-country.js"), "utf8")
+    .replace("/* area coverage */ {}", () => JSON.stringify(areaCoverage()));
   return {
     "apps/shared/data/census-maps.json": json,
     [`${DIR}/census-country.min.js`]: minify(source.replace("__CENSUS_INTEGRITY__", () => `sha256-${digest}`))

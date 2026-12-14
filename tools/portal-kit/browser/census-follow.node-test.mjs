@@ -199,3 +199,74 @@ test("a slow style and background location fixes respect the chosen country and 
     assert.deepEqual(dated, ["/apps/regions/au/data/dated_places.geojson"]);
   });
 });
+
+test("country and layer names follow the committed view and restore a missing layer", { timeout: 90000 }, async () => {
+  await withMap(PHONE, true, async page => {
+    const toggle = page.locator("#census-switch");
+    const fold = page.locator("#census-fold");
+    const label = fold.locator(".layer-country");
+    const choose = async id => {
+      await fold.click();
+      await page.selectOption("#censusSource", id);
+      await page.locator("#census-close").click();
+    };
+    const waitName = name => page.waitForFunction(value =>
+      document.querySelector(".layer-country")?.textContent === value, name);
+    assert.equal(await label.innerText(), "Australia");
+    await toggle.click();
+    await move(page, islands);
+    await waitName("Vanuatu");
+    assert.match(page.url(), /\/au\//);
+    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+    await toggle.click();
+    await checkCountry(page, "vu", 2020, "Province");
+    await choose("pulotu");
+    await page.waitForFunction(() => document.querySelector("#census-fold").title.includes("Traditional"));
+    await move(page, sydney);
+    await waitName("Australia");
+    assert.match(await fold.innerText(), /Pulotu.*Unavailable/);
+    assert.doesNotMatch(page.url(), /[&#]d=/);
+    assert.equal(await page.evaluate(() => window.map.getLayoutProperty("nz-census-fill", "visibility")), "none");
+    await move(page, islands);
+    await waitName("Vanuatu");
+    assert.match(await fold.innerText(), /Pulotu.*Traditional/);
+    await choose("census");
+    await checkCountry(page, "vu", 2020, "Province");
+  });
+});
+
+test("area maps load on demand and keep their own frame when the view changes", { timeout: 90000 }, async () => {
+  await withMap(LAPTOP, false, async page => {
+    const fold = page.locator("#census-fold");
+    const tile = id => page.waitForFunction(key => performance.getEntriesByType("resource")
+      .some(r => r.name.includes("/_shared/layers/" + key + "/") && r.decodedBodySize > 512), id);
+    const drawn = () => page.evaluate(() => window.map.getLayer("area-overlay")?.source || null);
+    const choose = async (id, words) => {
+      await fold.click();
+      await page.selectOption("#censusSource", id);
+      await page.locator("#census-close").click();
+      await tile(id);
+      assert.equal(await drawn(), "area-overlay-" + id);
+      assert.match(await fold.innerText(), words);
+      assert.doesNotMatch(page.url(), /[&#]d=/);
+    };
+    await move(page, sydney);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType("resource")
+      .some(r => r.name.includes("/_shared/layers/"))), false);
+    await choose("disadvantage", /Disadvantage.*2021.*SA2/);
+    await page.selectOption("#censusPoints", "off");
+    await move(page, [174.776, -41.28, 10]);
+    await page.waitForFunction(() => location.pathname.endsWith("/nz/"));
+    assert.equal(await drawn(), null);
+    assert.match(await fold.innerText(), /Disadvantage.*Unavailable/);
+    await choose("household", /Household income.*2023.*SA2/);
+    await choose("personal", /Personal income.*2023.*SA2/);
+    await choose("unemployment", /Unemployment.*2023.*SA2/);
+    assert.equal(await page.locator("#censusPoints").inputValue(), "off");
+    await page.locator("#census-switch").click();
+    assert.equal(await drawn(), null);
+    await page.locator("#census-switch").click();
+    await page.waitForFunction(() => window.map.getLayer("area-overlay"));
+    assert.equal(await drawn(), "area-overlay-unemployment");
+  });
+});
