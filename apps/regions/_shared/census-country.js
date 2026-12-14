@@ -363,6 +363,7 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
   function cancel() {
     generation++;
     clearTimeout(timer);
+    timer = null;
     controller?.abort();
     controller = null;
   }
@@ -371,7 +372,9 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
     const ticket = generation;
     timer = setTimeout(async () => {
       const list = await regions().catch(() => null);
-      if (ticket !== generation || map.isMoving() || !list || hold()) return;
+      if (ticket !== generation) return;
+      timer = null;
+      if (map.isMoving() || !list || hold()) return;
       const target = destination(map, list, current(), window.RegionResolve);
       // A hidden layer follows a deliberate pan by name only. No area data
       // are requested until the visitor shows the layer again.
@@ -451,7 +454,13 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
     sources.preview(null);
     moved();
   }
-  return { moved, cancel, resume };
+  function hide() {
+    // Only repeat a deliberate move that was still resolving when the
+    // layer was hidden. A location fix or programmatic move cancels it.
+    if (timer != null || controller) moved();
+    else cancel();
+  }
+  return { moved, cancel, resume, hide };
 }
 
 // Rebuild only the controls that describe this census. Page-specific
@@ -491,11 +500,11 @@ const areaMaps = {
     { id: "household", label: "Household income", year: 2023,
       credit: "Stats NZ · Median household income (NZD)", geography: "SA2",
       colours: incomes, bins: ["Under $50k", "$50k to under $75k", "$75k to under $100k", "$100k to under $125k", "$125k to under $150k", "$150k or more"],
-      note: "Total annual income of households in occupied private dwellings." },
+      note: "Total income of households in occupied private dwellings." },
     { id: "personal", label: "Personal income", year: 2023,
       credit: "Stats NZ · Median personal income (15+, NZD)", geography: "SA2",
       colours: incomes, bins: ["Under $25k", "$25k to under $35k", "$35k to under $45k", "$45k to under $55k", "$55k to under $65k", "$65k or more"],
-      note: "Total annual income of usual residents aged 15 and over." },
+      note: "Total income of usual residents aged 15 and over." },
     { id: "unemployment", label: "Unemployment", year: 2023,
       credit: "Stats NZ · Unemployment rate (15+)", geography: "SA2",
       colours: incomes, bins: ["Under 2%", "2% to under 4%", "4% to under 6%", "6% to under 8%", "8% to under 10%", "10% or more"],
@@ -530,7 +539,7 @@ function areaCredit(key, layer, country) {
 }
 
 // Ranges of non-empty tile numbers, generated from the image paths. A
-// transparent pixel covers empty ocean without a network request.
+// same-origin transparent image covers empty ocean and can be cached.
 const coverage = /* area coverage */ {};
 function areaRequest(url, type) {
   if (type !== "Tile" || !url.includes("/_shared/layers/")) return { url };
@@ -544,7 +553,7 @@ function areaRequest(url, type) {
     if (index < ranges[i]) break;
     if (index <= ranges[i + 1]) return { url };
   }
-  return { url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==" };
+  return { url: new URL("../_shared/layers/empty.png", location.href).href };
 }
 
 // The chosen layer can outlive a country's coverage. Keep it selected
@@ -556,6 +565,11 @@ const sources = {
   gap: false,
   get other() { return this.id !== "census"; },
   get custom() { return this.gap || Boolean(this.extra); },
+  restore(rc, id) {
+    // Resolve a shared image layer only against this country's catalogue.
+    const choice = areaMaps[rc.countryCode]?.find(entry => entry.id === id);
+    this.options(rc, choice?.id || "census");
+  },
   options(rc, id = this.id) {
     const select = document.getElementById("censusSource");
     const entries = [{ id: "census", label: "Religion" }];

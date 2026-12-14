@@ -253,13 +253,28 @@ test("area maps load on demand and keep their own frame when the view changes", 
     await move(page, sydney);
     assert.equal(await page.evaluate(() => performance.getEntriesByType("resource")
       .some(r => r.name.includes("/_shared/layers/"))), false);
+    await page.evaluate(() => {
+      window.layerErrors = [];
+      document.addEventListener("securitypolicyviolation", event => {
+        if (event.blockedURI.startsWith("data")) window.layerErrors.push(event.violatedDirective);
+      });
+      window.map.on("error", event => {
+        if (event.sourceId?.startsWith("area-overlay")) window.layerErrors.push(event.error.message);
+      });
+    });
     await choose("disadvantage", /Disadvantage.*2021.*SA2/);
+    // A pan offshore must replace the coastal image with a transparent tile.
+    await move(page, [157, -31, 8], false);
+    await page.waitForFunction(() => window.map.loaded() && performance.getEntriesByType("resource")
+      .some(r => r.name.endsWith("/layers/empty.png")));
+    assert.deepEqual(await page.evaluate(() => window.layerErrors), []);
     await page.selectOption("#censusPoints", "off");
     await move(page, [174.776, -41.28, 10]);
     await page.waitForFunction(() => location.pathname.endsWith("/nz/"));
     assert.equal(await drawn(), null);
     assert.match(await fold.innerText(), /Disadvantage.*Unavailable/);
     await choose("household", /Household income.*2023.*SA2/);
+    assert.match(page.url(), /[&#]layer=household/);
     await choose("personal", /Personal income.*2023.*SA2/);
     await choose("unemployment", /Unemployment.*2023.*SA2/);
     assert.equal(await page.locator("#censusPoints").inputValue(), "off");
@@ -268,5 +283,33 @@ test("area maps load on demand and keep their own frame when the view changes", 
     await page.locator("#census-switch").click();
     await page.waitForFunction(() => window.map.getLayer("area-overlay"));
     assert.equal(await drawn(), "area-overlay-unemployment");
+    await page.reload();
+    await page.waitForFunction(() => window.map?.getLayer?.("area-overlay"));
+    assert.equal(await drawn(), "area-overlay-unemployment");
+  });
+});
+
+test("hiding layers during a deliberate crossing preserves the arrival", { timeout: 90000 }, async () => {
+  await withMap(PHONE, false, async page => {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const toggle = page.locator("#census-switch");
+    const request = page.waitForRequest("**/vu/data/area_summary_adm1.json");
+    await page.route("**/vu/data/area_summary_adm1.json", async route => {
+      await gate;
+      await route.continue().catch(() => {});
+    }, { times: 1 });
+    try {
+      await move(page, islands);
+      await request;
+      await toggle.click();
+      await page.waitForFunction(() => document.querySelector(".layer-country")?.textContent === "Vanuatu");
+      assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+      assert.match(page.url(), /\/au\//);
+    } finally {
+      release();
+    }
+    await toggle.click();
+    await checkCountry(page, "vu", 2020, "Province");
   });
 });

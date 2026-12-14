@@ -321,6 +321,26 @@ The [Australian map](https://religionmap.org/apps/regions/au/) groups areas by t
 
 On the [Vanuatu map](https://religionmap.org/apps/regions/vu/), Pulotu points represent cultures. Use the time control to explore Pulotu’s traditional, post-contact and current periods. The dates of those periods vary across cultures.
 
+## How are the shaded area maps made?
+
+Each map uses Statistical Area 2 (SA2) boundaries for the year on the map. The map matches published figures to areas by code. An area stays clear if the source withholds its figure, the value is missing or the codes do not match.
+
+### Australia
+
+The [Australian Bureau of Statistics workbook](https://www.abs.gov.au/statistics/people/people-and-communities/socio-economic-indexes-areas-seifa-australia/2021/Statistical%20Area%20Level%202%2C%20Indexes%2C%20SEIFA%202021.xlsx) gives the national decile of relative disadvantage in Table 2, column G. Match the nine-digit code in column A to `area_code` in the [2021 SA2 boundaries](apps/regions/au/data/sa2_2021.geojson) from the Australian Statistical Geography Standard, Edition 3. The map groups adjacent pairs of deciles, from 1–2 (most disadvantaged) to 9–10 (least disadvantaged).
+
+### New Zealand
+
+In the [Stats NZ household table](https://services2.arcgis.com/vKb0s8tBIA3bdocZ/arcgis/rest/services/2023_Census_totals_by_topic_for_households_by_SA2/FeatureServer/0), `VAR_4_225` gives median total household income. The [individual table](https://services2.arcgis.com/vKb0s8tBIA3bdocZ/arcgis/rest/services/2023_Census_totals_by_topic_for_individuals_by_SA2/FeatureServer/3) gives median total personal income for usual residents aged 15 and over in `VAR_2_404`. Both medians are in New Zealand dollars. We retrieved the 2023 Census tables on 27 November 2026. Match `SA22023_V1_00` to the same field in the [2023 SA2 boundaries](apps/regions/nz/data/sa2_2023.geojson).
+
+For unemployment, divide the unemployed count (`VAR_2_431`) by the sum of unemployed, full-time employed (`VAR_2_429`) and part-time employed (`VAR_2_430`) residents and multiply by 100. Omit the area if any component is missing, confidential (−999) or unavailable (−997), or the sum is zero. Stats NZ rounds counts to multiples of three. The resulting percentage can be imprecise in small areas.
+
+### Colours and credits
+
+Use the bands and colours in [the map legend](apps/regions/_shared/census-country.js). A figure on a threshold belongs to the higher band. The map draws the areas in Web Mercator as transparent 1,024-pixel PNG tiles at zoom levels 0–9.
+
+The Australian map uses data adapted from the Australian Bureau of Statistics, © Commonwealth of Australia, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This work is based on Stats NZ’s data which are licensed by Stats NZ for reuse under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/).
+
 ## Will the map generate tasks automatically?
 
 That is the target workflow. A deterministic task generator should read the

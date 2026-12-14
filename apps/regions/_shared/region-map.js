@@ -9829,6 +9829,7 @@ const censusState = {
 })();
 function writeCensusHash() {
   const carriable = censusState.enabled && !pulotuState.active && !globalThis.PowCensus?.sources?.other;
+  writeHashParam("layer", censusState.enabled ? globalThis.PowCensus?.sources?.extra?.id : null);
   writeHashParam("d", carriable ? `${censusState.metric}:${censusState.year}` : null);
 }
 
@@ -12705,7 +12706,7 @@ async function setCensusEnabled(on) {
   // a censusless page has nothing to enable; returning before the state
   // write means the flag can never be left true with no store
   if (!HAS_CENSUS) return;
-  if (!on) censusFollower?.cancel();
+  if (!on) censusFollower?.hide();
   censusState.enabled = on;
   censusLayerSettled = true;
   syncCensusChrome();
@@ -12980,7 +12981,7 @@ if (censusDomainSelect && Object.keys(OVERLAY_DOMAINS).length > 1) {
 }
 // Rebuild the layer list on each country change, including the return home.
 if (censusSourceSelect && HAS_CENSUS) {
-  window.PowCensus.sources.options(censusConfig);
+  window.PowCensus.sources.restore(censusConfig, readHashParam("layer"));
   censusSourceSelect.addEventListener("change", () => {
     void setDataSource(censusSourceSelect.value);
   });
