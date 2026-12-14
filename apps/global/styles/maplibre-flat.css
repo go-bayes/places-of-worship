@@ -2391,6 +2391,12 @@ body.world-map #key-wrap:has(#counts-toggle[aria-expanded="true"]) #world-densit
     max-width: calc(100vw - 360px);
   }
 }
+@media (min-width: 641px) and (max-width: 1280px) and (min-height: 481px),
+       (min-width: 641px) and (max-width: 1280px) and (pointer: fine) {
+  body.world-map:has(#world-density-key:not([hidden])) #onboard {
+    top: calc(var(--safe-top) + 82px);
+  }
+}
 @media (min-width: 1001px) and (max-width: 1280px) {
   body.world-map #counts-wrap {
     align-items: flex-start;

@@ -51,6 +51,13 @@ for (const engine of ENGINES) {
             ),
           );
         await check();
+        const checkSparse = async () =>
+          assert.ok(await p.evaluate(() => {
+            const sparse = map.getLayer("density-sparse");
+            return sparse?.source === map.getLayer("density-overview").source &&
+              JSON.stringify(map.getFilter("density-sparse")) === JSON.stringify(map.getFilter("density-overview"));
+          }));
+        await checkSparse();
         assert.deepEqual(await streetFill(), fill);
         const [intensity, opacity] = await p.evaluate(() => [
           map.getPaintProperty("density-overview", "heatmap-intensity"),
@@ -63,10 +70,11 @@ for (const engine of ENGINES) {
         await p.selectOption("#basemapSelect", "toner");
         await ready();
         await check();
+        await checkSparse();
         await toggle.click();
         await ready();
         assert.equal(
-          await p.evaluate(() => !!map.getLayer("density-places") || !!map.getLayer("density-overview")),
+          await p.evaluate(() => ["density-places", "density-overview", "density-sparse"].some((id) => map.getLayer(id))),
           false,
         );
         assert.equal(new URL(p.url()).searchParams.has("density"), false);
@@ -77,6 +85,12 @@ for (const engine of ENGINES) {
         assert.equal(await toggle.getAttribute("aria-pressed"), "true");
         assert.ok(await p.evaluate(() => map.getZoom() < 3));
         await check();
+        await checkSparse();
+        const key = await p.locator("#world-density-key").boundingBox();
+        const menu = await p.locator("#onboard").boundingBox();
+        if (menu && key) {
+          assert.ok(key.y + key.height <= menu.y || menu.x + menu.width <= key.x);
+        }
         assert.deepEqual(record.liveAttempts, []);
         assert.deepEqual(record.errors, []);
         await context.close();

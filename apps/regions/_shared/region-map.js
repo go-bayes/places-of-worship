@@ -11158,10 +11158,10 @@ function placeSnapshotStale() {
 // possible: the key's possible-or-former switch, off by default and kept
 // for the session only (it is carried in no link or stored state)
 const placesDotState = { mode: null, future: false, possible: false };
-// heat maps share the point tiles and the active filters. remove both
+// heat maps share the point tiles and the active filters. remove the density
 // layers before replacing their sources during a basemap change.
 function removeWorldDensity() {
-  for (const id of ["density-overview", "density-places"]) {
+  for (const id of ["density-overview", "density-places", "density-sparse"]) {
     if (map.getLayer(id)) map.removeLayer(id);
   }
 }
@@ -11177,6 +11177,28 @@ function drawWorldDensity(focus) {
     if (!dots) continue;
     const current = map.getFilter(sourceLayer);
     const filter = focus && current ? ["all", current, focus] : focus || current;
+    // the quarter-resolution heat texture can lose an isolated place.
+    // give each overview point a faint base without saturating dense areas.
+    if (tier === "overview") {
+      if (map.getLayer("density-sparse")) {
+        map.setFilter("density-sparse", filter ?? null);
+      } else {
+        map.addLayer({
+          id: "density-sparse",
+          type: "circle",
+          source: dots.source,
+          "source-layer": dots.sourceLayer,
+          ...(filter ? { filter } : {}),
+          maxzoom: hi,
+          paint: {
+            "circle-radius": 1.65,
+            "circle-color": "#653478",
+            "circle-opacity": 0.1,
+            "circle-blur": 0.85,
+          },
+        }, sourceLayer);
+      }
+    }
     if (map.getLayer(id)) {
       map.setFilter(id, filter ?? null);
       continue;
