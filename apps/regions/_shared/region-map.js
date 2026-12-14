@@ -4439,7 +4439,7 @@ function applyHomeShade(doc) {
   else addHomeShadeLayers(true);
 }
 function addCustomLayers() {
-  if (RC.enableDensity) removeWorldDensity();
+  if (RC.enableDensity) density?.clear();
   Object.values(LAYERS).forEach((id) => {
     if (map.getLayer(id)) {
       map.removeLayer(id);
@@ -11158,174 +11158,44 @@ function placeSnapshotStale() {
 // possible: the key's possible-or-former switch, off by default and kept
 // for the session only (it is carried in no link or stored state)
 const placesDotState = { mode: null, future: false, possible: false };
-// heat maps share the point tiles and the active filters. remove the density
-// layers before replacing their sources during a basemap change.
-function removeWorldDensity() {
-  for (const id of ["density-overview", "density-places", "density-sparse"]) {
-    if (map.getLayer(id)) map.removeLayer(id);
-  }
-}
-
-function drawWorldDensity(focus) {
-  for (const [tier, lo, hi] of [
-    ["overview", 0, 6],
-    ["places", 6, 24],
-  ]) {
-    const id = "density-" + tier,
-      sourceLayer = "pow-" + tier + "-points";
-    const dots = map.getLayer(sourceLayer);
-    if (!dots) continue;
-    const current = map.getFilter(sourceLayer);
-    const filter = focus && current ? ["all", current, focus] : focus || current;
-    // the quarter-resolution heat texture can lose an isolated place.
-    // give each overview point a faint base without saturating dense areas.
-    if (tier === "overview") {
-      if (map.getLayer("density-sparse")) {
-        map.setFilter("density-sparse", filter ?? null);
-      } else {
-        map.addLayer({
-          id: "density-sparse",
-          type: "circle",
-          source: dots.source,
-          "source-layer": dots.sourceLayer,
-          ...(filter ? { filter } : {}),
-          maxzoom: hi,
-          paint: {
-            "circle-radius": 1.65,
-            "circle-color": "#653478",
-            "circle-opacity": 0.1,
-            "circle-blur": 0.85,
-          },
-        }, sourceLayer);
-      }
-    }
-    if (map.getLayer(id)) {
-      map.setFilter(id, filter ?? null);
-      continue;
-    }
-    map.addLayer(
-      {
-        id,
-        type: "heatmap",
-        source: dots.source,
-        "source-layer": dots.sourceLayer,
-        ...(filter ? { filter } : {}),
-        minzoom: lo,
-        maxzoom: hi,
-        paint: {
-          // at low zoom n counts the mapped places represented by a grid dot.
-          "heatmap-weight": ["max", 1, ["to-number", ["get", "n"], 1]],
-          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 3, 2, 4.5, 6, 10, 10, 16, 13, 29],
-          // even a single place must clear the kernel threshold.
-          "heatmap-intensity": [
-            "interpolate",
-            ["exponential", 1.65],
-            ["zoom"],
-            0,
-            0.002,
-            2,
-            0.0025,
-            4,
-            0.004,
-            6,
-            0.014,
-            8,
-            0.045,
-            10,
-            0.19,
-            12,
-            0.59,
-            14,
-            0.98,
-          ],
-          "heatmap-color": [
-            "interpolate",
-            ["linear"],
-            ["heatmap-density"],
-            0,
-            "rgba(48,19,70,0)",
-            0.02,
-            "rgba(80,32,102,.39)",
-            0.14,
-            "rgba(113,34,120,.81)",
-            0.46,
-            "#ba3863",
-            1,
-            "#ffae42",
-          ],
-          "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.81, 14, 0],
-        },
-      },
-      sourceLayer,
-    );
-  }
-}
-
-// only the world map offers the density switch. a saved link can open it directly.
+// leave the renderer out of the ordinary first load.
+let density;
 if (RC.enableDensity) {
-  placesDotState.density = urlParams.get("density") === "1";
   const button = document.createElement("button");
   button.type = "button";
   button.id = "world-density";
   button.className = "shell-pill";
-  button.setAttribute("aria-describedby", "world-density-key");
   button.title = "Concentration of mapped places of worship at this zoom · September 2026";
-  button.setAttribute("aria-pressed", String(placesDotState.density));
+  button.setAttribute("aria-pressed", "false");
   button.innerHTML = '<i aria-hidden="true"></i>Density';
   document.getElementById("counts-bar").append(button);
-  const key = document.createElement("div");
-  key.id = "world-density-key";
-  key.className = "shell-pill";
-  key.hidden = true;
-  key.innerHTML = 'Sparse <i aria-hidden="true"></i> Dense <span>Sep 2026</span>';
-  document.getElementById("key-wrap").append(key);
-  button.onclick = () => {
-    placesDotState.density = !placesDotState.density;
-    placeHover?.remove();
-    map.getCanvas().style.cursor = "";
-    syncPlaceDotEra();
-    const url = new URL(location.href);
-    if (placesDotState.density) url.searchParams.set("density", "1");
-    else url.searchParams.delete("density");
-    history.replaceState(history.state, "", url);
-    announce(placesDotState.density ? button.title : "Place dots");
-  };
+  async function openDensity() {
+    button.disabled = true;
+    try {
+      const module = await import(new URL("world-density.js?v=20261216q", new URL(SHARED_BASE, location.href)).href);
+      density = module.mountDensity(map, LAYERS, button, placesDotState, () => {
+        placeHover?.remove();
+        map.getCanvas().style.cursor = "";
+        if (map.getLayer(LAYERS.places)) syncPlaceDotEra();
+      }, announce);
+    } catch {
+      button.textContent = "Unavailable";
+      button.title = "Density unavailable. Reload the map to try again.";
+      announce(button.title);
+      return;
+    }
+    button.disabled = false;
+    density.toggle();
+  }
+  button.onclick = openDensity;
+  if (urlParams.get("density") === "1") openDensity();
 }
 
-// keep points queryable for counts. at street scale they
-// reappear over the shading, so a place can still be opened in context.
 function syncWorldDensity() {
-  const available = effectiveDotMode() === "all" && !timeState.on;
-  const on = Boolean(placesDotState.density && available);
-  placesDotState.densityActive = on;
-  const button = document.getElementById("world-density");
-  button.hidden = !available;
-  button.setAttribute("aria-pressed", String(on));
-  document.getElementById("world-density-key").hidden = !on;
-  if (!on) {
-    removeWorldDensity();
-    return;
-  }
-  const focus = traditionFocus
+  document.getElementById("world-density").hidden = effectiveDotMode() !== "all" || timeState.on;
+  density?.sync(traditionFocus
     ? traditionCondition(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined)
-    : null;
-  drawWorldDensity(focus);
-
-  // preserve the street opacity, including hollow dots and focus.
-  // zoom expressions must stay at the top level of a paint property.
-  for (const [id, prop] of [
-    [LAYERS.overview, "circle-opacity"],
-    [LAYERS.overview, "circle-stroke-opacity"],
-    [LAYERS.places, "circle-opacity"],
-    [LAYERS.places, "circle-stroke-opacity"],
-    [LAYERS.shapes, "icon-opacity"],
-    [LAYERS.marks, "icon-opacity"],
-  ]) {
-    if (!map.getLayer(id)) continue;
-    const original = map.getPaintProperty(id, prop) ?? 1;
-    const street = Array.isArray(original) && original[0] === "interpolate" ? original.at(-1) : original;
-    map.setPaintProperty(id, prop, ["interpolate", ["linear"], ["zoom"], 12, 0.001, 14, street]);
-  }
+    : null);
 }
 
 function effectivePointsMode() {

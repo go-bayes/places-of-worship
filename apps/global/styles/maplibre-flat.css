@@ -2318,7 +2318,7 @@ body.summary-open #counts { padding-top: 0; scroll-padding-top: 52px; }
   .time-panel { right: auto; width: min(50vw, 420px); }
 }
 
-/* world density and its dated key */
+/* world density switch */
 body.world-map #world-density {
   display: inline-flex;
   align-items: center;
@@ -2338,35 +2338,7 @@ body.world-map #world-density i {
   background: radial-gradient(#ffda75 10%, #e55377 43%, #752574 70%);
   box-shadow: 0 0 0 1px #fff5;
 }
-body.world-map #world-density[aria-pressed="true"] {
-  background: #ffcf79;
-  color: #12253b;
-}
-body.world-map #world-density-key {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: 550 11px var(--font);
-  padding: 5px 11px;
-  min-height: 0;
-  pointer-events: none;
-}
-body.world-map #world-density-key i {
-  width: 62px;
-  height: 6px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #886797, #712278, #ba3863, #ffae42);
-}
-body.world-map #world-density-key span {
-  border-left: 1px solid #ffffff4a;
-  padding-left: 8px;
-  margin-left: 3px;
-}
-body.world-map #world-density-key[hidden],
-body.world-map #world-density[hidden],
-body.world-map #key-wrap:has(#counts-toggle[aria-expanded="true"]) #world-density-key {
-  display: none;
-}
+body.world-map #world-density[hidden] { display: none; }
 @media (max-width: 640px) {
   body.world-map #counts-bar {
     max-width: calc(100vw - 24px);
@@ -2375,9 +2347,6 @@ body.world-map #key-wrap:has(#counts-toggle[aria-expanded="true"]) #world-densit
   body.world-map #world-density {
     font-size: 12px;
     padding: 0 10px;
-  }
-  body.world-map #world-density-key {
-    align-self: flex-start;
   }
 }
 @media (max-width: 355px) {
@@ -2391,12 +2360,6 @@ body.world-map #key-wrap:has(#counts-toggle[aria-expanded="true"]) #world-densit
     max-width: calc(100vw - 360px);
   }
 }
-@media (min-width: 641px) and (max-width: 1280px) and (min-height: 481px),
-       (min-width: 641px) and (max-width: 1280px) and (pointer: fine) {
-  body.world-map:has(#world-density-key:not([hidden])) #onboard {
-    top: calc(var(--safe-top) + 82px);
-  }
-}
 @media (min-width: 1001px) and (max-width: 1280px) {
   body.world-map #counts-wrap {
     align-items: flex-start;
@@ -2405,8 +2368,4 @@ body.world-map #key-wrap:has(#counts-toggle[aria-expanded="true"]) #world-densit
   body.world-map #counts-wrap > #key-wrap {
     align-items: flex-start;
   }
-}
-body.world-map:is(.places-open, .compare-open, .pair-open, .time-on, .census-open, .card-open)
-  #world-density-key {
-  display: none;
 }

@@ -17,9 +17,15 @@ for (const engine of ENGINES) {
         const p = await context.newPage();
         const ready = () =>
           p.waitForFunction(() => window.map?.getLayer("pow-places-points") && map.loaded());
-        await p.goto(`${SITE}/apps/global/#map=10/51.5/-0.12&f=muslim`);
-        await ready();
         const toggle = p.locator("#world-density");
+        const rendererRequests = () => record.requests.filter((r) => r.url.endsWith("/world-density.js"));
+        await p.goto(`${SITE}/apps/global/`);
+        await ready();
+        assert.equal(await p.locator("#basemapSelect").inputValue(), "backdrop");
+        assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+        assert.equal(rendererRequests().length, 0);
+        await p.goto(`${SITE}/apps/global/?density=0#map=10/51.5/-0.12&f=muslim`);
+        await ready();
         assert.equal(await toggle.getAttribute("aria-pressed"), "false");
         assert.equal(await p.evaluate(() => !!map.getLayer("density-places")), false);
         await p.waitForFunction(() => !!map.getFilter("pow-places-points"));
@@ -29,7 +35,9 @@ for (const engine of ENGINES) {
         assert.equal(fill[0], "case");
         const before = requests;
         await toggle.click();
+        await p.waitForFunction(() => !!map.getLayer("density-places"));
         await ready();
+        assert.equal(rendererRequests().length, 1);
         assert.equal(await toggle.getAttribute("aria-pressed"), "true");
         assert.equal(new URL(p.url()).searchParams.get("density"), "1");
         assert.equal(await p.locator("#world-density-key").isVisible(), true);
@@ -81,6 +89,7 @@ for (const engine of ENGINES) {
         assert.equal(await p.locator("#world-density-key").isVisible(), false);
         assert.deepEqual(await streetFill(), fill);
         await p.goto(`${SITE}/apps/global/?density=1`);
+        await p.waitForFunction(() => !!window.map?.getLayer("density-overview"));
         await ready();
         assert.equal(await toggle.getAttribute("aria-pressed"), "true");
         assert.ok(await p.evaluate(() => map.getZoom() < 3));
@@ -88,9 +97,8 @@ for (const engine of ENGINES) {
         await checkSparse();
         const key = await p.locator("#world-density-key").boundingBox();
         const menu = await p.locator("#onboard").boundingBox();
-        if (menu && key) {
-          assert.ok(key.y + key.height <= menu.y || menu.x + menu.width <= key.x);
-        }
+        assert.ok(key && menu);
+        assert.ok(key.y + key.height <= menu.y || menu.x + menu.width <= key.x);
         assert.deepEqual(record.liveAttempts, []);
         assert.deepEqual(record.errors, []);
         await context.close();

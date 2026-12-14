@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261216p",
+  "sw_version": "20261216q",
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
@@ -51,9 +51,9 @@
     },
     "apps/global/styles/maplibre-flat.min.css": {
       "stamps": [
-        "20261216p"
+        "20261216q"
       ],
-      "sha256": "694f304b73fd7ecb439c68a359770269453e6ce1930dab8795dbfb578e9e8c84"
+      "sha256": "981a2349467657211317dff529547c5f5c21462ed58e845e78aae71be2744f34"
     },
     "apps/regions/_shared/census-country.min.js": {
       "stamps": [
@@ -93,9 +93,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261216p"
+        "20261216q"
       ],
-      "sha256": "34af59efc529355ab0a24a005b6686f1151b948194ab0d3c0a835edce88c2529"
+      "sha256": "ea96149e69accd891747a9529368fd105783bcbe0aebd6c3425a6e5314cf379f"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [
@@ -318,6 +318,12 @@
         "20260904a"
       ],
       "sha256": "de042c1f29632b8347b2ef707d86a2901fb7fbf80242ada8982ef8d7cfe2c02e"
+    },
+    "apps/shared/world-density.js": {
+      "stamps": [
+        "20261216q"
+      ],
+      "sha256": "4ce669d4447097ca1f16bdac750343db03546b87b296e7bbdbc1958f239fb959"
     }
   }
 }
