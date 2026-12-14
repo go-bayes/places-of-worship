@@ -64,7 +64,7 @@ function makeMap(hash = "") {
     setTimeout: (callback) => { timers.push(callback); },
     addPlacesLayer: () => layers.add(places),
     LAYERS: { places, overview: "pow-overview-points" },
-    SOURCES: {},
+    RC: {}, SOURCES: {},
     HOME_SHADE: {},
     OVERVIEW_ENABLED: false,
     HAS_CENSUS: false,

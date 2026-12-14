@@ -1,0 +1,73 @@
+// density uses the same filters and sources across a style change.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ENGINES, LAPTOP, PHONE, SITE, guardedContext, launch } from "../lib/browser.mjs";
+
+for (const engine of ENGINES) {
+  test(`world density follows the point tiles (${engine})`, async () => {
+    const browser = await launch(engine);
+    try {
+      for (const device of [PHONE, LAPTOP]) {
+        const { context, record } = await guardedContext(browser, { ...device, serviceWorkers: "block" });
+        let requests = 0;
+        await context.route("https://tiles.placemap.org/**", (route) => {
+          requests++;
+          return route.fulfill({ status: 204, body: "" });
+        });
+        const p = await context.newPage();
+        const ready = () =>
+          p.waitForFunction(() => window.map?.getLayer("pow-places-points") && map.loaded());
+        await p.goto(`${SITE}/apps/global/#map=10/51.5/-0.12&f=muslim`);
+        await ready();
+        const toggle = p.locator("#world-density");
+        assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+        assert.equal(await p.evaluate(() => !!map.getLayer("density-places")), false);
+        await p.waitForFunction(() => !!map.getFilter("pow-places-points"));
+        const before = requests;
+        await toggle.click();
+        await ready();
+        assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+        assert.equal(new URL(p.url()).searchParams.get("density"), "1");
+        assert.equal(await p.locator("#world-density-key").isVisible(), true);
+        assert.ok(before > 0);
+        assert.equal(requests, before);
+        const check = async () =>
+          assert.ok(
+            await p.evaluate(() =>
+              ["overview", "places"].every((t) => {
+                const id = "density-" + t,
+                  dots = "pow-" + t + "-points";
+                const layer = map.getLayer(id);
+                return (
+                  layer?.type === "heatmap" &&
+                  layer.source === map.getLayer(dots).source &&
+                  JSON.stringify(map.getFilter(id)) === JSON.stringify(map.getFilter(dots))
+                );
+              }),
+            ),
+          );
+        await check();
+        await p.selectOption("#basemapSelect", "toner");
+        await ready();
+        await check();
+        await toggle.click();
+        await ready();
+        assert.equal(
+          await p.evaluate(() => !!map.getLayer("density-places") || !!map.getLayer("density-overview")),
+          false,
+        );
+        assert.equal(new URL(p.url()).searchParams.has("density"), false);
+        await p.goto(`${SITE}/apps/global/?density=1`);
+        await ready();
+        assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+        assert.ok(await p.evaluate(() => map.getZoom() < 3));
+        await check();
+        assert.deepEqual(record.liveAttempts, []);
+        assert.deepEqual(record.errors, []);
+        await context.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+}

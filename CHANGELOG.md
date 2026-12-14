@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-15
+
+- Choose **Density** beside the place count on the world map to see where mapped places of worship cluster. The shading follows your filters and the tradition you select. It shows relative concentration at the current zoom using September 2026 records. Mapping coverage varies by region.
+
 ### 2026-12-14
 
 - Tap the country name to choose a layer. The eye hides the layer and leaves the country name in view. You can explore relative disadvantage in Australia, income and unemployment in New Zealand, and Pulotu records in parts of the Pacific.

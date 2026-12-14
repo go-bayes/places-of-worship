@@ -426,10 +426,16 @@ function interpolate(expr, z) {
   assert.doesNotMatch(lift("function measureSummary(") + tallyBody, /possible/i);
   const nReads = [...runtime.matchAll(/properties\?\.n\b|\["get", "n"\]|props\.n\b|\bp\.n\b/g)].map((m) => m.index);
   const tallyStart = runtime.indexOf("function traditionTally(");
-  assert.ok(nReads.length >= 1 && nReads.every((i) => i > tallyStart && i < tallyStart + tallyBody.length), "n is summed only in traditionTally");
+  const draw = lift("function drawWorldDensity(");
+  const drawStart = runtime.indexOf("function drawWorldDensity(");
+  assert.doesNotMatch(draw, /possible/i);
+  assert.match(draw, /"heatmap-weight": .*\["get", "n"\]/);
+  assert.ok(nReads.some(i => i > tallyStart && i < tallyStart + tallyBody.length));
+  assert.ok(nReads.every(i => (i > tallyStart && i < tallyStart + tallyBody.length) ||
+    (i > drawStart && i < drawStart + draw.length)), "only the tally and density use representative weights");
   // the representative-dot logic reads only the place tiers
   assert.doesNotMatch(lift("function isRepresentativeDot("), /possible/i);
-  checks += 13;
+  checks += 16;
 }
 
 // 8. the points select keeps exactly its modes, the global map gains no
