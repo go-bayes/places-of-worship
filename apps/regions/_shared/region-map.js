@@ -493,8 +493,8 @@ const CONFIG = {
   center: HOME_CAMERA ? HOME_CAMERA.center : RC.center,
   initialZoom: HOME_CAMERA ? HOME_CAMERA.zoom : RC.initialZoom,
   streetViewMinZoom: 14,
-  mobileMinZoom: RC.homeView === "world" ? 0 : 3.0,
-  desktopMinZoom: RC.homeView === "world" ? 0 : 1.5,
+  mobileMinZoom: RC.enableDensity || RC.homeView === "world" ? 0 : 3.0,
+  desktopMinZoom: RC.enableDensity || RC.homeView === "world" ? 0 : 1.5,
   tiles: {
     // the openstreetmap edition of 2026-09-01 (tools/tiles-r2/README.md,
     // "OpenStreetMap edition build"): in every country the dots and counts
@@ -3654,7 +3654,7 @@ function addOverviewLayer() {
 
   if (!IS_MOBILE && !overviewHandlersAttached) {
     overviewHandlersAttached = true;
-    map.on("mouseenter", LAYERS.overview, () => { if (!placesDotState.density) map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseenter", LAYERS.overview, () => { if (!placesDotState.densityActive) map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", LAYERS.overview, () => { map.getCanvas().style.cursor = ""; });
   }
 }
@@ -4043,7 +4043,7 @@ function addPlacesLayer() {
   });
 
   map.on("mousemove", LAYERS.places, (e) => {
-    if (placesDotState.density && !timeState.on && map.getZoom() <= 12) return;
+    if (placesDotState.densityActive && map.getZoom() <= 12) return;
     map.getCanvas().style.cursor = "pointer";
     const feature = e.features && e.features[0];
     if (!feature) return;
@@ -4613,7 +4613,7 @@ function handleMapPlaceClick(e) {
   ];
   const placeLayers = [LAYERS.places, LAYERS.overview];
   // broad density patches do not identify a single place.
-  const densityOnly = placesDotState.density && !timeState.on && map.getZoom() <= 12;
+  const densityOnly = placesDotState.densityActive && map.getZoom() <= 12;
   const direct = densityOnly ? [] : featuresAt(e.point, placeLayers);
   const places = densityOnly || direct.length ? direct : featuresAt(bbox, placeLayers);
   if (places.length) {
@@ -11193,15 +11193,16 @@ function drawWorldDensity(focus) {
         paint: {
           // at low zoom n counts the mapped places represented by a grid dot.
           "heatmap-weight": ["max", 1, ["to-number", ["get", "n"], 1]],
-          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 6, 6, 10, 10, 16, 13, 29, 17, 50],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 3, 2, 4.5, 6, 10, 10, 16, 13, 29],
+          // even a single place must clear the kernel threshold.
           "heatmap-intensity": [
             "interpolate",
             ["exponential", 1.65],
             ["zoom"],
             0,
-            0.00008,
+            0.002,
             2,
-            0.00075,
+            0.0025,
             4,
             0.004,
             6,
@@ -11214,8 +11215,6 @@ function drawWorldDensity(focus) {
             0.59,
             14,
             0.98,
-            18,
-            1.5,
           ],
           "heatmap-color": [
             "interpolate",
@@ -11232,7 +11231,7 @@ function drawWorldDensity(focus) {
             1,
             "#ffae42",
           ],
-          "heatmap-opacity": 0.81,
+          "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.81, 14, 0],
         },
       },
       sourceLayer,
@@ -11260,8 +11259,6 @@ if (RC.enableDensity) {
   document.getElementById("key-wrap").append(key);
   button.onclick = () => {
     placesDotState.density = !placesDotState.density;
-    // allow a world view without moving the camera when dots return
-    if (placesDotState.density) map.setMinZoom(0);
     placeHover?.remove();
     map.getCanvas().style.cursor = "";
     syncPlaceDotEra();
@@ -11276,9 +11273,11 @@ if (RC.enableDensity) {
 // keep points queryable for counts. at street scale they
 // reappear over the shading, so a place can still be opened in context.
 function syncWorldDensity() {
-  const on = Boolean(placesDotState.density && effectiveDotMode() === "all" && !timeState.on);
+  const available = effectiveDotMode() === "all" && !timeState.on;
+  const on = Boolean(placesDotState.density && available);
+  placesDotState.densityActive = on;
   const button = document.getElementById("world-density");
-  button.hidden = activeDomainId !== "religion" || timeState.on;
+  button.hidden = !available;
   button.setAttribute("aria-pressed", String(on));
   document.getElementById("world-density-key").hidden = !on;
   if (!on) {
@@ -11290,15 +11289,21 @@ function syncWorldDensity() {
     : null;
   drawWorldDensity(focus);
 
-  const opacity = focus ? ["case", focus, 1, 0.1] : 1;
-  const reveal = ["interpolate", ["linear"], ["zoom"], 12, 0.001, 14, opacity];
-  for (const id of [LAYERS.overview, LAYERS.places]) {
+  // preserve the street opacity, including hollow dots and focus.
+  // zoom expressions must stay at the top level of a paint property.
+  for (const [id, prop] of [
+    [LAYERS.overview, "circle-opacity"],
+    [LAYERS.overview, "circle-stroke-opacity"],
+    [LAYERS.places, "circle-opacity"],
+    [LAYERS.places, "circle-stroke-opacity"],
+    [LAYERS.shapes, "icon-opacity"],
+    [LAYERS.marks, "icon-opacity"],
+  ]) {
     if (!map.getLayer(id)) continue;
-    map.setPaintProperty(id, "circle-opacity", reveal);
-    map.setPaintProperty(id, "circle-stroke-opacity", reveal);
+    const original = map.getPaintProperty(id, prop) ?? 1;
+    const street = Array.isArray(original) && original[0] === "interpolate" ? original.at(-1) : original;
+    map.setPaintProperty(id, prop, ["interpolate", ["linear"], ["zoom"], 12, 0.001, 14, street]);
   }
-  if (map.getLayer(LAYERS.shapes)) map.setPaintProperty(LAYERS.shapes, "icon-opacity", reveal);
-  if (map.getLayer(LAYERS.marks)) map.setPaintProperty(LAYERS.marks, "icon-opacity", reveal);
 }
 
 function effectivePointsMode() {

@@ -23,6 +23,10 @@ for (const engine of ENGINES) {
         assert.equal(await toggle.getAttribute("aria-pressed"), "false");
         assert.equal(await p.evaluate(() => !!map.getLayer("density-places")), false);
         await p.waitForFunction(() => !!map.getFilter("pow-places-points"));
+        const streetFill = () =>
+          p.evaluate(() => map.getPaintProperty("pow-places-points", "circle-opacity").at(-1));
+        const fill = await streetFill();
+        assert.equal(fill[0], "case");
         const before = requests;
         await toggle.click();
         await ready();
@@ -47,6 +51,15 @@ for (const engine of ENGINES) {
             ),
           );
         await check();
+        assert.deepEqual(await streetFill(), fill);
+        const [intensity, opacity] = await p.evaluate(() => [
+          map.getPaintProperty("density-overview", "heatmap-intensity"),
+          map.getPaintProperty("density-places", "heatmap-opacity"),
+        ]);
+        // the kernel radius for one place uses sqrt(-2 * log(threshold / intensity)).
+        const threshold = 1 / 255 / 16 / Math.sqrt(1 / (2 * Math.PI));
+        assert.ok(intensity.slice(4).every((value, i) => i % 2 || value > threshold));
+        assert.deepEqual(opacity.slice(-2), [14, 0]);
         await p.selectOption("#basemapSelect", "toner");
         await ready();
         await check();
@@ -57,6 +70,8 @@ for (const engine of ENGINES) {
           false,
         );
         assert.equal(new URL(p.url()).searchParams.has("density"), false);
+        assert.equal(await p.locator("#world-density-key").isVisible(), false);
+        assert.deepEqual(await streetFill(), fill);
         await p.goto(`${SITE}/apps/global/?density=1`);
         await ready();
         assert.equal(await toggle.getAttribute("aria-pressed"), "true");

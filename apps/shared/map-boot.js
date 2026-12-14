@@ -62,7 +62,7 @@
     var camera = cameraFromHash(hashParam(hash, "map")) || homeCamera(rc, table, zone, forced) ||
       (rc && rc.center ? { center: rc.center, zoom: rc.initialZoom } : null);
     if (!camera || !isFinite(camera.zoom)) return null;
-    var least = rc && rc.homeView === "world" ? 0 : phone ? MIN_ZOOM.phone : MIN_ZOOM.desktop;
+    var least = rc && (rc.enableDensity || rc.homeView === "world") ? 0 : phone ? MIN_ZOOM.phone : MIN_ZOOM.desktop;
     return { center: camera.center, zoom: Math.min(18, Math.max(least, camera.zoom)) };
   }
 

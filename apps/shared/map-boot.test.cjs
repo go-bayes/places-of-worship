@@ -52,7 +52,10 @@ assert.equal(boot.openingCamera({ center: [1, 2], initialZoom: 1 }, "", null, nu
 assert.deepEqual(J(boot.openingCamera({ center: [1, 2], initialZoom: 4.5 }, "#map=10/95/0", null, null, null, false)), { center: [1, 2], zoom: 4.5 });
 checks += 7;
 // the runtime's own rule names the same least zooms and phone test
-assert.match(runtime, /mobileMinZoom: RC\.homeView === "world" \? 0 : 3\.0,\n\s*desktopMinZoom: RC\.homeView === "world" \? 0 : 1\.5,/);
+assert.match(runtime, /mobileMinZoom: RC\.enableDensity \|\| RC\.homeView === "world" \? 0 : 3\.0,\n\s*desktopMinZoom: RC\.enableDensity \|\| RC\.homeView === "world" \? 0 : 1\.5,/);
+// a world-scale link survives a switch back to dots on the main map
+assert.equal(boot.openingCamera({ ...rc, enableDensity: true }, "#map=1/0/12", null, null, null, true).zoom, 1);
+checks += 1;
 const world = { homeView: "world", center: [12, 20], initialZoom: 0, defaultBasemap: "satellite" };
 assert.equal(boot.openingCamera(world, "", table, "Pacific/Auckland", null, true).zoom, 0);
 assert.equal(boot.openingCamera(world, "#map=12/35/139", table, null, null, false).zoom, 12);
