@@ -7,7 +7,7 @@ import { startServer } from "../lib/serve.mjs";
 
 const engine = process.env.POW_KIT_BROWSER || "chromium";
 
-async function withMap(size, signed, run) {
+async function withPage(size, signed, run) {
   const server = await startServer({ root: process.cwd(), port: 0, targets: TARGETS });
   const origin = "http://127.0.0.1:" + server.address().port;
   let browser;
@@ -16,6 +16,7 @@ async function withMap(size, signed, run) {
     const { context, record } = await guardedContext(browser, { ...size, serviceWorkers: "block", reducedMotion: "reduce" });
     await context.addInitScript((saved) => {
       localStorage.setItem("pow-au-onboard-dismissed", "1");
+      localStorage.setItem("pow-us-onboard-dismissed", "1");
       if (saved) localStorage.setItem("powConvexAuth:v1", "test-only");
     }, signed);
     await context.route(/^https?:/, (route) => {
@@ -35,12 +36,7 @@ async function withMap(size, signed, run) {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
-    await page.goto(origin + "/apps/regions/au/");
-    await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ && window.map.getLayer("nz-census-fill"));
-    await page.keyboard.press("Shift");
-    await page.waitForFunction(() => document.querySelector("#datamaps-go").getAttribute("aria-pressed") === "true");
-    await page.evaluate(() => { window.originalMap = window.map; });
-    await run(page);
+    await run(page, origin);
     assert.deepEqual(record.liveAttempts, []);
     assert.deepEqual(errors, []);
     await context.close();
@@ -48,6 +44,82 @@ async function withMap(size, signed, run) {
     try { await browser?.close(); } finally { server.close(); }
   }
 }
+
+async function withMap(size, signed, run) {
+  await withPage(size, signed, async (page, origin) => {
+    await page.goto(origin + "/apps/regions/au/");
+    await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ && window.map.getLayer("nz-census-fill"));
+    await page.keyboard.press("Shift");
+    await page.waitForFunction(() => document.querySelector("#datamaps-go").getAttribute("aria-pressed") === "true");
+    await page.evaluate(() => { window.originalMap = window.map; });
+    await run(page);
+  });
+}
+
+async function checkMexico(page) {
+  await page.waitForFunction(() => location.pathname.endsWith("/mx/") &&
+    window.map.getLayer("nz-census-fill") && window.map.loaded(), null, { timeout: 20000 });
+  assert.match(await page.title(), /Mexico/);
+  assert.equal(await page.locator("#census-panel-heading").textContent(), "Mexico");
+  assert.match(await page.locator("#census-fold").getAttribute("title"), /2020 · Municipality/);
+}
+
+test("a desktop wheel zoom into Mexico switches the US census without a drag", async () => {
+  await withPage(LAPTOP, false, async (page, origin) => {
+    await page.goto(origin + "/apps/regions/us/#map=3.5/19.43/-99.13");
+    await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ && window.map.getLayer("nz-census-fill"));
+    await page.keyboard.press("Shift");
+    assert.match(page.url(), /\/us\//);
+    // let the first isolated wheel tick take the delayed wheel path
+    await page.waitForFunction(() => performance.now() > 500);
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(0, -1000);
+    await page.waitForFunction(() => window.map.getZoom() > 4 && !window.map.isMoving());
+    await checkMexico(page);
+  });
+});
+
+async function duringUSLoad(beforeRelease, afterRelease) {
+  await withPage(LAPTOP, false, async (page, origin) => {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route("**/us/data/area_summary_county.columns.json", async route => {
+      await gate;
+      await route.continue();
+    });
+    try {
+      await page.goto(origin + "/apps/regions/us/#map=5/29.42/-98.49");
+      await page.waitForFunction(() => window.map?.loaded() && document.querySelector("#census-follow")?.checked);
+      await page.keyboard.press("Shift");
+      await page.mouse.move(640, 650);
+      await page.mouse.down();
+      await page.mouse.move(669, 150, { steps: 12 });
+      await page.waitForTimeout(200);
+      await page.mouse.up();
+      await page.waitForFunction(() => Math.abs(window.map.getCenter().lat - 19.43) < 0.5 && !window.map.isMoving());
+      await page.waitForTimeout(400);
+      assert.equal(await page.evaluate(() => Boolean(window.map.getLayer("nz-census-fill"))), false);
+      await beforeRelease?.(page);
+    } finally {
+      release();
+    }
+    await afterRelease(page);
+  });
+}
+
+test("a drag into Mexico while the US census loads takes effect when it finishes", async () => {
+  await duringUSLoad(null, checkMexico);
+});
+
+test("an automatic move cancels a drag made while the census was loading", async () => {
+  // stay in Mexico so a stale gesture would still switch the country
+  await duringUSLoad(page => move(page, [-99.2, 19.4, 6], false), async page => {
+    await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ && window.map.getLayer("nz-census-fill"));
+    await page.waitForTimeout(1100);
+    assert.match(page.url(), /\/us\//);
+    assert.equal(await page.locator("#census-panel-heading").textContent(), "United States");
+  });
+});
 
 const islands = [167.9, -16.3, 6];
 const vila = [168.32, -17.74, 9];

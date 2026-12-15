@@ -357,9 +357,12 @@ function locked() {
 
 // Only the latest completed gesture may commit. Cancellation includes
 // programmatic moves, new location fixes and changes in the controls.
-function follow({ map, home, current, regions, hold, offer, stage, commit, failed, hidden }) {
+function follow({ map, home, current, regions, hold, active, levels, offer, stage, commit, failed, hidden }) {
   let timer, controller, generation = 0;
   let enabled = true;
+  function layerReady() {
+    return active()?.geojson && !Object.values(levels()).some(store => store.loading);
+  }
   function cancel() {
     generation++;
     clearTimeout(timer);
@@ -373,8 +376,15 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
     timer = setTimeout(async () => {
       const list = await regions().catch(() => null);
       if (ticket !== generation) return;
+      // wait on the existing load. a later move or control change cancels
+      // this gesture even if the new view is over the same country.
+      const layer = active();
+      if (layer?.loading && enabled && !hold() && !locked() && canLoad()) {
+        await layer.promise;
+        if (ticket !== generation) return;
+      }
       timer = null;
-      if (map.isMoving() || !list || hold()) return;
+      if (map.isMoving() || !list || hold() || !layerReady()) return;
       const target = destination(map, list, current(), window.RegionResolve);
       // A hidden layer follows a deliberate pan by name only. No area data
       // are requested until the visitor shows the layer again.
@@ -387,7 +397,7 @@ function follow({ map, home, current, regions, hold, offer, stage, commit, faile
       }
       if (!target) return;
       offer(target);
-      const allowed = () => ticket === generation && enabled && canLoad() && !locked() && !hold() && !map.isMoving();
+      const allowed = () => ticket === generation && enabled && canLoad() && !locked() && !hold() && layerReady() && !map.isMoving();
       if (!allowed()) return;
       const operation = controller = new AbortController();
       const timeout = setTimeout(() => operation.abort(), 20000);

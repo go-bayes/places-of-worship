@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261216q",
+  "sw_version": "20261216r",
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
@@ -57,9 +57,9 @@
     },
     "apps/regions/_shared/census-country.min.js": {
       "stamps": [
-        "20261216k"
+        "20261216r"
       ],
-      "sha256": "fcc73f38d18bddf1dd5b45de7eb427444759ada55b16b812f9656edfe1d55bb1"
+      "sha256": "58a43d235c625bbbfe68b20d5c708011fe15fbd3b6fe847786bd57251c2b4df3"
     },
     "apps/regions/_shared/map-data-panel.css": {
       "stamps": [
@@ -93,9 +93,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261216q"
+        "20261216r"
       ],
-      "sha256": "ea96149e69accd891747a9529368fd105783bcbe0aebd6c3425a6e5314cf379f"
+      "sha256": "2580e9fc455236c376c7d76cfdfefe9a9b15299013869449b41d89d35d7cfd8f"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [

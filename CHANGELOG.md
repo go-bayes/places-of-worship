@@ -4,6 +4,7 @@
 
 ### 2026-12-15
 
+- With **Follow map** on, the census now switches countries when you zoom with the mouse wheel or drag the map while the first census layer loads.
 - Choose **Density** beside the place count on the world map to see where mapped places of worship cluster. The shading follows your filters and the tradition you select. It shows relative concentration at the current zoom using September 2026 records. Mapping coverage varies by region.
 
 ### 2026-12-14

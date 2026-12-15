@@ -13154,10 +13154,9 @@ const homeLevels = censusState.levels;
 let homeLevel, homeRegion;
 let censusFollower;
 function followHeld() {
-  return !censusActive()?.geojson || effectiveDotMode() === "period" ||
+  return effectiveDotMode() === "period" ||
     activeDomainId !== "religion" || timeState.playing || compareState.a || mapTapChoosesArea() ||
-    pairOpen || pinCard || contributeIsOpen() || activePlacePopup || activePossiblePopup || handoffTapTarget || nearMeBusy || viewFromLocation ||
-    Object.values(censusState.levels).some(store => store.loading);
+    pairOpen || pinCard || contributeIsOpen() || activePlacePopup || activePossiblePopup || handoffTapTarget || nearMeBusy || viewFromLocation;
 }
 async function stageCensus(config, signal) {
   // The level we left was already drawn. Its page-relative files must
@@ -13642,6 +13641,7 @@ if (offerGo && !RC.disableBorderHandoff) {
   if (HANDOFF_HOME && HAS_CENSUS) {
     censusFollower = window.PowCensus.follow({
       map, home: RC, current: censusCountry, hold: followHeld, hidden: censusLayerOff,
+      active: censusActive, levels: () => censusState.levels,
       regions: async () => (await readRegionManifest())?.regions,
       offer: (target) => setOffer("offer", target),
       stage: stageCensus, commit: displayCensus,
@@ -13875,8 +13875,8 @@ function nearMeBounds(user, coordsList) {
 // came from the visitor's location never reaches it: the fragment keeps the
 // last view the visitor chose by hand until they next move the map by hand.
 // a move is by hand when maplibre reports the gesture or the control press
-// that caused it (its originalEvent); a move that follows Near Me, the
-// location control or a search made from a located view is not
+// that caused it (its originalEvent) or an active scroll zoom. The page
+// keeps automatic moves from Near Me and location updates out of links.
 let lastHandView = null;     // { center: [lng, lat], zoom, bearing, pitch }
 let movingByHand = false;
 let viewFromLocation = false;
@@ -13889,6 +13889,10 @@ map.on("movestart", (event) => {
 });
 map.on("move", (event) => {
   if (event && event.originalEvent) movingByHand = true;
+});
+map.on("zoomstart", () => {
+  // an isolated wheel tick can start on a timer without an original event
+  if (map.scrollZoom.isZooming()) movingByHand = true;
 });
 map.on("moveend", (event) => {
   const byHand = movingByHand || Boolean(event && event.originalEvent);
