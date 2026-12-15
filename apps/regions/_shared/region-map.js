@@ -13892,7 +13892,10 @@ map.on("move", (event) => {
 });
 map.on("zoomstart", () => {
   // an isolated wheel tick can start on a timer without an original event
-  if (map.scrollZoom.isZooming()) movingByHand = true;
+  if (map.scrollZoom.isZooming()) {
+    movingByHand = true;
+    handoffTapTarget = null;
+  }
 });
 map.on("moveend", (event) => {
   const byHand = movingByHand || Boolean(event && event.originalEvent);

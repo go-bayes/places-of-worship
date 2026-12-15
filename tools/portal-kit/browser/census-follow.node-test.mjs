@@ -70,6 +70,12 @@ test("a desktop wheel zoom into Mexico switches the US census without a drag", a
     await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ && window.map.getLayer("nz-census-fill"));
     await page.keyboard.press("Shift");
     assert.match(page.url(), /\/us\//);
+    // a previous tap offers Belize until the visitor moves the map
+    const offer = page.locator("#datamaps-go");
+    await page.waitForFunction(() => document.getElementById("datamaps-go").href.includes("/mx/"));
+    const point = await page.evaluate(() => window.map.project([-88.77, 17.25]));
+    await page.mouse.click(point.x, point.y);
+    assert.match(await offer.getAttribute("href"), /\/bz\//);
     // let the first isolated wheel tick take the delayed wheel path
     await page.waitForFunction(() => performance.now() > 500);
     await page.mouse.move(640, 400);
