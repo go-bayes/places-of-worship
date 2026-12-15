@@ -34,7 +34,7 @@ body:has(#onboard.visible) .cinema-control { display: none; }
   let loading = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216e";
+  const player = "./player.js?v=20261216f";
 
   function control(label) {
     const button = document.createElement("button");

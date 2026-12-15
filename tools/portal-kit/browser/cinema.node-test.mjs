@@ -60,6 +60,12 @@ test("cinema waits for a selection and can return from the destination", async (
     const city = await camera();
     assert.ok(Math.abs(city[0] - 172.63) < .00001 && Math.abs(city[1] + 43.53) < .00001);
     assert.equal(await page.locator(".cinema-arrival").count(), 0);
+    await page.evaluate(() => window.map.resize());
+    assert.ok(await page.locator("#cinema-undo").isVisible());
+    await cinema.click();
+    assert.ok(await page.locator("#cinema-return").isVisible());
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
     await cinema.click();
     await page.click('[data-film="kohekohe"]');
     await page.click("#cinema-skip");

@@ -132,7 +132,7 @@ document.body.insertAdjacentHTML("beforeend", `
         <p><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/">NASA Blue Marble</a> with simulated lighting and animated clouds adapted from <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</p>
         <p><b>Kohekohe.</b> The plaque dates Presbyterian worship to 1886–1976. The former owner recalls local Christians gathering at Easter years later. Photographs from a separate gathering in February 2019 show a paper map and handwritten flags. The group lost access in 2021. The building later became a home. The closing view predates the sale. Photographs and footage from the former owner’s collection, used by permission.</p>
         <p><b>Knox Church.</b> Three gables mark the building before the 2011 earthquake. The roof survived the collapse of the wall behind the organ. Photographs show the rebuilding, copper cladding and restored interior. Kohekohe and Knox Church have original instrumental scores. The four New Zealand films have no speech.</p>
-        <p>Knox photographs from Wikimedia Commons, cropped, aligned, colour graded and sequenced. Each source retains its licence.</p>
+        <p>Knox photographs from Wikimedia Commons, cropped, aligned, colour graded and sequenced. The cover uses Bernard Spragg’s September 2014 photograph (CC0). The project licence covers the adaptation. Each source retains its licence.</p>
         <ul>
           <li>Juan-Carlos Fernandez, <a href="https://commons.wikimedia.org/wiki/File:Dark_Night_-_Knox_Church_2008.jpg">June 2008</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></li>
           <li>ProtoKiwi, <a href="https://commons.wikimedia.org/wiki/File:Knox_Church_damaged_in_2011_Christchurch_earthquake.jpg">February 2011</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
@@ -181,15 +181,19 @@ const status = screen.querySelector('[role="status"]');
 const video = screen.querySelector("video");
 let selected = null;
 let leaving = false;
-// Keep only the previous camera in memory for this page.
+// A resize fires movement events even when the camera stays put.
+function cameraPosition() {
+  const { lng, lat } = map.getCenter();
+  return [lng, lat, map.getZoom(), map.getPitch(), map.getBearing()];
+}
 let previous;
+let arrivalPosition;
 const restore = document.getElementById("cinema-return");
 const undo = document.getElementById("cinema-undo");
 let undoTimer;
 function hideUndo() {
   clearTimeout(undoTimer);
   undo.hidden = true;
-  map.off("movestart", hideUndo);
 }
 function returnToMap() {
   if (!previous) return;
@@ -305,10 +309,10 @@ function fadeToMap(announcement) {
   fade.onfinish = () => {
     dialog.close();
     fade.cancel();
+    arrivalPosition = cameraPosition();
     undo.hidden = false;
-    map.once("movestart", hideUndo);
     undoTimer = setTimeout(hideUndo, 9500);
-    document.getElementById("cinema-arrived").textContent = announcement + " Reopen Cinema to return to the previous map view.";
+    document.getElementById("cinema-arrived").textContent = announcement + " Use the return button or reopen Cinema to return to the previous map view.";
     map.getCanvas().focus({ preventScroll: true });
   };
 }
@@ -316,8 +320,9 @@ video.addEventListener("ended", () => { if (video.ended) arrive(); });
 video.addEventListener("error", failed);
 video.addEventListener("playing", () => { status.textContent = ""; });
 // Consecutive films share the starting view until the visitor moves the map.
-map.on("movestart", () => {
-  if (!leaving && previous) {
+map.on("move", () => {
+  if (leaving || !previous) return;
+  if (cameraPosition().some((v, i) => Math.abs(v - arrivalPosition[i]) > 1e-7)) {
     previous = null;
     restore.hidden = true;
     hideUndo();
