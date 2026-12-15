@@ -243,7 +243,7 @@ for (const choice of list.querySelectorAll("[data-film]")) {
     const compact = destinations[id].zoom && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);
     video.src = (destinations[id].zoom ? filmsNZ : "cinema/") + id + (compact ? "-small" : "") + ".mp4";
     video.play().catch(error => {
-      if (error.name !== "AbortError" && selected === choice) failed();
+      if (error.name !== "AbortError" && error.name !== "NotAllowedError" && selected === choice) failed();
     });
     dialog.scrollTop = 0;
     back.focus();
@@ -314,6 +314,15 @@ function fadeToMap(announcement) {
 }
 video.addEventListener("ended", () => { if (video.ended) arrive(); });
 video.addEventListener("error", failed);
+video.addEventListener("playing", () => { status.textContent = ""; });
+// Consecutive films share the starting view until the visitor moves the map.
+map.on("movestart", () => {
+  if (!leaving && previous) {
+    previous = null;
+    restore.hidden = true;
+    hideUndo();
+  }
+});
 skip.addEventListener("click", arrive);
 back.addEventListener("click", () => {
   if (leaving) return;
