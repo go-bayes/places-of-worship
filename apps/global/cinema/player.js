@@ -170,6 +170,18 @@ const dialog = document.getElementById("cinema");
 const list = document.getElementById("cinema-list");
 const screen = document.getElementById("cinema-screen");
 const credits = list.querySelector("details");
+// A cached map can predate the policy allowing video from the media host.
+const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
+if (policy && !policy.split(";").some(rule =>
+  rule.trim().startsWith("media-src ") && rule.includes(new URL("../", filmsNZ).href))) {
+  for (const img of list.querySelectorAll(".films img")) {
+    if (img.src.startsWith(filmsNZ)) img.closest("button").remove();
+  }
+  list.querySelector("#cinema-title small").textContent = "2 films";
+  const notice = document.createElement("p");
+  notice.textContent = "Reload the map while online to see four more films from New Zealand.";
+  credits.before(notice);
+}
 document.getElementById("cinema-credits").addEventListener("click", () => {
   credits.open = true;
   credits.querySelector("summary").focus({ preventScroll: true });
@@ -188,6 +200,13 @@ function cameraPosition() {
 }
 let previous;
 let arrivalPosition;
+let arrivalWidth;
+let arrivalHeight;
+function rememberArrival() {
+  arrivalPosition = cameraPosition();
+  arrivalWidth = map.getCanvas().width;
+  arrivalHeight = map.getCanvas().height;
+}
 const restore = document.getElementById("cinema-return");
 const undo = document.getElementById("cinema-undo");
 let undoTimer;
@@ -308,8 +327,9 @@ function fadeToMap(announcement) {
   });
   fade.onfinish = () => {
     dialog.close();
+    leaving = false;
     fade.cancel();
-    arrivalPosition = cameraPosition();
+    rememberArrival();
     undo.hidden = false;
     undoTimer = setTimeout(hideUndo, 9500);
     document.getElementById("cinema-arrived").textContent = announcement + " Use the return button or reopen Cinema to return to the previous map view.";
@@ -322,6 +342,12 @@ video.addEventListener("playing", () => { status.textContent = ""; });
 // Consecutive films share the starting view until the visitor moves the map.
 map.on("move", () => {
   if (leaving || !previous) return;
+  // At world zoom a changed viewport can also shift the centre.
+  const canvas = map.getCanvas();
+  if (canvas.width !== arrivalWidth || canvas.height !== arrivalHeight) {
+    rememberArrival();
+    return;
+  }
   if (cameraPosition().some((v, i) => Math.abs(v - arrivalPosition[i]) > 1e-7)) {
     previous = null;
     restore.hidden = true;

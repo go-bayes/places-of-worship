@@ -76,8 +76,43 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.click("#cinema-return");
     await dialog.waitFor({ state: "hidden" });
     assert.ok((await camera()).every((v, i) => Math.abs(v - before[i]) < .00001));
+    // A map move can happen before the browser dispatches the dialog close event.
+    await cinema.click();
+    await page.click('[data-film="knox"]');
+    await dialog.evaluate(el => {
+      const observer = new MutationObserver(() => {
+        if (el.open) return;
+        observer.disconnect();
+        window.map.jumpTo({ center: [171, -44], zoom: 8 });
+      });
+      observer.observe(el, { attributes: true, attributeFilter: ["open"] });
+    });
+    await page.click("#cinema-skip");
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(Math.abs((await camera())[0] - 171) < .00001);
+    await cinema.click();
+    assert.equal(await page.locator("#cinema-return").isVisible(), false);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
     assert.equal(playerRequests, 2);
     assert.equal(await dialog.count(), 1);
+    // A returning visitor can have old cached HTML and a fresh player module.
+    await page.route(url => url.pathname === "/apps/global/" && url.origin === new URL(SITE).origin, async route => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const old = html.replace(/; media-src [^"]+/, "");
+      assert.notEqual(old, html);
+      await route.fulfill({ response, body: old });
+    }, { times: 1 });
+    await page.reload();
+    await cinema.click();
+    await dialog.waitFor();
+    assert.deepEqual(await page.locator("[data-film]").evaluateAll(els => els.map(el => el.dataset.film)), ["belur", "port-vila"]);
+    assert.match(await dialog.innerText(), /Reload the map/);
+    await page.reload();
+    await cinema.click();
+    await dialog.waitFor();
+    assert.equal(await page.locator("[data-film]").count(), 6);
     assert.deepEqual(record.liveAttempts, []);
     assert.deepEqual(record.errors.filter(e => e.kind === "page"), []);
   } finally {
