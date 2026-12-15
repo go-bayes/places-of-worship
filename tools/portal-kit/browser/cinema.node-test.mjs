@@ -24,6 +24,7 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.goto(SITE + "/apps/global/#map=9/13.1629/75.8603");
     const cinema = page.getByRole("button", { name: "Cinema", exact: true });
     const camera = () => page.evaluate(() => [window.map.getCenter().lng, window.map.getCenter().lat, window.map.getZoom()]);
+    assert.equal(await page.locator(".start-strip #cinema-start").innerText(), "Cinema");
     await cinema.click();
     await page.getByRole("button", { name: "Retry Cinema" }).click();
     const dialog = page.locator("#cinema");
@@ -39,6 +40,24 @@ test("cinema waits for a selection and can return from the destination", async (
     await dialog.waitFor({ state: "hidden" });
     assert.deepEqual(await camera(), before);
     await page.click("#onboard-dismiss");
+    await page.locator(".cinema-control #cinema-start").waitFor();
+    await cinema.focus();
+    for (const [viewport, parent] of [
+      [{ width: 1280, height: 800 }, "#counts-bar"],
+      [{ width: 667, height: 375 }, ".cinema-control"],
+      [{ width: 568, height: 320 }, ".cinema-control"],
+      [PHONE.viewport, ".cinema-control"]
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.locator(parent + " #cinema-start").waitFor();
+      assert.equal(await cinema.innerText(), "Cinema");
+      assert.ok(await cinema.evaluate(el => {
+        const { left, right, top, bottom, height } = el.getBoundingClientRect();
+        return document.activeElement === el && height >= 44 &&
+          [left + 2, right - 2].every(x => [top + 2, bottom - 2].every(y =>
+            el.contains(document.elementFromPoint(x, y))));
+      }), "Cinema is focused and unobstructed at " + viewport.width);
+    }
     await cinema.click();
     await page.click('[data-film="port-vila"]');
     await page.waitForSelector("#cinema-screen p:not(:empty)");

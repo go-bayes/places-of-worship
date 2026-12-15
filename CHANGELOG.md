@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-16
+
+- Choose **Cinema** beside **Density** on a wide map or above the map controls on a narrow screen. The button stays labelled when you close Explore.
+
 ### 2026-12-15
 
 - Choose **Cinema** beside **Explore** on the world map to watch Belur or Port Vila. The film opens onto the map at the end. Close it early to keep your view. After dismissing Explore, use the play button in the map controls.
