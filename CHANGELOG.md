@@ -4,6 +4,7 @@
 
 ### 2026-12-15
 
+- Choose **Cinema** beside **Explore** on the world map to watch Belur or Port Vila. The film opens onto the map at the end. Close it early to keep your view. After dismissing Explore, use the play button in the map controls.
 - With **Follow map** on, the census now switches countries when you zoom with the mouse wheel or drag the map while the first census layer loads.
 - Choose **Density** beside the place count on the world map to see where mapped places of worship cluster. The shading follows your filters and the tradition you select. It shows relative concentration at the current zoom using September 2026 records. Mapping coverage varies by region.
 

@@ -1,6 +1,18 @@
 {
   "sw_version": "20261216s",
   "files": {
+    "apps/global/cinema/control.js": {
+      "stamps": [
+        "20261216a"
+      ],
+      "sha256": "55a92f2d9efc37983c505571f46df163b94f444dae585d8b6acf556f961e6e9d"
+    },
+    "apps/global/cinema/player.js": {
+      "stamps": [
+        "20261216a"
+      ],
+      "sha256": "2051caba588f979302efe637ef297bff7eaa7db1cc5746f0412274906ddee8ec"
+    },
     "apps/global/panel/batch-review.css": {
       "stamps": [
         "20261213a"
