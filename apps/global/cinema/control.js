@@ -32,6 +32,9 @@ body:has(#onboard.visible) .cinema-control { display: none; }
     layout.observe(banner);
   }
   let loading = false;
+  let cinema;
+  let attempt = 0;
+  const player = "./player.js?v=20261216a";
 
   function control(label) {
     const button = document.createElement("button");
@@ -45,19 +48,22 @@ body:has(#onboard.visible) .cinema-control { display: none; }
       loading = true;
       button.setAttribute("aria-busy", "true");
       try {
-        const cinema = await import("./player.js?v=20261216a");
+        // Chromium remembers failed module URLs for the life of the page.
+        if (!cinema) cinema = await import(attempt ? player + "&retry=" + attempt : player);
         button.title = "Cinema";
         button.setAttribute("aria-label", "Cinema");
         button.textContent = label;
-        cinema.openCinema();
       } catch {
-        button.title = "Cinema unavailable. Reload the map to try again.";
+        attempt++;
+        button.title = "Retry Cinema";
         button.setAttribute("aria-label", button.title);
         button.textContent = "Retry";
+        return;
       } finally {
         button.removeAttribute("aria-busy");
         loading = false;
       }
+      cinema.openCinema();
     });
     return button;
   }

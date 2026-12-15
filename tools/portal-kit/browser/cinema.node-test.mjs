@@ -12,15 +12,20 @@ test("cinema waits for a selection and can return from the destination", async (
       ...PHONE, serviceWorkers: "block", reducedMotion: "reduce", timezoneId: "Asia/Kolkata"
     });
     const page = await context.newPage();
+    let playerRequests = 0;
     await page.route(/^https?:/, route => {
       const url = new URL(route.request().url());
       if (url.origin !== new URL(SITE).origin || url.pathname.endsWith(".mp4")) return route.abort();
+      if (url.pathname.endsWith("/cinema/player.js") && ++playerRequests === 1) {
+        return route.fulfill({ status: 503, body: "Unavailable" });
+      }
       return route.continue();
     });
     await page.goto(SITE + "/apps/global/#map=9/13.1629/75.8603");
     const cinema = page.getByRole("button", { name: "Cinema", exact: true });
     const camera = () => page.evaluate(() => [window.map.getCenter().lng, window.map.getCenter().lat, window.map.getZoom()]);
     await cinema.click();
+    await page.getByRole("button", { name: "Retry Cinema" }).click();
     const dialog = page.locator("#cinema");
     await dialog.waitFor();
     const before = await camera();
@@ -42,6 +47,8 @@ test("cinema waits for a selection and can return from the destination", async (
     await dialog.waitFor({ state: "hidden" });
     const restored = await camera();
     assert.ok(restored.every((value, i) => Math.abs(value - before[i]) < 0.00001));
+    assert.equal(playerRequests, 2);
+    assert.equal(await dialog.count(), 1);
     assert.deepEqual(record.liveAttempts, []);
     assert.deepEqual(record.errors.filter(e => e.kind === "page"), []);
   } finally {
