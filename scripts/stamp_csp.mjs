@@ -227,12 +227,16 @@ function withoutPolicy(html) {
   return out;
 }
 
-export function policyFor(html) {
+export function policyFor(html, page) {
   const bare = withoutPolicy(html);
   const directives = Object.entries(SOURCES).map(([name, list]) => {
     const values = name === "script-src" ? [...list, RULES_HASH, ...inlineScriptHashes(bare)] : list;
     return `${name} ${values.join(" ")}`;
   });
+  // Only the world map plays films from the public guide media directory.
+  if (page === "apps/global/index.html") {
+    directives.push("media-src 'self' https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/");
+  }
   return directives.join("; ");
 }
 
@@ -259,7 +263,7 @@ export function stamp(html, page) {
   }
   const lineStart = bare.lastIndexOf("\n", charset.start - 1) + 1;
   const indent = /^[ \t]*$/.test(bare.slice(lineStart, charset.start)) ? bare.slice(lineStart, charset.start) : "";
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${policyFor(bare)}">`;
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policyFor(bare, page)}">`;
   const at = charset.end;
   return bare[at] === "\n"
     ? `${bare.slice(0, at + 1)}${indent}${meta}\n${bare.slice(at + 1)}`

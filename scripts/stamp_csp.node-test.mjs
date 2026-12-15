@@ -137,3 +137,11 @@ test("a charset inside a template is not the anchor", () => {
   assert.ok(out.indexOf('http-equiv="Content-Security-Policy"') > out.indexOf("</template>"));
   assert.equal(stamp(out, "template.html"), out);
 });
+
+test("only the world map permits the Cinema media path", () => {
+  const media = "media-src 'self' https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/";
+  const world = stamp(PAGE, "apps/global/index.html");
+  assert.ok(world.includes(media));
+  assert.equal(stamp(world, "apps/global/index.html"), world);
+  assert.ok(!stamp(PAGE, "apps/regions/nz/index.html").includes("media-src"));
+});
