@@ -124,10 +124,10 @@ test("cinema waits for a selection and can return from the destination", async (
     })) {
       await cinema.click();
       if (film === "knox") {
-        await page.evaluate(() => history.replaceState(null, "", "#place=way/632074828"));
+        await page.evaluate(() => history.replaceState(null, "", "#place=way/632074828&pl%61ce=way/42"));
       }
       await page.click('[data-explore="' + film + '"]');
-      assert.ok(!page.url().includes("place="));
+      assert.ok(!new URLSearchParams(new URL(page.url()).hash.slice(1)).has("place"));
       if (film === "knox") {
         await page.setViewportSize({ width: 320, height: 400 });
         assert.ok(await page.locator("#film-area h2").evaluate(el => el.clientWidth > 100));
@@ -220,6 +220,20 @@ test("cinema waits for a selection and can return from the destination", async (
       assert.equal(await page.locator(".film-pin").count(), 0);
       assert.equal(await dialog.isVisible(), false);
     }
+    // A failed arrival must not disable the next visit.
+    await cinema.click();
+    await page.evaluate(() => {
+      const jump = window.map.jumpTo;
+      window.map.jumpTo = function () {
+        this.jumpTo = jump;
+        throw new Error("Interrupted map change");
+      };
+    });
+    await page.click('[data-explore="knox"]');
+    await page.click("#film-list");
+    await page.click('[data-explore="belur"]');
+    await page.locator("#film-area").waitFor();
+    await page.click("#cinema-undo");
     // A cached launcher can install the button before it requests a current player.
     await page.addInitScript(() => {
       window.addEventListener("DOMContentLoaded", () => {

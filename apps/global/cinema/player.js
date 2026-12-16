@@ -1,5 +1,5 @@
 // Loaded only on request. The markup is static and contains no map data.
-import { places, connectPlaces } from "./control.js?v=20261216r";
+import { places, connectPlaces, identify } from "./control.js?v=20261216u";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const style = document.createElement("style");
@@ -38,7 +38,7 @@ style.textContent = `
 #film-area h2 { margin:0 38px 6px 0; overflow-wrap:anywhere; font:normal 24px/1.16 Georgia,serif; }
 #film-area button { background:none; color:inherit; border:0; cursor:pointer; min-height:44px; font:inherit; }
 #film-area > button:first-child { float:right; width:44px; font-size:24px; margin:-10px; }
-#film-area > button:last-child { padding:0; text-decoration:underline; text-underline-offset:3px; }
+#film-area > button:last-child { padding:0; margin-left:4px; text-decoration:underline; text-underline-offset:3px; }
 #film-area .film-history { padding:0; font-weight:600; text-decoration:underline; }
 #film-reader { width:min(540px,92vw); max-height:90dvh; padding:20px; box-sizing:border-box; color:#1d2221; background:#fffefa; font:16px/1.5 var(--font); border:none; border-radius:12px; }
 #film-reader::backdrop { background:#0008; }
@@ -386,7 +386,12 @@ function pinPlace(id, destination) {
   marker = new maplibregl.Marker({element:button,anchor:precision==="area"?"center":"bottom",
     offset:precision==="area"?[0,-40]:[0,-12]}).setLngLat(destination.center).addTo(map);
 }
-export function explorePlace(key) {
+let nextRoute;
+export function explorePlace(key, current = () => true) {
+  if (leaving) {
+    nextRoute = () => { if (current()) explorePlace(key, current); };
+    return;
+  }
   if (!Object.hasOwn(places,key)) return;
   const {films} = places[key];
   if (!list.querySelector('[data-film="' + films[0] + '"]')) return openCinema();
@@ -490,14 +495,6 @@ const undo = document.getElementById("film-nav");
 document.getElementById("film-list").onclick = openCinema;
 const area = document.getElementById("film-area");
 let previous;
-function identify(key) {
-  const parts = location.hash.slice(1).split("&").filter(part => part && !part.startsWith("cinema=") && !(key && part.startsWith("place=")));
-  if (key) parts.push("cinema=" + key);
-  history.replaceState(history.state, "", location.pathname + location.search + (parts.length ? "#" + parts.join("&") : ""));
-}
-export function clearLink() {
-  if (location.hash.includes("cinema=")) identify(null);
-}
 function clearCards() {
   reader.close();
   removePin();
@@ -511,7 +508,7 @@ function returnToMap() {
   map.stop();
   map.jumpTo(previous);
   previous = null;
-  clearLink();
+  identify(null);
   restore.hidden = undo.hidden = true;
   if (dialog.open) dialog.close();
   map.getCanvas().focus({preventScroll:true});
@@ -544,6 +541,7 @@ function showPlace(id, place, name) {
   const context = area.querySelector("div");
   context.textContent = place.lead;
   const history = area.querySelector(".film-history");
+  if (id === "belur" || id === "al-noor") history.textContent = "About the photographs";
   history.onclick = () => readHistory(place, name);
   const actions = document.createElement("div");
   history.after(actions);
@@ -552,10 +550,10 @@ function showPlace(id, place, name) {
     const link = document.createElement("a");
     link.className = "film-record";
     link.href = mapUrl(place);
-    link.textContent = "Open map record ↗";
+    link.textContent = "Map record ↗";
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    actions.append(link);
+    actions.after(link);
   }
 
   area.firstElementChild.onclick = () => {
@@ -616,43 +614,52 @@ for (const choice of list.querySelectorAll("[data-film]")) {
 async function arrive(id, fromMap = false) {
   if (leaving || (!fromMap && !dialog.open)) return;
   leaving = true;
-  const place = destinations[id];
-  const name = byFilm.get(id).place;
-  const playing = !!selected && dialog.open;
-  if (playing) {
-    video.pause();
-    video.controls = false;
-    screen.querySelector("header").style.visibility = "hidden";
-    if (document.fullscreenElement === video) await document.exitFullscreen().catch(()=>{});
-    if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen?.();
-  }
-  map.stop();
-  previous ??= {center:map.getCenter(), zoom:map.getZoom(), pitch:map.getPitch(), bearing:map.getBearing()};
-  restore.hidden = false;
-  clearCards();
-  document.querySelector('#start-menu[aria-expanded="true"]')?.click();
-  map.jumpTo({center:place.center,zoom:place.zoom,bearing:0,pitch:0});
-  if (playing && !map.loaded()) await new Promise(resolve => {
-    function ready() {
-      clearTimeout(timer);
-      map.off("idle",ready);
-      resolve();
+  try {
+    const place = destinations[id];
+    const name = byFilm.get(id).place;
+    const playing = !!selected && dialog.open;
+    if (playing) {
+      video.pause();
+      video.controls = false;
+      screen.querySelector("header").style.visibility = "hidden";
+      if (document.fullscreenElement === video) document.exitFullscreen().catch(()=>{});
+      if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen?.();
     }
-    const timer = setTimeout(ready,1800);
-    map.on("idle",ready);
-  });
-  if (playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const fade = dialog.animate([{opacity:1},{opacity:0}],{duration:550,fill:"forwards"});
-    await fade.finished.catch(()=>{});
-    dialog.close();
-    fade.cancel();
-  } else if (dialog.open) dialog.close();
-  showPlace(id, place, name);
-  identify(place.key);
-  pinPlace(id, place);
-  document.getElementById("cinema-arrived").textContent = place.label + ". Return to previous map view is available.";
-  undo.hidden = false;
-  leaving = false;
+    map.stop();
+    previous ??= {center:map.getCenter(), zoom:map.getZoom(), pitch:map.getPitch(), bearing:map.getBearing()};
+    restore.hidden = false;
+    clearCards();
+    document.querySelector('#start-menu[aria-expanded="true"]')?.click();
+    map.jumpTo({center:place.center,zoom:place.zoom,bearing:0,pitch:0});
+    identify(place.key);
+    if (playing && !map.loaded()) await new Promise(resolve => {
+      function ready() {
+        clearTimeout(timer);
+        map.off("idle",ready);
+        resolve();
+      }
+      const timer = setTimeout(ready,1800);
+      map.on("idle",ready);
+    });
+    if (playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const fade = dialog.animate([{opacity:1},{opacity:0}],{duration:550,fill:"forwards"});
+      await fade.finished.catch(()=>{});
+      dialog.close();
+      fade.cancel();
+    } else if (dialog.open) dialog.close();
+    showPlace(id, place, name);
+    pinPlace(id, place);
+    document.getElementById("cinema-arrived").textContent = place.label + ". Return to previous map view is available.";
+  } catch {
+    if (dialog.open) dialog.close();
+    document.getElementById("cinema-arrived").textContent = "Could not open the film notes. Reopen Cinema to try again.";
+  } finally {
+    leaving = false;
+    undo.hidden = !previous;
+    const resume = nextRoute;
+    nextRoute = null;
+    resume?.();
+  }
 }
 function finish() {
   if (selected) arrive(selected.dataset.film);
@@ -685,7 +692,7 @@ dialog.addEventListener("close", () => {
 
 // Let the older controller finish opening its dialog before following the link.
 let pending;
-connectPlaces(key => {
+connectPlaces((key, current) => {
   clearTimeout(pending);
-  if (key) pending = setTimeout(() => explorePlace(key), 0);
-}, clearLink);
+  if (key) pending = setTimeout(() => { if (current()) explorePlace(key, current); }, 0);
+});

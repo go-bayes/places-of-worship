@@ -83,7 +83,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216r";
+  const player = "./player.js?v=20261216u";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -116,9 +116,9 @@ body.world-map #cinema-start {
     }
     if (superseded) return;
     if (requestedPlace) {
-      const { key, fromLink } = requestedPlace;
+      const { key, current } = requestedPlace;
       requestedPlace = null;
-      if (!fromLink || savedPlace() === key) await cinema.explorePlace(key);
+      if (current()) await cinema.explorePlace(key, current);
     } else cinema.openCinema();
   });
   // Keep the count and its filters readable when the top row is short.
@@ -140,13 +140,13 @@ body.world-map #cinema-start {
   placeButton();
   // A saved link opens the notes without requesting a film.
   let requestedPlace;
-  connectPlaces((key, fromLink) => {
+  connectPlaces((key, current) => {
     if (key || requestedPlace) {
-      requestedPlace = key ? { key, fromLink } : null;
+      requestedPlace = key ? { key, current } : null;
       superseded = !key;
       if (key) button.click();
     }
-  }, () => cinema?.clearLink());
+  });
 })();
 
 function savedPlace() {
@@ -155,15 +155,27 @@ function savedPlace() {
   return !params.has("place") && key && Object.hasOwn(places, key) ? key : null;
 }
 
+// Preserve the map's own encoding of filters and camera coordinates.
+export function identify(key) {
+  const parts = location.hash.slice(1).split("&").filter(part => {
+    const [name] = new URLSearchParams(part).keys();
+    return part && name !== "cinema" && !(key && name === "place");
+  });
+  if (key) parts.push("cinema=" + key);
+  const hash = parts.length ? "#" + parts.join("&") : "";
+  if (hash !== location.hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
+}
+
 // A cached, older controller can load a newer player. Bind the routes once
 // whichever module gets here first, without installing a second map button.
-export function connectPlaces(requestPlace, clearLink) {
+export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
   button.dataset.placeLinks = "true";
 
   function readLink() {
-    requestPlace(savedPlace(), true);
+    const key = savedPlace();
+    requestPlace(key, () => savedPlace() === key);
   }
   window.addEventListener("hashchange", readLink);
 
@@ -173,7 +185,7 @@ export function connectPlaces(requestPlace, clearLink) {
     const notes = document.getElementById("film-area");
     if (notes) notes.hidden = true;
     requestPlace(null);
-    clearLink();
+    identify(null);
     const ref = card.querySelector("[data-share-place]")?.dataset.sharePlace;
     const key = Object.keys(places).find(k => places[k].way && ref === "way/" + places[k].way);
     if (!key || card.querySelector(".cinema-from-dot")) return;
@@ -181,7 +193,10 @@ export function connectPlaces(requestPlace, clearLink) {
     link.type = "button";
     link.className = "cinema-from-dot";
     link.textContent = "▶ Cinema · " + key;
-    link.onclick = () => requestPlace(key);
+    link.onclick = () => {
+      const href = location.href;
+      requestPlace(key, () => card.isConnected && location.href === href);
+    };
     card.querySelector(".card-scroll")?.prepend(link);
   }
   const container = window.map.getContainer();
