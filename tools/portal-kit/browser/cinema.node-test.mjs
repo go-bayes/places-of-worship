@@ -30,7 +30,7 @@ test("cinema waits for a selection and can return from the destination", async (
     const dialog = page.locator("#cinema");
     await dialog.waitFor();
     const before = await camera();
-    assert.equal(await page.locator("[data-film]").count(), 6);
+    assert.equal(await page.locator("[data-film]").count(), 11);
     assert.equal(await page.locator("#cinema-screen").isVisible(), false);
     await page.click("#cinema-credits");
     assert.ok(await page.locator("#cinema details").evaluate(el => el.open));
@@ -187,6 +187,36 @@ test("cinema waits for a selection and can return from the destination", async (
     }
     assert.equal(ids.size, 6);
     assert.equal(videos(), beforeExplore);
+    for (const [film, key, precision] of [
+      ["mexico", "MX-01-58-57092", "place"], ["istanbul", "TR-66-71-81216", "place"],
+      ["ise", "JP-58-69-07498", "area"], ["osogbo", "NG-93-67-45105", "area"],
+      ["salvador", "BR-66-76-47161", "area"]
+    ]) {
+      await cinema.click();
+      await page.click('[data-explore="' + film + '"]');
+      await page.waitForSelector('.film-pin.' + precision + '[data-place-id="' + key + '"]');
+      assert.equal(await page.locator(".film-record").count(), 0);
+      await page.click("#film-area > .film-history");
+      assert.ok(await page.locator("#film-reader a").count() >= 3);
+      await page.keyboard.press("Escape");
+      await page.click("#cinema-undo");
+    }
+    assert.equal(videos(), beforeExplore);
+    await cinema.click();
+    await page.click('[data-explore="mexico"]');
+    await page.click(".film-actions .film-history");
+    const cathedral = '.film-pin[data-place-id="MX-21-26-91895"]';
+    await page.waitForSelector(cathedral);
+    await page.reload();
+    await page.waitForSelector(cathedral);
+    await page.click('[data-watch="mexico"]');
+    assert.match(await page.locator("#cinema video").getAttribute("src"), /20261216-b\/mexico-small\.mp4$/);
+    await page.click("#cinema-skip");
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForSelector(cathedral);
+    await page.click(".film-actions .film-history");
+    await page.waitForSelector('.film-pin[data-place-id="MX-01-58-57092"]');
+    await page.click("#cinema-undo");
     // A neighbouring way or a node bearing the same number must never inherit a film.
     for (const ref of ["way/632074829", "node/632074828", "way/632074828"]) {
       await page.evaluate(value => {
@@ -238,7 +268,7 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.reload();
     await cinema.click();
     await dialog.waitFor();
-    assert.equal(await page.locator("[data-film]").count(), 6);
+    assert.equal(await page.locator("[data-film]").count(), 11);
     // Navigating away during a delayed import must cancel the pending destination.
     const key = [...ids][0];
     for (const action of ["card", "replace", "hash"]) {

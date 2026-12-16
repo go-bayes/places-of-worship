@@ -4,6 +4,8 @@
 
 ### 2026-12-16
 
+- Cinema adds five short films about worship in Mexico City, Istanbul, Ise, Osogbo and Salvador. In Mexico City, move between the Templo Mayor and the Metropolitan Cathedral to read each history.
+
 - Choose **Cinema** beside **Density** on a wide map or above the map controls on a narrow screen. The button stays labelled when you close Explore.
 
 ### 2026-12-15

@@ -1,7 +1,8 @@
 // Loaded only on request. The markup is static and contains no map data.
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216aa";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216ab";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
+const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
 const style = document.createElement("style");
 style.textContent = `
 #cinema {
@@ -202,12 +203,37 @@ document.body.insertAdjacentHTML("beforeend", `
   <dialog id="cinema" aria-labelledby="cinema-title">
     <section id="cinema-list">
       <header>
-        <h2 id="cinema-title">Cinema <small>6 films</small></h2>
+        <h2 id="cinema-title">Cinema <small>11 films</small></h2>
         <button type="button" id="cinema-credits" aria-label="Film descriptions and credits">Credits</button>
         <button type="button" data-close autofocus>Close</button>
       </header>
       <button type="button" id="cinema-return" hidden>Return to previous map view</button>
       <div class="films">
+        <button type="button" data-film="mexico">
+          <img alt="" width="720" height="324" loading="lazy" src="${filmsWorld}mexico-cover.jpg">
+          <span>Mexico City <small>0:45</small></span>
+          <small>Mexico · Where the city gathered</small>
+        </button>
+        <button type="button" data-film="istanbul">
+          <img alt="" width="720" height="324" loading="lazy" src="${filmsWorld}istanbul-cover.jpg">
+          <span>Hagia Sophia <small>0:45</small></span>
+          <small>Istanbul, Türkiye · The journey to Friday prayers</small>
+        </button>
+        <button type="button" data-film="ise">
+          <img alt="" width="720" height="324" loading="lazy" src="${filmsWorld}ise-cover.jpg">
+          <span>Gekū <small>0:45</small></span>
+          <small>Ise, Japan · The next generation of carpenters</small>
+        </button>
+        <button type="button" data-film="osogbo">
+          <img alt="" width="720" height="324" loading="lazy" src="${filmsWorld}osogbo-cover.jpg">
+          <span>Osun-Osogbo <small>0:45</small></span>
+          <small>Osogbo, Nigeria · A town walks to the river</small>
+        </button>
+        <button type="button" data-film="salvador">
+          <img alt="" width="720" height="324" loading="lazy" src="${filmsWorld}salvador-cover.jpg">
+          <span>Casa Branca <small>0:45</small></span>
+          <small>Salvador, Brazil · The land beneath the boat</small>
+        </button>
         <button type="button" data-film="belur">
           <img alt="" width="720" height="324" loading="lazy" src="cinema/belur-cover.jpg">
           <span>Belur <small>0:20</small></span>
@@ -263,6 +289,38 @@ document.body.insertAdjacentHTML("beforeend", `
         <p><b>Masjid Al Noor.</b> A crescent rises above a gold dome. Daylight passes through the patterned glass between the courtyard and the prayer hall.</p>
         <p><b>Linwood Islamic Centre.</b> Light filters through curtains onto the carpet in the former prayer hall. The building in the photographs was demolished in 2023.</p>
         <p>Photographs of both mosques © <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands Photography, Places of Faith</a>. The films use cropped photographs and synthesised ambient sound. All four New Zealand films begin with a simulated flight.</p>
+        <p>The next five films and covers are adaptations by the Places of Worship project under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Each begins with a simulated descent through clouds. We cropped the photographs from Wikimedia Commons, added camera movement and captions, and composed instrumental music. The first photograph listed for each film supplies the cover. The original photographs retain their licences.</p>
+        <p><b>Mexico City.</b> Look beyond the stones of the Templo Mayor. The cathedral towers rise behind them. On festival days, the Mexica gathered in the sacred precinct around the Templo Mayor. The Spanish destroyed the temple. Catholics built a cathedral beside its ruins. To pray for rain, Catholics carried an image of Our Lady of Remedies in procession to the cathedral.</p>
+        <ul>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Ruinas_del_Templo_Mayor_y_Catedral_Metropolitana_-_Ciudad_de_M%C3%A9xico.jpg">Ruinas del Templo Mayor y Catedral Metropolitana - Ciudad de México.jpg</a>, Juan Carlos Fonseca Mata (2020) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Templo_Mayor%2C_escaleras.jpg">Templo Mayor, escaleras.jpg</a>, Michel Rudoy (2018) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Catedral_y_Sagrario_Metropolitano_de_la_Ciudad_de_M%C3%A9xico.jpg">Catedral y Sagrario Metropolitano de la Ciudad de México.jpg</a>, Patricia Alzuarte Díaz (2016) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+        </ul>
+        <p><b>Hagia Sophia.</b> For centuries Christians worshipped here. In 1453 Hagia Sophia became a mosque. In 1935 the great hall opened to museum visitors. Where could Muslims gather for prayer? In 1991, Muslims began praying in the adjoining pavilion. The hall remained a museum. A father brought his two children from Germany for the first Friday prayers back in the hall.</p>
+        <ul>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Exterior_of_Hagia_Sophia_%281%29_-_Istanbul_%282022%29.jpg">Exterior of Hagia Sophia (1) - Istanbul (2022).jpg</a>, ImanFakhri (2022) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Hagia_Sophia_Interior.jpg">Hagia Sophia Interior.jpg</a>, A3camero (2010) · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Interior_of_Hagia_Sophia_%282%29_-_Istanbul_%282022%29.jpg">Interior of Hagia Sophia (2) - Istanbul (2022).jpg</a>, ImanFakhri (2022) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+        </ul>
+        <p><b>Gekū.</b> Beside the Shinto sanctuary lies an empty plot. The next sanctuary will stand here. Every twenty years, carpenters rebuild the shrine on the neighbouring plot. People travel from across Japan to help residents haul timber to the shrine. When the work begins again, the carpenters who learnt on the last shrine can teach the next generation.</p>
+        <ul>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Goshoden_and_Kodenchi_-_Geku%2C_Ise_Shrine_-_Ise%2C_Mie%2C_Japan_-_DSC07795.jpg">Goshoden and Kodenchi - Geku, Ise Shrine - Ise, Mie, Japan - DSC07795.jpg</a>, Daderot (2018) · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Ise_Shrine_Geku_%28Old_shrine%29.jpg">Ise Shrine Geku (Old shrine).jpg</a>, Thirteen-fri (2014) · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Ise_Shrine_Geku_%28New_shrine%29.jpg">Ise Shrine Geku (New shrine).jpg</a>, Thirteen-fri (2014) · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Torii_-_Geku%2C_Ise_Shrine_-_Ise%2C_Mie%2C_Japan_-_DSC07782.jpg">Torii - Geku, Ise Shrine - Ise, Mie, Japan - DSC07782.jpg</a>, Daderot (2018) · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></li>
+        </ul>
+        <p><b>Osun-Osogbo.</b> Each year, people walk from the streets of Osogbo into the forest to honour Osun. A young woman known as the Arugba carries a sacred gourd. She and the king lead the procession. After visiting the main shrine, worshippers bring their offerings to Osun, the river goddess. The priests pray for the town to prosper. Then each person can ask Osun for what they need.</p>
+        <ul>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Osun_Osogbo_Sacred_Groove_-_The_Forest_Pathway.jpg">Osun Osogbo Sacred Groove - The Forest Pathway.jpg</a>, Tunde Akangbe (2023) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Suspension_Bridge_at_Osun_Sacred_Grove_in_Osogbo%2C_Nigeria.jpg">Suspension Bridge at Osun Sacred Grove in Osogbo, Nigeria.jpg</a>, 4toscenethesis (2018) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:River_Osun%2C_Osogbo.jpg">River Osun, Osogbo.jpg</a>, 4toscenethesis (2020) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+        </ul>
+        <p><b>Casa Branca.</b> At the entrance to Casa Branca stands the Boat of Oxum. A petrol station once stood on this land. The Candomblé community remembers moving here from Barroquinha, in central Salvador. As the city grew, development threatened the trees and springs that worshippers held sacred. The community won back the land and made it a square in honour of Oxum.</p>
+        <ul>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Il%C3%AA_Ax%C3%A9_Iy%C3%A1_Nass%C3%B4_Ok%C3%A1_Casa_Branca_Salvador_Barco_de_Oxum_2017-13364.jpg">Ilê Axé Iyá Nassô Oká Casa Branca Salvador Barco de Oxum 2017-13364.jpg</a>, Paul R. Burley (2017) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Casa_branca-13893.jpg">Casa branca-13893.jpg</a>, Paul R. Burley (2017) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Casa_branca-13436.jpg">Casa branca-13436.jpg</a>, Paul R. Burley (2017) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
+        </ul>
       </details>
     </section>
     <section id="cinema-screen" hidden>
@@ -294,11 +352,11 @@ const policy = document.querySelector('meta[http-equiv="Content-Security-Policy"
 if (policy && !policy.split(";").some(rule =>
   rule.trim().startsWith("media-src ") && rule.includes(new URL("../", filmsNZ).href))) {
   for (const img of list.querySelectorAll(".films img")) {
-    if (img.src.startsWith(filmsNZ)) img.closest("button").remove();
+    if (img.src.startsWith(filmsNZ) || img.src.startsWith(filmsWorld)) img.closest("button").remove();
   }
   list.querySelector("#cinema-title small").textContent = "2 films";
   const notice = document.createElement("p");
-  notice.textContent = "Reload the map while online to see four more films from New Zealand.";
+  notice.textContent = "Reload the map while online to see the other films.";
   credits.before(notice);
 }
 document.getElementById("cinema-credits").addEventListener("click", () => {
@@ -311,6 +369,7 @@ const skip = document.getElementById("cinema-skip");
 const status = screen.querySelector('[role="status"]');
 const video = screen.querySelector("video");
 let selected = null;
+let playbackDestination;
 let leaving = false;
 function stop() {
   video.controls = true;
@@ -329,9 +388,9 @@ function failed() {
   if (selected && !leaving) status.textContent = "The film could not play. Try again or go directly to the map.";
 }
 // Place identity is independent of the film slug, map feature and camera.
-const byFilm = new Map();
+const byDestination = new Map();
 for (const [key, place] of Object.entries(places)) {
-  for (const film of place.films) byFilm.set(film, {key,...place});
+  for (const film of place.films) byDestination.set(place.destination || film, {key,...place});
 }
 let marker;
 let checkZoom;
@@ -345,7 +404,7 @@ function placeUrl(key) {
   return location.pathname + "#cinema=" + key;
 }
 function placeActions(id, container) {
-  const { key, place, films } = byFilm.get(id);
+  const { key, place, films } = byDestination.get(id);
   const actions = document.createElement("div");
   actions.className = "film-actions";
   const link = document.createElement("a");
@@ -364,14 +423,24 @@ function placeActions(id, container) {
     watch.onclick = () => {
       openCinema();
       list.querySelector('[data-film="'+film+'"]').click();
+      playbackDestination = id;
     };
     actions.append(watch);
+  }
+  for (const [other, entry] of byDestination) {
+    if (other === id || !entry.films.some(film => films.includes(film))) continue;
+    const related = document.createElement("button");
+    related.type = "button";
+    related.className = "film-history";
+    related.textContent = "Explore " + entry.place;
+    related.onclick = () => explorePlace(entry.key);
+    actions.append(related);
   }
   container.append(actions);
 }
 function pinPlace(id, destination) {
   removePin();
-  const {key, place, precision} = byFilm.get(id);
+  const {key, place, precision} = byDestination.get(id);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "film-pin " + precision;
@@ -405,7 +474,7 @@ export function explorePlace(key, current = () => true) {
   if (!Object.hasOwn(places,key)) return;
   const {films} = places[key];
   if (!list.querySelector('[data-film="' + films[0] + '"]')) return openCinema();
-  return arrive(films[0], true);
+  return arrive(places[key].destination || films[0], true);
 }
 // Only the map reference travels to the contribution page.
 function mapUrl(place) {
@@ -473,6 +542,35 @@ draft.addEventListener("keydown", event => event.stopPropagation());
 draft.addEventListener("click", event => event.stopPropagation());
 const city = { label: "Christchurch", center: [172.63,-43.53], zoom: 10 };
 const destinations = {
+  mexico: {
+    label: "Mexico City", center: [-99.131, 19.435], zoom: 16,
+    lead: "The Mexica gathered around the Templo Mayor on festival days. The cathedral towers stand beyond the ruins.",
+    history: `<p><b>Mexico City</b> · Look beyond the stones of the Templo Mayor. The cathedral towers rise behind them.</p><p><b>Tenochtitlan</b> · On festival days, the Mexica gathered in the sacred precinct around the Templo Mayor.</p><p><b>After the Spanish conquest</b> · The Spanish destroyed the temple. Catholics built a cathedral beside its ruins.</p><p><b>In times of drought</b> · To pray for rain, Catholics carried an image of Our Lady of Remedies in procession to the cathedral.</p><p>The remains beneath the adjoining Sagrario belong to a different building, the Temple of the Sun.</p><ul><li><a href="https://lugares.inah.gob.mx/es/node/4463">INAH · The twin shrines</a></li><li><a href="https://lugares.inah.gob.mx/es/node/5502">INAH · Festivals in the sacred precinct</a></li><li><a href="https://lugares.inah.gob.mx/es/node/5900">INAH · Archaeology beneath the adjoining Sagrario</a></li><li><a href="https://www.scielo.org.mx/scielo.php?lng=es&amp;nrm=iso&amp;pid=S0188-46112002000200007&amp;script=sci_arttext&amp;tlng=es">Garza Merodio · Drought and religious processions</a></li></ul>`
+  },
+  istanbul: {
+    label: "Istanbul", center: [28.98, 41.009], zoom: 16,
+    lead: "During the museum years, Muslims prayed in the adjoining pavilion. In 2020, Friday prayers resumed in the main hall.",
+    history: `<p><b>Istanbul</b> · For centuries Christians worshipped here. In 1453 Hagia Sophia became a mosque.</p><p><b>Inside the museum</b> · In 1935 the great hall opened to museum visitors. Where could Muslims gather for prayer?</p><p><b>The Sultan’s Pavilion</b> · In 1991, Muslims began praying in the adjoining pavilion. The hall remained a museum.</p><p><b>24 July 2020</b> · A father brought his two children from Germany for the first Friday prayers back in the hall.</p><p>The interior photographs show the main hall. The final photograph dates from 2022, two years after the reopening.</p><ul><li><a href="https://h.aa.com.tr/tr/turkiye/ayasofyada-her-ezan-okudugunda-ilk-gunku-heyecani-yasiyor-/1873252">Anadolu · The pavilion during the museum years</a></li><li><a href="https://f.aa.com.tr/en/turkey/people-of-all-walks-of-life-say-prayers-at-hagia-sophia/1921142">Anadolu · A family’s journey to the reopening</a></li><li><a href="https://www.aa.com.tr/en/turkiye/hagia-sophia-marks-6-years-since-reopening-welcomes-over-30m-visitors/4008032">Anadolu · Hagia Sophia’s history</a></li></ul>`
+  },
+  ise: {
+    label: "Ise", center: [136.7, 34.49], zoom: 11,
+    lead: "Carpenters rebuild the Outer Shrine on the plot beside it. A new generation learns the craft.",
+    history: `<p><b>The Outer Shrine at Ise</b> · Beside the Shinto sanctuary lies an empty plot. The next sanctuary will stand here.</p><p><b>Old and new  ·  March 2014</b> · Every twenty years, carpenters rebuild the shrine on the neighbouring plot.</p><p><b>The timber festival</b> · People travel from across Japan to help residents haul timber to the shrine.</p><p><b>Passing on the craft</b> · When the work begins again, the carpenters who learnt on the last shrine can teach the next generation.</p><p>Gekū is the Outer Shrine. The two photographs from March 2014 show the old and new sanctuaries.</p><ul><li><a href="https://www.isejingu.or.jp/en/ritual/">Ise Jingū · Rebuilding the shrine</a></li><li><a href="https://www.iseshima-kanko.jp/en/highlights/sengu_eg">Visit Iseshima · The timber festival</a></li><li><a href="https://www.iseshima-kanko.jp/en/highlights/sustainable_iseshima">Visit Iseshima · How shrine carpenters learn</a></li></ul>`
+  },
+  osogbo: {
+    label: "Osogbo", center: [4.55, 7.75], zoom: 10,
+    lead: "Each year, worshippers walk from Osogbo into the grove to honour Osun. The map shows the area around the grove.",
+    history: `<p><b>The sacred grove</b> · Each year, people walk from the streets of Osogbo into the forest to honour Osun.</p><p><b>The procession</b> · A young woman known as the Arugba carries a sacred gourd. She and the king lead the procession.</p><p><b>The Osun River</b> · After visiting the main shrine, worshippers bring their offerings to Osun, the river goddess.</p><p><b>At the water’s edge</b> · The priests pray for the town to prosper. Then each person can ask Osun for what they need.</p><p>The bridge photograph illustrates the setting. The route of the procession may differ.</p><ul><li><a href="https://whc.unesco.org/en/list/1118/">UNESCO · Osun-Osogbo Sacred Grove</a></li><li><a href="https://whc.unesco.org/uploads/nominations/1118.pdf#page=54">World Heritage nomination · The Arugba and the king</a></li><li><a href="https://whc.unesco.org/uploads/nominations/1118.pdf#page=249">World Heritage nomination · The river procession</a></li></ul>`
+  },
+  salvador: {
+    label: "Salvador", center: [-38.5, -12.98], zoom: 11,
+    lead: "Members of this Candomblé community recovered the land where a petrol station once stood. The map shows the neighbourhood.",
+    history: `<p><b>Praça de Oxum</b> · At the entrance to Casa Branca stands the Boat of Oxum. A petrol station once stood on this land.</p><p><b>Engenho Velho</b> · The Candomblé community remembers moving here from Barroquinha, in central Salvador.</p><p><b>The struggle for land</b> · As the city grew, development threatened the trees and springs that worshippers held sacred.</p><p><b>The square today</b> · The community won back the land and made it a square in honour of Oxum.</p><p>The photographs show the later grounds at Engenho Velho.</p><ul><li><a href="https://pesquisaescolar.fundaj.gov.br/pt-br/artigo/terreiro-casa-branca-ile-axe-iya-nasso-oka/">Fundação Joaquim Nabuco · Community history and the Boat of Oxum</a></li><li><a href="https://mpt.mp.br/pgt/noticias/livro-awure-interativo-3.pdf#page=165">Projeto Àwúre · Threats to the sacred grounds</a></li><li><a href="https://www.correio24horas.com.br/salvador/terreiro-da-casa-branca-fez-cerca-de-40-denuncias-de-invasao-em-23-anos-0423">Correio · The campaign for Praça de Oxum</a></li><li><a href="https://revistas.unifacs.br/index.php/rde/article/download/8770/5126#page=17">Revista de Desenvolvimento Econômico · The former petrol station</a></li></ul>`
+  },
+  cathedral: {
+    label: "Metropolitan Cathedral", center: [-99.133, 19.434], zoom: 16,
+    lead: "Catholics carried an image of Our Lady of Remedies to the cathedral to pray for rain. The Templo Mayor stood nearby."
+  },
   knox: {
     lead: "The congregation met in the hall after the 2010 earthquake. A wall fell in 2011. The church reopened in 2014.",
     label: "Knox Church", center: [172.628658,-43.521171], zoom: 16,
@@ -505,8 +603,9 @@ const destinations = {
     history: `<p><b>20 November 2023</b> · <a href="https://www.1news.co.nz/2023/11/20/christchurchs-linwood-mosque-demolished-after-2019-attacks/">1News reported the demolition</a> of the hall. The date of the last service there and where the congregation met afterwards remain open.</p>`
   }
 };
+destinations.cathedral.history = destinations.mexico.history;
 for (const [id, destination] of Object.entries(destinations)) {
-  const {key,way} = byFilm.get(id);
+  const {key,way} = byDestination.get(id);
   Object.assign(destination,{key,way});
 }
 const restore = document.getElementById("cinema-return");
@@ -613,21 +712,23 @@ for (const choice of list.querySelectorAll("[data-film]")) {
   explore.type = "button";
   explore.dataset.explore = id;
   explore.className = "explore";
-  explore.textContent = place.way ? "Explore place" : "Explore area";
+  explore.textContent = places[place.key].precision === "area" ? "Explore area" : "Explore place";
   explore.setAttribute("aria-label", explore.textContent + " · " + name);
   card.append(choice, explore);
   explore.onclick = () => arrive(id);
   choice.onclick = () => {
     selected = choice;
+    playbackDestination = id;
     list.hidden = true;
     screen.hidden = false;
     dialog.removeAttribute("aria-labelledby");
     dialog.setAttribute("aria-label",name);
     video.setAttribute("aria-label",name);
     skip.textContent = explore.textContent;
-    const nz = !["belur","port-vila"].includes(id);
-    const compact = nz && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);
-    video.src = (nz ? filmsNZ : "cinema/") + id + (compact ? "-small" : "") + ".mp4";
+    const cover = choice.querySelector("img").src;
+    const folder = cover.startsWith(filmsWorld) ? filmsWorld : cover.startsWith(filmsNZ) ? filmsNZ : "cinema/";
+    const compact = folder !== "cinema/" && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);
+    video.src = folder + id + (compact ? "-small" : "") + ".mp4";
     video.play().catch(error => {
       if (!["AbortError","NotAllowedError"].includes(error.name) && selected === choice) failed();
     });
@@ -640,7 +741,7 @@ async function arrive(id, fromMap = false) {
   leaving = true;
   try {
     const place = destinations[id];
-    const name = byFilm.get(id).place;
+    const name = byDestination.get(id).place;
     const playing = !!selected && dialog.open;
     if (playing) {
       video.pause();
@@ -691,7 +792,7 @@ async function arrive(id, fromMap = false) {
   }
 }
 function finish() {
-  if (selected) arrive(selected.dataset.film);
+  if (selected) arrive(playbackDestination);
 }
 skip.onclick = finish;
 video.addEventListener("ended", () => { if (video.ended) finish(); });
