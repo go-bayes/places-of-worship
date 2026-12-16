@@ -274,6 +274,7 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.evaluate(() => { location.hash = "cinema=MX-21-26-91895"; });
     await page.waitForSelector(cathedral);
     assert.equal(await page.locator("[data-watch]").count(), 0);
+    assert.match(await page.innerText("#film-area"), /Reload the map/);
     await page.click("#cinema-undo");
     await page.reload();
     await cinema.click();

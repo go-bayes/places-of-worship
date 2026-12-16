@@ -1,5 +1,5 @@
 // Loaded only on request. The markup is static and contains no map data.
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216ab";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216ac";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -212,7 +212,7 @@ document.body.insertAdjacentHTML("beforeend", `
         <button type="button" data-film="mexico">
           <img alt="" width="720" height="324" loading="lazy" src="${filmsWorld}mexico-cover.jpg">
           <span>Mexico City <small>0:45</small></span>
-          <small>Mexico · Where the city gathered</small>
+          <small>Mexico · Templo Mayor and Metropolitan Cathedral</small>
         </button>
         <button type="button" data-film="istanbul">
           <img alt="" width="720" height="324" loading="lazy" src="${filmsWorld}istanbul-cover.jpg">
@@ -416,7 +416,12 @@ function placeActions(id, container) {
   actions.append(link);
   for (const film of films) {
     const choice = list.querySelector('[data-film="'+film+'"]');
-    if (!choice) continue;
+    if (!choice) {
+      const notice = document.createElement("span");
+      notice.textContent = "Reload the map while online to watch this film.";
+      actions.append(notice);
+      continue;
+    }
     const watch = document.createElement("button");
     watch.type = "button";
     watch.textContent = "▶ Watch film";
