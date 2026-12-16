@@ -1,5 +1,5 @@
 // Loaded only on request. The markup is static and contains no map data.
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216z";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216aa";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const style = document.createElement("style");
@@ -38,7 +38,7 @@ style.textContent = `
 #film-area h2 { margin:0 38px 6px 0; overflow-wrap:anywhere; font:normal 24px/1.16 Georgia,serif; }
 #film-area button:focus-visible, #film-area a:focus-visible { outline:2px solid #684404; outline-offset:1px; }
 #film-area button { background:none; color:inherit; border:0; cursor:pointer; min-height:44px; font:inherit; }
-#film-area > button:first-child { position:sticky; top:0; background:#fffefa; border-radius:50%; float:right; width:44px; font-size:24px; margin:-10px; }
+#film-area > button:first-child { position:sticky; top:0; background:#fffefa; border-radius:50%; float:right; width:44px; font-size:24px; margin:-10px -10px 0 4px; }
 #film-area > button:last-child { padding:0; margin-left:4px; text-decoration:underline; text-underline-offset:3px; }
 #film-area .film-history { padding:0; font-weight:600; text-decoration:underline; }
 #film-reader { width:min(540px,92vw); max-height:90dvh; padding:20px; box-sizing:border-box; color:#1d2221; background:#fffefa; font:16px/1.5 var(--font); border:none; border-radius:12px; }
@@ -117,7 +117,7 @@ body.world-map:has(#film-area:not([hidden])) .map-chrome .maplibregl-ctrl-attrib
   #film-area { max-width:calc(50vw - 40px); }
 }
 @media (max-width:550px) and (max-height:480px) {
-  #film-area { width:calc(100vw - 24px); max-width:none; left:12px; top:124px; max-height:calc(100dvh - 188px); }
+  #film-area { width:calc(100vw - 68px); max-width:none; left:12px; top:124px; max-height:calc(100dvh - 188px); }
   #film-nav:not([hidden]) { right:auto; left:12px; }
   body:has(#film-area:not([hidden])) .film-pin { visibility:hidden; }
 }

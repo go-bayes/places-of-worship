@@ -83,7 +83,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216z";
+  const player = "./player.js?v=20261216aa";
 
   const button = document.createElement("button");
   button.type = "button";

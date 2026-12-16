@@ -133,9 +133,14 @@ test("cinema waits for a selection and can return from the destination", async (
       if (film === "knox") {
         if (await credit.getAttribute("aria-expanded") === "true") await credit.click();
         await credit.click({ timeout: 4000 });
-        await page.locator(".maplibregl-ctrl-attrib-inner").waitFor();
+        const credits = page.locator(".maplibregl-ctrl-attrib-inner");
+        await credits.waitFor();
+        assert.ok(await page.locator("#film-area").isHidden());
         await credit.click({ timeout: 4000 });
+        await credits.waitFor({ state: "hidden" });
+        assert.ok(await page.locator("#film-area").isVisible());
         await page.setViewportSize({ width: 320, height: 400 });
+        await credit.click({ trial: true, timeout: 4000 });
         assert.ok(await page.locator("#film-area h2").evaluate(el => el.clientWidth > 100));
         await page.click(".film-history");
         await page.setViewportSize({ width: 812, height: 375 });
