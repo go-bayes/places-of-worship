@@ -1,5 +1,5 @@
 // Loaded only on request. The markup is static and contains no map data.
-import { places, connectPlaces } from "./control.js?v=20261216q";
+import { places, connectPlaces } from "./control.js?v=20261216r";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const style = document.createElement("style");
@@ -34,16 +34,19 @@ style.textContent = `
 }
 #film-area a { color:inherit; }
 #film-area .film-record { display:inline-flex; min-height:44px; align-items:center; }
-#film-area .film-expand { float:right; text-decoration:underline; margin:-10px 14px 0 0; font-size:13px; }
-#film-area.expanded { inset:calc(var(--safe-top,0px) + 124px) auto auto 12px; max-height:calc(100dvh - 258px - var(--safe-top,0px) - var(--safe-bottom,0px)); }
-#film-area h2 { margin:0 110px 6px 0; font:normal 24px/1.16 Georgia,serif; }
+
+#film-area h2 { margin:0 38px 6px 0; overflow-wrap:anywhere; font:normal 24px/1.16 Georgia,serif; }
 #film-area button { background:none; color:inherit; border:0; cursor:pointer; min-height:44px; font:inherit; }
 #film-area > button:first-child { float:right; width:44px; font-size:24px; margin:-10px; }
 #film-area > button:last-child { padding:0; text-decoration:underline; text-underline-offset:3px; }
-.film-history { padding:8px 0; font:14px/1.42 var(--font); }
-.film-history summary { cursor:pointer; font-weight:600; padding:10px 0; }
-.film-history p { margin:6px 0 10px; }
-.film-history a { color:inherit; text-decoration:underline; }
+#film-area .film-history { padding:0; font-weight:600; text-decoration:underline; }
+#film-reader { width:min(540px,92vw); max-height:90dvh; padding:20px; box-sizing:border-box; color:#1d2221; background:#fffefa; font:16px/1.5 var(--font); border:none; border-radius:12px; }
+#film-reader::backdrop { background:#0008; }
+#film-reader h2 { font:normal 24px/1.2 Georgia,serif; margin:0 68px 14px 0; }
+#film-reader button { float:right; min-height:44px; font:inherit; padding:0 12px; color:white; background:#121413; border:none; border-radius:8px; cursor:pointer; }
+#film-reader a { color:inherit; }
+#film-reader p { margin:12px 0; }
+
 #film-nav:not([hidden]) {
   position:fixed; z-index:20; display:flex; gap:1px; left:50%; transform:translateX(-50%);
   top:calc(var(--safe-top, 0px) + 68px); box-shadow:0 2px 10px #0002; border-radius:24px;
@@ -61,6 +64,7 @@ body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctr
     inset:auto 12px calc(134px + var(--safe-bottom,0px)) 12px;
     width:calc(100vw - 24px);
     max-height:max(144px,calc(50dvh - 149px - var(--safe-bottom,0px)));
+    padding:12px 14px; font-size:14px;
   }
 }
 @media (max-height:480px) {
@@ -75,7 +79,6 @@ body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctr
   #film-area { padding:10px; width:42vw; }
 }
 @media (max-height:480px) {
-  #film-area.expanded { width:min(46vw, calc(50vw - 40px)); top:calc(64px + var(--safe-top,0px)); max-height:calc(100dvh - 198px - var(--safe-top,0px) - var(--safe-bottom,0px)); }
   #film-area h2 { font-size:19px; }
 }
 #film-nav { width:max-content; white-space:nowrap; }
@@ -99,9 +102,14 @@ body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctr
 .film-pin.place { padding:0 12px; }
 @media (min-width:701px) and (max-width:1040px), (max-height:480px) {
   body:has(#film-area:not([hidden])) .film-pin.place { font-size:0; padding:0; }
-  body:has(#film-area:not([hidden])) .film-pin.place::before { content:"i"; font:bold italic 24px Georgia,serif; }
+  body:has(#film-area:not([hidden])) .film-pin.place::before { content:"Film"; font:600 13px var(--font); }
   body:has(#film-area:not([hidden])) .film-pin.area { visibility:hidden; }
   #film-area { max-width:calc(50vw - 40px); }
+}
+@media (max-width:550px) and (max-height:480px) {
+  #film-area { width:calc(100vw - 24px); max-width:none; left:12px; top:124px; max-height:calc(100dvh - 188px); }
+  #film-nav:not([hidden]) { right:auto; left:12px; }
+  body:has(#film-area:not([hidden])) .film-pin { visibility:hidden; }
 }
 .film-pin.place::after { content:""; position:absolute; left:calc(50% - 7px); bottom:-9px; border:7px solid transparent; border-top-color:#111; border-bottom:0; }
 .film-pin.area { padding:0 14px; border-style:dashed; max-width:66vw; }
@@ -483,7 +491,7 @@ document.getElementById("film-list").onclick = openCinema;
 const area = document.getElementById("film-area");
 let previous;
 function identify(key) {
-  const parts = location.hash.slice(1).split("&").filter(part => part && !part.startsWith("cinema="));
+  const parts = location.hash.slice(1).split("&").filter(part => part && !part.startsWith("cinema=") && !(key && part.startsWith("place=")));
   if (key) parts.push("cinema=" + key);
   history.replaceState(history.state, "", location.pathname + location.search + (parts.length ? "#" + parts.join("&") : ""));
 }
@@ -491,6 +499,7 @@ export function clearLink() {
   if (location.hash.includes("cinema=")) identify(null);
 }
 function clearCards() {
+  reader.close();
   removePin();
   document.querySelector(".place-card-popup .maplibregl-popup-close-button")?.click();
   area.hidden = true;
@@ -508,44 +517,37 @@ function returnToMap() {
   map.getCanvas().focus({preventScroll:true});
 }
 restore.onclick = document.getElementById("cinema-undo").onclick = returnToMap;
-function historyFor(place) {
-  const entry = document.createElement("details");
-  entry.className = "film-history";
-  entry.innerHTML = "<summary>Dates and sources</summary>" + place.history +
-    "<p>Can you add a date? Please include your source. Contributors can send evidence for review.</p>";
-  for (const link of entry.querySelectorAll("a")) {
+const reader = document.createElement("dialog");
+reader.id = "film-reader";
+reader.setAttribute("aria-labelledby", "film-reader-title");
+document.body.append(reader);
+reader.addEventListener("keydown", event => event.stopPropagation());
+reader.addEventListener("click", event => event.stopPropagation());
+function readHistory(place, name) {
+  reader.innerHTML = '<button type="button">Close</button><h2 id="film-reader-title"></h2>' + place.history;
+  reader.querySelector("h2").textContent = name;
+  reader.querySelector("button").onclick = () => reader.close();
+  for (const link of reader.querySelectorAll("a")) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
   }
-  return entry;
+  reader.showModal();
+  reader.scrollTop = 0;
 }
 function showPlace(id, place, name) {
   area.innerHTML = `<button type="button" aria-label="Close place notes">×</button>
-    <button type="button" class="film-expand">Expand</button>
     <h2 id="film-area-title" tabindex="-1"></h2><div></div>
+    <button type="button" class="film-history" aria-haspopup="dialog">Read dates and sources</button>
     <button type="button">Contribute dated evidence</button>`;
   const title = area.querySelector("h2");
   title.textContent = name;
   const context = area.querySelector("div");
   context.textContent = place.lead;
-  const history = historyFor(place);
-  context.after(history);
+  const history = area.querySelector(".film-history");
+  history.onclick = () => readHistory(place, name);
   const actions = document.createElement("div");
   history.after(actions);
   placeActions(id, actions);
-  const expand = area.querySelector(".film-expand");
-  function enlarge(open) {
-    area.classList.toggle("expanded", open);
-    expand.setAttribute("aria-expanded", String(open));
-    expand.textContent = open ? "Collapse" : "Expand";
-  }
-  enlarge(false);
-  expand.onclick = () => {
-    const open = !area.classList.contains("expanded");
-    enlarge(open);
-    history.open = open;
-  };
-  history.ontoggle = () => { if (history.open) enlarge(true); };
   if (place.way) {
     const link = document.createElement("a");
     link.className = "film-record";
@@ -566,7 +568,7 @@ function showPlace(id, place, name) {
   title.focus({preventScroll:true});
 }
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && !area.hidden && !dialog.open && !draft.open) area.firstElementChild.click();
+  if (e.key === "Escape" && !area.hidden && !dialog.open && !draft.open && !reader.open) area.firstElementChild.click();
 });
 for (const choice of list.querySelectorAll("[data-film]")) {
   const id = choice.dataset.film;

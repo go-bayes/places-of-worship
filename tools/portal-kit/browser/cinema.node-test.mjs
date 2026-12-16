@@ -123,7 +123,21 @@ test("cinema waits for a selection and can return from the destination", async (
       kohekohe: null, "al-noor": null, linwood: null
     })) {
       await cinema.click();
+      if (film === "knox") {
+        await page.evaluate(() => history.replaceState(null, "", "#place=way/632074828"));
+      }
       await page.click('[data-explore="' + film + '"]');
+      assert.ok(!page.url().includes("place="));
+      if (film === "knox") {
+        await page.setViewportSize({ width: 320, height: 400 });
+        assert.ok(await page.locator("#film-area h2").evaluate(el => el.clientWidth > 100));
+        await page.click(".film-history");
+        await page.setViewportSize({ width: 812, height: 375 });
+        assert.match(await page.innerText("#film-reader"), /21 December 2014/);
+        await page.keyboard.press("Escape");
+        await page.waitForSelector("#film-reader", { state: "hidden" });
+        await page.setViewportSize(PHONE.viewport);
+      }
       const key = await page.locator(".film-pin").getAttribute("data-place-id");
       assert.match(key, /^[A-Z]{2}-[0-9]{2}-[0-9]{2}-[0-9]{5}$/);
       ids.add(key);
@@ -181,23 +195,31 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.equal(await page.locator("[data-film]").count(), 6);
     // Navigating away during a delayed import must cancel the pending destination.
     const key = [...ids][0];
-    let resume;
-    const gate = new Promise(resolve => { resume = resolve; });
-    await page.route("**/cinema/player.js*", async route => {
-      await gate;
-      await route.continue();
-    }, { times: 1 });
-    const request = page.waitForRequest("**/cinema/player.js*");
-    await page.goto(SITE + "/apps/global/?delay#cinema=" + key);
-    await request;
-    await page.evaluate(() => new Promise(resolve => {
-      window.addEventListener("hashchange", () => resolve(true), { once: true });
-      location.hash = "map=7/13/75";
-    }));
-    resume();
-    await page.waitForSelector("#cinema-start:not([aria-busy])");
-    assert.equal(await page.locator(".film-pin").count(), 0);
-    assert.equal(await dialog.isVisible(), false);
+    for (const action of ["card", "replace", "hash"]) {
+      let resume;
+      const gate = new Promise(resolve => { resume = resolve; });
+      await page.route("**/cinema/player.js*", async route => {
+        await gate;
+        await route.continue();
+      }, { times: 1 });
+      const request = page.waitForRequest("**/cinema/player.js*");
+      await page.goto(SITE + "/apps/global/?" + action + "#cinema=" + key);
+      await request;
+      if (action === "card") await page.evaluate(() => {
+        const card = document.createElement("div");
+        card.className = "place-card-popup";
+        window.map.getContainer().append(card);
+      });
+      else if (action === "replace") await page.evaluate(() => history.replaceState(null, "", "#map=7/13/75"));
+      else await page.evaluate(() => new Promise(resolve => {
+        window.addEventListener("hashchange", () => resolve(true), { once: true });
+        location.hash = "map=7/13/75";
+      }));
+      resume();
+      await page.waitForSelector("#cinema-start:not([aria-busy])");
+      assert.equal(await page.locator(".film-pin").count(), 0);
+      assert.equal(await dialog.isVisible(), false);
+    }
     // A cached launcher can install the button before it requests a current player.
     await page.addInitScript(() => {
       window.addEventListener("DOMContentLoaded", () => {

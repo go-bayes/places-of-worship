@@ -83,7 +83,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216q";
+  const player = "./player.js?v=20261216r";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -116,9 +116,9 @@ body.world-map #cinema-start {
     }
     if (superseded) return;
     if (requestedPlace) {
-      const key = requestedPlace;
+      const { key, fromLink } = requestedPlace;
       requestedPlace = null;
-      await cinema.explorePlace(key);
+      if (!fromLink || savedPlace() === key) await cinema.explorePlace(key);
     } else cinema.openCinema();
   });
   // Keep the count and its filters readable when the top row is short.
@@ -140,14 +140,20 @@ body.world-map #cinema-start {
   placeButton();
   // A saved link opens the notes without requesting a film.
   let requestedPlace;
-  connectPlaces(key => {
+  connectPlaces((key, fromLink) => {
     if (key || requestedPlace) {
-      requestedPlace = key;
+      requestedPlace = key ? { key, fromLink } : null;
       superseded = !key;
       if (key) button.click();
     }
   }, () => cinema?.clearLink());
 })();
+
+function savedPlace() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const key = params.get("cinema");
+  return !params.has("place") && key && Object.hasOwn(places, key) ? key : null;
+}
 
 // A cached, older controller can load a newer player. Bind the routes once
 // whichever module gets here first, without installing a second map button.
@@ -157,11 +163,8 @@ export function connectPlaces(requestPlace, clearLink) {
   button.dataset.placeLinks = "true";
 
   function readLink() {
-    const params = new URLSearchParams(location.hash.slice(1));
-    const key = params.get("cinema");
-    requestPlace(!params.has("place") && key && Object.hasOwn(places, key) ? key : null);
+    requestPlace(savedPlace(), true);
   }
-  readLink();
   window.addEventListener("hashchange", readLink);
 
   // Match the exact typed feature on the map card, never a name or nearest dot.
@@ -169,6 +172,7 @@ export function connectPlaces(requestPlace, clearLink) {
     if (!card.matches?.(".place-card-popup")) return;
     const notes = document.getElementById("film-area");
     if (notes) notes.hidden = true;
+    requestPlace(null);
     clearLink();
     const ref = card.querySelector("[data-share-place]")?.dataset.sharePlace;
     const key = Object.keys(places).find(k => places[k].way && ref === "way/" + places[k].way);
@@ -182,6 +186,7 @@ export function connectPlaces(requestPlace, clearLink) {
   }
   const container = window.map.getContainer();
   container.querySelectorAll(".place-card-popup").forEach(connectCard);
+  readLink();
   new MutationObserver(changes => {
     for (const change of changes) change.addedNodes.forEach(connectCard);
   }).observe(container, { childList: true });
