@@ -66,7 +66,7 @@ test("cinema waits for a selection and can return from the destination", async (
     const [lon, lat] = await camera();
     assert.ok(Math.abs(lon - 168.315158) < 0.00001);
     assert.ok(Math.abs(lat + 17.734645) < 0.00001);
-    await cinema.click();
+    await page.click("#film-list");
     await page.click("#cinema-return");
     await dialog.waitFor({ state: "hidden" });
     const restored = await camera();
@@ -81,17 +81,17 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.equal(await page.locator(".cinema-arrival").count(), 0);
     await page.evaluate(() => window.map.resize());
     assert.ok(await page.locator("#cinema-undo").isVisible());
-    await cinema.click();
+    await page.click("#film-list");
     assert.ok(await page.locator("#cinema-return").isVisible());
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
-    await cinema.click();
+    await page.click("#film-list");
     await page.click('[data-film="kohekohe"]');
     await page.click("#cinema-skip");
     await dialog.waitFor({ state: "hidden" });
     const peninsula = await camera();
     assert.ok(Math.abs(peninsula[0] - 174.63) < .00001 && Math.abs(peninsula[1] + 37.13) < .00001);
-    await cinema.click();
+    await page.click("#film-list");
     await page.click("#cinema-return");
     await dialog.waitFor({ state: "hidden" });
     assert.ok((await camera()).every((v, i) => Math.abs(v - before[i]) < .00001));
@@ -109,12 +109,54 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.click("#cinema-skip");
     await dialog.waitFor({ state: "hidden" });
     assert.ok(Math.abs((await camera())[0] - 171) < .00001);
-    await cinema.click();
-    assert.equal(await page.locator("#cinema-return").isVisible(), false);
-    await page.keyboard.press("Escape");
+    await page.click("#film-list");
+    assert.ok(await page.locator("#cinema-return").isVisible());
+    await page.click("#cinema-return");
     await dialog.waitFor({ state: "hidden" });
     assert.equal(playerRequests, 2);
     assert.equal(await dialog.count(), 1);
+    const videos = () => record.requests.filter(r => r.url.endsWith(".mp4")).length;
+    const beforeExplore = videos();
+    const ids = new Set();
+    for (const [film, way] of Object.entries({
+      knox: "632074828", belur: "365150042", "port-vila": "319762684",
+      kohekohe: null, "al-noor": null, linwood: null
+    })) {
+      await cinema.click();
+      await page.click('[data-explore="' + film + '"]');
+      const key = await page.locator(".film-pin").getAttribute("data-place-id");
+      assert.match(key, /^[A-Z]{2}-[0-9]{2}-[0-9]{2}-[0-9]{5}$/);
+      ids.add(key);
+      assert.ok(page.url().includes("cinema=" + key));
+      assert.equal(await page.locator(".film-pin.area").count(), way ? 0 : 1);
+      assert.equal(await page.locator(".film-record").count(), way ? 1 : 0);
+      if (way) assert.ok((await page.locator(".film-record").getAttribute("href")).endsWith("&place=way/" + way));
+      await page.click("#film-area > button:first-child");
+      await page.click(".film-pin");
+      await page.locator("#film-area").waitFor();
+      assert.equal(await page.locator("[data-watch]").getAttribute("data-watch"), film);
+      assert.equal(await page.locator(".film-actions a").getAttribute("href"), "/apps/global/#cinema=" + key);
+      if (film === "linwood") {
+        await page.reload();
+        await page.locator("#film-area").waitFor();
+        assert.equal(await page.locator("[data-watch]").getAttribute("data-watch"), film);
+      }
+      await page.click("#cinema-undo");
+      assert.ok(!page.url().includes("cinema="));
+    }
+    assert.equal(ids.size, 6);
+    assert.equal(videos(), beforeExplore);
+    // A neighbouring way or a node bearing the same number must never inherit a film.
+    for (const ref of ["way/632074829", "node/632074828", "way/632074828"]) {
+      await page.evaluate(value => {
+        const card = document.createElement("div");
+        card.className = "place-card-popup";
+        card.innerHTML = '<div class="card-scroll"><button data-share-place="' + value + '">Share</button></div>';
+        window.map.getContainer().append(card);
+      }, ref);
+      assert.equal(await page.locator(".cinema-from-dot").count(), ref === "way/632074828" ? 1 : 0);
+      await page.locator(".place-card-popup").evaluate(el => el.remove());
+    }
     // A returning visitor can have old cached HTML and a fresh player module.
     await page.route(url => url.pathname === "/apps/global/" && url.origin === new URL(SITE).origin, async route => {
       const response = await route.fetch();

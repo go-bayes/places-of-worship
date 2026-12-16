@@ -1,4 +1,5 @@
 // Loaded only on request. The markup is static and contains no map data.
+import { places } from "./control.js?v=20261216m";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const style = document.createElement("style");
@@ -9,6 +10,100 @@ style.textContent = `
   color: #f6f3eb; background: #070808; border: 0;
   overscroll-behavior: contain; font: 16px/1.5 var(--font);
 }
+#cinema .film { display:flex; flex-direction:column; min-width:0; }
+#cinema .film > button[data-film] { width:100%; flex:1; display:flex; flex-direction:column; }
+#cinema .film span { width:100%; }
+#cinema .film .watch, #cinema .film .explore {
+  display:flex; align-items:center; justify-content:center; width:49%; min-height:44px;
+  font:600 14px var(--font); border-radius:6px; box-sizing:border-box;
+}
+#cinema .film .watch { margin: auto 0 0; background:#f5f2e9; color:#151616; gap:8px; }
+#cinema .watch::before { content:""; border-block:5px solid transparent; border-left:8px solid currentColor; }
+#cinema .film button > small { padding-bottom:14px; }
+#cinema .film .explore { margin:-44px 0 0 auto; border:1px solid #86744f; color:#ffdb92; position:relative; }
+#cinema .film .explore:hover { background:#312a1c; }
+#cinema .film button[data-film]:hover .watch { background:#ffda92; }
+#cinema .film button[data-film]:focus-visible { outline-offset:4px; }
+#cinema .film button[data-film]:hover { text-decoration:none; }
+#cinema .film button[data-film] > span:first-of-type { font-size:clamp(21px,2vw,28px); }
+#film-area {
+  position:fixed; inset:calc(var(--safe-top,0px) + 128px) auto auto max(12px,var(--safe-left,0px));
+  background:#fffefa; color:#1d2221; box-shadow:0 3px 24px #0003; border-radius:12px;
+  width:min(420px,44vw); max-height:calc(100dvh - 278px - var(--safe-top, 0px) - var(--safe-bottom, 0px)); overflow:auto;
+  padding:16px; box-sizing:border-box; z-index:11; font:15px/1.45 var(--font);
+}
+#film-area a { color:inherit; }
+#film-area .film-record { display:inline-flex; min-height:44px; align-items:center; }
+#film-area h2 { margin:0 42px 4px 0; font:normal 24px/1.16 Georgia,serif; }
+#film-area button { background:none; color:inherit; border:0; cursor:pointer; min-height:44px; font:inherit; }
+#film-area > button:first-child { float:right; width:44px; font-size:24px; margin:-10px; }
+#film-area > button:last-child { padding:0; text-decoration:underline; text-underline-offset:3px; }
+.film-history { padding:8px 0; font:14px/1.42 var(--font); }
+.film-history summary { cursor:pointer; font-weight:600; padding:10px 0; }
+.film-history p { margin:6px 0 10px; }
+.film-history a { color:inherit; text-decoration:underline; }
+#film-nav:not([hidden]) {
+  position:fixed; z-index:20; display:flex; gap:1px; left:50%; transform:translateX(-50%);
+  top:calc(var(--safe-top, 0px) + 68px); box-shadow:0 2px 10px #0002; border-radius:24px;
+}
+#film-nav button:not([hidden]) {
+  position:static; transform:none; border:none; border-radius:0 24px 24px 0; min-height:44px;
+  font:500 14px var(--font); background:#121413; color:white; padding:0 15px; cursor:pointer;
+}
+#film-nav button:first-child { border-radius:24px 0 0 24px; color:#ffdb92; }
+#film-nav button:focus-visible { outline:2px solid #ffdb92; outline-offset:-4px; }
+body.world-map:has(#film-nav:not([hidden])) :is(#onboard, .cinema-control) { visibility:hidden; }
+body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctrl-bottom-right) { visibility:hidden; }
+@media (max-width:700px) and (min-height:481px) {
+  #film-area {
+    inset:auto 12px calc(134px + var(--safe-bottom,0px)) 12px;
+    width:calc(100vw - 24px);
+    max-height:max(144px,calc(50dvh - 149px - var(--safe-bottom,0px)));
+  }
+}
+@media (max-height:480px) {
+  #film-nav:not([hidden]) { left:auto; right:calc(64px + var(--safe-right,0px)); transform:none; }
+  #film-area {
+    inset:calc(64px + var(--safe-top,0px)) auto auto var(--safe-left,12px);
+    max-height:calc(100dvh - 198px - var(--safe-top,0px) - var(--safe-bottom,0px));
+  }
+}
+@media (max-height:480px) and (max-width:700px) {
+  #film-nav button:not([hidden]) { padding-inline:7px; font-size:12px; }
+  #film-area { padding:10px; width:42vw; }
+}
+#film-nav { width:max-content; white-space:nowrap; }
+#film-evidence {
+  width:min(430px,90vw); max-height:88dvh; box-sizing:border-box; border:none; border-radius:12px;
+  padding:20px; font:15px/1.45 var(--font); color:#222; background:#fffdf7;
+}
+#film-evidence::backdrop { background:#0008; }
+#film-evidence h2 { font:26px/1.1 Georgia,serif; max-width:75%; margin:6px 0 14px; }
+#film-evidence button { background:#151616; color:#fff; min-height:44px; font:inherit; padding:0 14px; border:0; border-radius:5px; cursor:pointer; }
+#film-evidence [type="submit"] { float:right; }
+#film-evidence a { color:inherit; }
+#film-evidence textarea { display:block; width:100%; font:16px/1.4 var(--font); box-sizing:border-box; margin-top:8px; }
+@media (max-width:410px) { #film-nav button:not([hidden]) { padding-inline:10px; font-size:13px; } }
+.film-pin {
+  cursor:pointer; pointer-events:auto; font:600 13px var(--font); background:#111; color:#ffda92;
+  min-height:44px; min-width:44px; border:2px solid white; border-radius:26px;
+  box-shadow:0 2px 9px #0004; z-index:1;
+}
+.film-pin.place::after { content:""; position:absolute; left:calc(50% - 7px); bottom:-9px; border:7px solid transparent; border-top-color:#111; border-bottom:0; }
+.film-pin.area { padding:0 14px; border-style:dashed; max-width:66vw; }
+.film-pin:focus-visible { outline:3px solid #996614; outline-offset:3px; }
+body.world-map .film-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:4px 0; }
+body.world-map .film-actions a { color:inherit; text-underline-offset:3px; font:13px var(--font); }
+#film-area .film-actions button[data-watch] {
+  font:600 14px var(--font); min-height:44px; padding:0 11px; background:#ffdb92; color:#101111;
+  border:none; border-radius:6px; cursor:pointer;
+}
+#cinema .film button .film-id { color:#b1b5b4; font:13px/1.45 var(--font); margin:-9px 0 12px; padding:0; }
+@media(max-width:700px) {
+  body.world-map .film-actions a { font-size:12px; }
+  #film-area .film-actions button[data-watch] { padding:0 7px; font-size:13px; }
+}
+
 #cinema::backdrop { background: transparent; }
 #cinema[open] { display: grid; place-items: safe center; }
 #cinema button, #cinema summary {
@@ -27,18 +122,13 @@ style.textContent = `
 #cinema small { font: 15px/1.45 var(--font); color: #c4c6c4; }
 #cinema-list header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 1; background: #070808; padding: 6px env(safe-area-inset-right) 6px env(safe-area-inset-left); }
 #cinema .films span small { flex: none; font-variant-numeric: tabular-nums; }
-#cinema .films span small::before { content: "▶  "; font-size: 11px; }
+#cinema .films span small::before { content: none; }
 #cinema details { max-width: 75ch; color: #c4c6c4; font-size: 15px; }
 #cinema a { color: inherit; text-underline-offset: 3px; }
 #cinema summary { line-height: 44px; }
-#cinema [hidden] { display: none !important; }
+#cinema [hidden] { display: none; }
 #cinema-title small { white-space: nowrap; }
-#cinema-undo {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: max(22%, 92px);
-  z-index: 10; border: 1px solid #ffffff66; border-radius: 24px; padding: 0 18px;
-  min-height: 44px; width: max-content; max-width: 85vw; background: #101312;
-  color: #fff; font: 15px/1.4 var(--font); cursor: pointer;
-}
+
 #cinema-undo:focus-visible { outline: 3px solid white; outline-offset: 2px; }
 #cinema-credits { margin-left: auto; }
 #cinema details, #cinema .films button { scroll-margin-top: 84px; }
@@ -78,8 +168,9 @@ style.textContent = `
 `;
 document.head.append(style);
 document.body.insertAdjacentHTML("beforeend", `
-  <button type="button" id="cinema-undo" hidden>Return to previous map view</button>
+  <nav id="film-nav" aria-label="Cinema" hidden><button id="film-list" type="button">‹ Films</button><button type="button" id="cinema-undo">Return to previous view</button></nav>
   <p id="cinema-arrived" class="sr-only" role="status"></p>
+  <section hidden id="film-area" aria-labelledby="film-area-title"></section>
   <dialog id="cinema" aria-labelledby="cinema-title">
     <section id="cinema-list">
       <header>
@@ -159,7 +250,7 @@ document.body.insertAdjacentHTML("beforeend", `
 `);
 
 export function openCinema() {
-  hideUndo();
+  undo.hidden = true;
   document.getElementById("cinema-filter").hidden = !document.querySelector("#filters-clear:not([hidden])");
   dialog.showModal();
   dialog.scrollTop = 0;
@@ -193,41 +284,6 @@ const status = screen.querySelector('[role="status"]');
 const video = screen.querySelector("video");
 let selected = null;
 let leaving = false;
-// A resize fires movement events even when the camera stays put.
-function cameraPosition() {
-  const { lng, lat } = map.getCenter();
-  return [lng, lat, map.getZoom(), map.getPitch(), map.getBearing()];
-}
-let previous;
-let arrivalPosition;
-let arrivalWidth;
-let arrivalHeight;
-function rememberArrival() {
-  arrivalPosition = cameraPosition();
-  arrivalWidth = map.getCanvas().width;
-  arrivalHeight = map.getCanvas().height;
-}
-const restore = document.getElementById("cinema-return");
-const undo = document.getElementById("cinema-undo");
-let undoTimer;
-function hideUndo() {
-  clearTimeout(undoTimer);
-  undo.hidden = true;
-}
-function returnToMap() {
-  if (!previous) return;
-  hideUndo();
-  map.jumpTo(previous);
-  previous = null;
-  restore.hidden = true;
-  if (dialog.open) dialog.close();
-  map.getCanvas().focus({ preventScroll: true });
-}
-restore.addEventListener("click", returnToMap);
-undo.addEventListener("click", returnToMap);
-undo.addEventListener("focus", () => clearTimeout(undoTimer));
-undo.addEventListener("blur", hideUndo);
-
 function stop() {
   video.controls = true;
   screen.querySelector("header").style.visibility = "";
@@ -244,117 +300,321 @@ function stop() {
 function failed() {
   if (selected && !leaving) status.textContent = "The film could not play. Try again or go directly to the map.";
 }
-// Use regional views for the New Zealand films. No individual site marker.
-const city = { label: "Christchurch", center: [172.63, -43.53], zoom: 10 };
-const destinations = {
-  belur: { label: "the world map", center: [105, 21] },
-  "port-vila": { label: "Port Vila", center: [168.315158, -17.734645] },
-  kohekohe: { label: "Āwhitu Peninsula", center: [174.63, -37.13], zoom: 9 },
-  knox: city, "al-noor": city, linwood: city
+// Place identity is independent of the film slug, map feature and camera.
+const byFilm = new Map();
+for (const [key, place] of Object.entries(places)) {
+  for (const film of place.films) byFilm.set(film, {key,...place});
+}
+let marker;
+function removePin() {
+  marker?.remove();
+  marker = null;
+}
+function placeUrl(key) {
+  return location.pathname + "#cinema=" + key;
+}
+function placeActions(id, container) {
+  const { key, place, films } = byFilm.get(id);
+  const actions = document.createElement("div");
+  actions.className = "film-actions";
+  const link = document.createElement("a");
+  link.href = placeUrl(key);
+  link.textContent = "Cinema ID · " + key;
+  link.setAttribute("aria-label", place + " · " + link.textContent + " · Open in a new tab");
+  link.target = "_blank";
+  link.rel = "noopener";
+  actions.append(link);
+  for (const film of films) {
+    const watch = document.createElement("button");
+    watch.type = "button";
+    watch.textContent = "▶ Watch film";
+    watch.dataset.watch = film;
+    watch.setAttribute("aria-label", "Watch film · " + place);
+    watch.onclick = () => {
+      openCinema();
+      list.querySelector('[data-film="'+film+'"]').click();
+    };
+    actions.append(watch);
+  }
+  container.prepend(actions);
+}
+function pinPlace(id, destination) {
+  const {key, place, precision} = byFilm.get(id);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "film-pin " + precision;
+  button.dataset.placeId = key;
+  button.title = place + " · " + key;
+  button.setAttribute("aria-label", "Open " + button.title + (precision==="area" ? " · Area only" : ""));
+  if (precision === "area") {
+    // An area label has no point or stem. It must never identify a building.
+    button.textContent = "Area only · " + destination.label;
+  } else {
+    button.innerHTML = '<span aria-hidden="true">▶</span>';
+  }
+  button.onclick = e => {
+    e.stopPropagation();
+    explorePlace(key);
+  };
+  removePin();
+  marker = new maplibregl.Marker({element:button,anchor:precision==="area"?"center":"bottom",
+    offset:precision==="area"?[0,-40]:[0,-12]}).setLngLat(destination.center).addTo(map);
+}
+export function explorePlace(key) {
+  if (!Object.hasOwn(places,key)) return;
+  const {films} = places[key];
+  if (!list.querySelector('[data-film="' + films[0] + '"]')) return openCinema();
+  return arrive(films[0], true);
+}
+// Only the map reference travels to the contribution page.
+function mapUrl(place) {
+  const [lng, lat] = place.center;
+  return location.pathname + "#map=" + [place.zoom, lat, lng].join("/") +
+    (place.way ? "&place=way/" + place.way : "");
+}
+const draft = document.createElement("dialog");
+draft.id = "film-evidence";
+draft.setAttribute("aria-labelledby","draft-title");
+draft.innerHTML = `<form method="dialog">
+  <button type="submit">Close</button>
+  <h2 id="draft-title">Contribute dated evidence</h2>
+  <p class="about"></p>
+  <label>When did the community meet? Please include your source.
+    <textarea autocomplete="off" rows="4" placeholder="A date or period, what happened and how you know"></textarea>
+  </label>
+  <p>Keep private addresses and personal details out of your note. The draft stays in this tab until you reload or leave.</p>
+  <button type="button">Copy draft</button><span role="status"></span>
+  <p class="route"></p>
+  <a target="_blank" rel="noopener noreferrer">Open public map ↗</a>
+</form>`;
+document.body.append(draft);
+const notes = new Map();
+const entry = draft.querySelector("textarea");
+const message = draft.querySelector('[role="status"]');
+draft.querySelector('[type="button"]').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(draft.querySelector(".about").textContent + "\n" + entry.value);
+    message.textContent = " Copied";
+  } catch {
+    entry.select();
+    message.textContent = " Select Copy on your device.";
+  }
 };
+function evidence(place, name, exact) {
+  message.textContent = "";
+  draft.querySelector(".about").textContent = name + " · " + place.key + " · Private draft";
+  entry.value = notes.get(place.key) || "";
+  entry.oninput = () => { notes.set(place.key,entry.value); message.textContent = ""; };
+  const link = draft.querySelector("a");
+  link.href = mapUrl(place);
+  draft.querySelector(".route").textContent = exact
+    ? "To send evidence for review, open the public map, choose Correct this record and sign in. Paste your draft there."
+    : "To offer evidence for review, open Contribute on the public map. The link opens the area without selecting a place.";
+  draft.showModal();
+}
+// Escape dismisses just the drafting dialog, leaving the place open.
+draft.addEventListener("keydown", event => event.stopPropagation());
+draft.addEventListener("click", event => event.stopPropagation());
+const city = { label: "Christchurch", center: [172.63,-43.53], zoom: 10 };
+const destinations = {
+  knox: {
+    label: "Knox Church", center: [172.628658,-43.521171], zoom: 16,
+    history: `<p><b>After September 2010</b> · The congregation worshipped in the hall. The parish recalls gathering around the cross salvaged from the gable. <a href="https://knoxchurch.co.nz/data/knoxlife/201503280000_KNOX%20LIFE%202015.04%20-%20WITH%20SUPPLEMENT.pdf#page=13">Parish account</a></p>
+      <p><b>22 February 2011</b> · The wall behind the organ fell in the earthquake. The builders kept the roof and columns. <a href="https://nzopt.org.nz/organinfo/Knox%20Presbyterian%20Church%20Christchurch.pdf#page=3">Organ history</a> · <a href="https://resources.ccc.govt.nz/files/policiesreportsstrategies/natural_and_cultural_heritage_section32_appendix8.3.pdf#page=87">Heritage assessment</a></p>
+      <p><b>21 December 2014</b> · The congregation held its first service in the rebuilt church. <a href="https://www.knoxchurch.co.nz/data/knoxlife/202506100000_KNOX%20LIFE%20-%20June%202025.pdf#page=15">Knox Life</a></p>`
+  },
+  belur: {
+    label: "Belur", center: [75.860284,13.162906], zoom: 16,
+    history: "The film shows a carved frieze and the temple courtyard. The map identifies the temple within the complex. The photographs leave the dates of worship open."
+  },
+  "port-vila": {
+    label: "Port Vila", center: [168.315158,-17.734645], zoom: 16,
+    history: "<p><b>9 February 2011</b> · Gérard Janot photographed the exterior.</p><p><b>9 July 2013</b> · Torbenbrinker photographed the interior. The two views leave the dates of services open.</p>"
+  },
+  kohekohe: {
+    label: "Āwhitu Peninsula", center: [174.63,-37.13], zoom: 9,
+    note: "The former church is now a private home. The map shows the peninsula.",
+    history: `<p><b>1886–1976</b> · The plaque dates Presbyterian worship at the church.</p>
+      <p>The former owner recalls annual Easter services in later years. The date of the last service remains unknown.</p>`
+  },
+  "al-noor": {
+    ...city, note: "The film shows Masjid Al Noor. The map shows Christchurch.",
+    history: "Sarah Rowlands photographed the window from the courtyard and the prayer hall. The film gives no date for the photographs or for services."
+  },
+  linwood: {
+    ...city, note: "The film shows the former prayer hall. The map shows Christchurch.",
+    history: `<p><b>20 November 2023</b> · <a href="https://www.1news.co.nz/2023/11/20/christchurchs-linwood-mosque-demolished-after-2019-attacks/">1News reported the demolition</a> of the hall. The date of the last service there and where the congregation met afterwards remain open.</p>`
+  }
+};
+for (const [id, destination] of Object.entries(destinations)) {
+  const {key,way} = byFilm.get(id);
+  Object.assign(destination,{key,way});
+}
+const restore = document.getElementById("cinema-return");
+const undo = document.getElementById("film-nav");
+document.getElementById("film-list").onclick = openCinema;
+const area = document.getElementById("film-area");
+let previous;
+function identify(key) {
+  const parts = location.hash.slice(1).split("&").filter(part => part && !part.startsWith("cinema="));
+  if (key) parts.push("cinema=" + key);
+  history.replaceState(history.state, "", location.pathname + location.search + (parts.length ? "#" + parts.join("&") : ""));
+}
+export function clearLink() {
+  if (location.hash.includes("cinema=")) identify(null);
+}
+function clearCards() {
+  removePin();
+  document.querySelector(".place-card-popup .maplibregl-popup-close-button")?.click();
+  area.hidden = true;
+  area.replaceChildren();
+}
+function returnToMap() {
+  if (!previous || leaving) return;
+  clearCards();
+  map.stop();
+  map.jumpTo(previous);
+  previous = null;
+  clearLink();
+  restore.hidden = undo.hidden = true;
+  if (dialog.open) dialog.close();
+  map.getCanvas().focus({preventScroll:true});
+}
+restore.onclick = document.getElementById("cinema-undo").onclick = returnToMap;
+function historyFor(place) {
+  const entry = document.createElement("details");
+  entry.className = "film-history";
+  entry.innerHTML = "<summary>What the evidence shows</summary>" + place.history +
+    "<p>Can you add a date? Please include your source. Contributors can send evidence for review.</p>";
+  for (const link of entry.querySelectorAll("a")) {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  return entry;
+}
+function showPlace(id, place, name) {
+  area.innerHTML = `<button type="button" aria-label="Close place notes">×</button>
+    <h2 id="film-area-title" tabindex="-1"></h2><div></div>
+    <button type="button">Contribute dated evidence</button>`;
+  const title = area.querySelector("h2");
+  title.textContent = name;
+  const context = area.querySelector("div");
+  context.textContent = place.note || {
+    knox: "Christchurch · New Zealand", "port-vila": "Port Vila · Vanuatu", belur: "Belur · Karnataka, India"
+  }[id];
+  placeActions(id, context);
+  if (place.way) {
+    const link = document.createElement("a");
+    link.className = "film-record";
+    link.href = mapUrl(place);
+    link.textContent = "Open map record ↗";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    context.append(document.createElement("br"), link);
+  }
+  area.lastElementChild.before(historyFor(place));
+  area.firstElementChild.onclick = () => {
+    area.hidden = true;
+    map.getCanvas().focus();
+  };
+  area.lastElementChild.onclick = () => evidence(place, name, Boolean(place.way));
+  area.hidden = false;
+  area.scrollTop = 0;
+  title.focus({preventScroll:true});
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !area.hidden && !dialog.open && !draft.open) area.firstElementChild.click();
+});
 for (const choice of list.querySelectorAll("[data-film]")) {
-  choice.addEventListener("click", () => {
+  const id = choice.dataset.film;
+  const place = destinations[id];
+  const name = choice.querySelector("span").firstChild.textContent.trim();
+  const card = document.createElement("article");
+  card.className = "film";
+  choice.replaceWith(card);
+  const watch = document.createElement("span");
+  watch.className = "watch";
+  watch.textContent = "Watch film";
+  const identity = document.createElement("small");
+  identity.className = "film-id";
+  identity.textContent = "Cinema ID · " + place.key;
+  card.dataset.placeId = place.key;
+  choice.append(identity,watch);
+  choice.setAttribute("aria-label", "Watch film · " + name);
+  const explore = document.createElement("button");
+  explore.type = "button";
+  explore.dataset.explore = id;
+  explore.className = "explore";
+  explore.textContent = place.way ? "Explore place" : "Explore area";
+  explore.setAttribute("aria-label", explore.textContent + " · " + name);
+  card.append(choice, explore);
+  explore.onclick = () => arrive(id);
+  choice.onclick = () => {
     selected = choice;
-    const id = choice.dataset.film;
-    const name = choice.querySelector("span").firstChild.textContent.trim();
     list.hidden = true;
     screen.hidden = false;
     dialog.removeAttribute("aria-labelledby");
-    dialog.setAttribute("aria-label", name);
-    video.setAttribute("aria-label", name);
-    skip.textContent = "Explore " + destinations[id].label;
-    const compact = destinations[id].zoom && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);
-    video.src = (destinations[id].zoom ? filmsNZ : "cinema/") + id + (compact ? "-small" : "") + ".mp4";
+    dialog.setAttribute("aria-label",name);
+    video.setAttribute("aria-label",name);
+    skip.textContent = explore.textContent;
+    const nz = !["belur","port-vila"].includes(id);
+    const compact = nz && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);
+    video.src = (nz ? filmsNZ : "cinema/") + id + (compact ? "-small" : "") + ".mp4";
     video.play().catch(error => {
-      if (error.name !== "AbortError" && error.name !== "NotAllowedError" && selected === choice) failed();
+      if (!["AbortError","NotAllowedError"].includes(error.name) && selected === choice) failed();
     });
     dialog.scrollTop = 0;
     back.focus();
-  });
-}
-
-function arrive() {
-  if (!selected || leaving) return;
-  leaving = true;
-  video.pause();
-  previous ??= { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
-  restore.hidden = false;
-  video.controls = false;
-  screen.querySelector("header").style.visibility = "hidden";
-  const explore = document.querySelector('#start-menu[aria-expanded="true"]');
-  if (explore) explore.click();
-  if (document.fullscreenElement === video) document.exitFullscreen().catch(() => {});
-  if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen?.();
-  const width = Math.max(1, Math.min(video.clientWidth, video.clientHeight * 1920 / 864));
-  const destination = destinations[selected.dataset.film];
-  // The street sequence uses a 1920-pixel wide viewport at zoom 15.68.
-  const vila = selected.dataset.film === "port-vila";
-  const zoom = destination.zoom ?? (vila ? 15.68 + Math.log2(width / 1920) : Math.log2(width / 512));
-  map.jumpTo({
-    center: destination.center,
-    zoom: Math.max(map.getMinZoom(), zoom), bearing: 0, pitch: 0
-  });
-  // Wait for the new camera, but release the viewer even when tiles fail.
-  const timer = setTimeout(reveal, 1600);
-  map.once("idle", reveal);
-  function reveal() {
-    clearTimeout(timer);
-    map.off("idle", reveal);
-    if (vila) markCathedral(destination.center);
-    fadeToMap(vila ? "Port Vila. Map centred on the Cathédrale du Sacré-Cœur."
-      : destination.zoom ? "Map centred on " + destination.label + "." : "World map.");
-  }
-}
-
-function markCathedral(centre) {
-  const ring = document.createElement("div");
-  ring.className = "cinema-arrival";
-  ring.setAttribute("aria-hidden", "true");
-  const marker = new maplibregl.Marker({ element: ring }).setLngLat(centre).addTo(map);
-  const timer = setTimeout(remove, 5800);
-  map.once("movestart", remove);
-  function remove() {
-    clearTimeout(timer);
-    map.off("movestart", remove);
-    marker.remove();
-  }
-}
-
-function fadeToMap(announcement) {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fade = dialog.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: reduced ? 0 : 850, fill: "forwards"
-  });
-  fade.onfinish = () => {
-    dialog.close();
-    leaving = false;
-    fade.cancel();
-    rememberArrival();
-    undo.hidden = false;
-    undoTimer = setTimeout(hideUndo, 9500);
-    document.getElementById("cinema-arrived").textContent = announcement + " Use the return button or reopen Cinema to return to the previous map view.";
-    map.getCanvas().focus({ preventScroll: true });
   };
 }
-video.addEventListener("ended", () => { if (video.ended) arrive(); });
+async function arrive(id, fromMap = false) {
+  if (leaving || (!fromMap && !dialog.open)) return;
+  leaving = true;
+  const place = destinations[id];
+  const name = byFilm.get(id).place;
+  const playing = !!selected && dialog.open;
+  if (playing) {
+    video.pause();
+    video.controls = false;
+    screen.querySelector("header").style.visibility = "hidden";
+    if (document.fullscreenElement === video) await document.exitFullscreen().catch(()=>{});
+    if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen?.();
+  }
+  map.stop();
+  previous ??= {center:map.getCenter(), zoom:map.getZoom(), pitch:map.getPitch(), bearing:map.getBearing()};
+  restore.hidden = false;
+  clearCards();
+  document.querySelector('#start-menu[aria-expanded="true"]')?.click();
+  map.jumpTo({center:place.center,zoom:place.zoom,bearing:0,pitch:0});
+  if (playing && !map.loaded()) await new Promise(resolve => {
+    function ready() {
+      clearTimeout(timer);
+      map.off("idle",ready);
+      resolve();
+    }
+    const timer = setTimeout(ready,1800);
+    map.on("idle",ready);
+  });
+  if (playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const fade = dialog.animate([{opacity:1},{opacity:0}],{duration:550,fill:"forwards"});
+    await fade.finished.catch(()=>{});
+    dialog.close();
+    fade.cancel();
+  } else if (dialog.open) dialog.close();
+  showPlace(id, place, name);
+  identify(place.key);
+  pinPlace(id, place);
+  document.getElementById("cinema-arrived").textContent = place.label + ". Return to previous map view is available.";
+  undo.hidden = false;
+  leaving = false;
+}
+function finish() {
+  if (selected) arrive(selected.dataset.film);
+}
+skip.onclick = finish;
+video.addEventListener("ended", () => { if (video.ended) finish(); });
 video.addEventListener("error", failed);
 video.addEventListener("playing", () => { status.textContent = ""; });
-// Consecutive films share the starting view until the visitor moves the map.
-map.on("move", () => {
-  if (leaving || !previous) return;
-  // At world zoom a changed viewport can also shift the centre.
-  const canvas = map.getCanvas();
-  if (canvas.width !== arrivalWidth || canvas.height !== arrivalHeight) {
-    rememberArrival();
-    return;
-  }
-  if (cameraPosition().some((v, i) => Math.abs(v - arrivalPosition[i]) > 1e-7)) {
-    previous = null;
-    restore.hidden = true;
-    hideUndo();
-  }
-});
-skip.addEventListener("click", arrive);
 back.addEventListener("click", () => {
   if (leaving) return;
   const choice = selected;
@@ -371,5 +631,8 @@ dialog.addEventListener("click", event => event.stopPropagation());
 dialog.addEventListener("cancel", event => { if (leaving) event.preventDefault(); });
 dialog.addEventListener("close", () => {
   stop();
-  leaving = false;
+  if (previous && !leaving) {
+    undo.hidden = false;
+    if (document.activeElement === document.body) document.getElementById("film-list").focus();
+  }
 });

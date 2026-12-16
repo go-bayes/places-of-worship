@@ -1,8 +1,18 @@
+// Cinema identifiers persist across changes to film names and map features.
+export const places = {
+  "NZ-12-88-89369": {"place": "Knox Church", "films": ["knox"], "precision": "place", "way": "632074828"},
+  "IN-71-39-44297": {"place": "Chennakesava Temple", "films": ["belur"], "precision": "place", "way": "365150042"},
+  "VU-49-38-79510": {"place": "Cathédrale du Sacré-Cœur", "films": ["port-vila"], "precision": "place", "way": "319762684"},
+  "NZ-51-58-39278": {"place": "Kohekohe Presbyterian Church", "films": ["kohekohe"], "precision": "area"},
+  "NZ-74-23-78133": {"place": "Linwood Islamic Centre", "films": ["linwood"], "precision": "area"},
+  "NZ-85-24-33594": {"place": "Masjid Al Noor", "films": ["al-noor"], "precision": "area"}
+};
+
 // Keep the world map and its current filters in place while a film plays.
 (() => {
   const map = window.map;
   const bar = document.getElementById("counts-bar");
-  if (!map || !bar) return;
+  if (!map || !bar || document.getElementById("cinema-start")) return;
 
   const style = document.createElement("style");
   style.textContent = `
@@ -20,11 +30,19 @@ body.world-map #cinema-start {
   white-space: nowrap;
   font: 600 13px var(--font);
 }
+.cinema-from-dot { cursor:pointer; min-height:44px; color:#ffdb92; background:#151616; border:0; font:14px var(--font); }
 #cinema-start::before {
   content: "";
   border-block: 6px solid transparent;
-  border-left: 10px solid currentColor;
+  border-left: 10px solid #f2bf61;
 }
+
+@media (forced-colors: none) {
+  body.world-map :is(#counts-bar, #onboard, .cinema-control) #cinema-start {
+    color: #fff; background: #101111;
+  }
+}
+@media (forced-colors: active) { #cinema-start::before { border-left-color: ButtonText; } }
 #cinema-start:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 #onboard #cinema-start {
   background: transparent;
@@ -64,7 +82,7 @@ body.world-map #cinema-start {
   let loading = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216h";
+  const player = "./player.js?v=20261216m";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -94,7 +112,11 @@ body.world-map #cinema-start {
       button.removeAttribute("aria-busy");
       loading = false;
     }
-    cinema.openCinema();
+    if (requestedPlace) {
+      const key = requestedPlace;
+      requestedPlace = null;
+      await cinema.explorePlace(key);
+    } else cinema.openCinema();
   });
   // Keep the count and its filters readable when the top row is short.
   const group = document.createElement("div");
@@ -113,4 +135,39 @@ body.world-map #cinema-start {
   if (strip) new MutationObserver(placeButton).observe(onboard, { attributes: true, attributeFilter: ["class"] });
   compact.addEventListener("change", placeButton);
   placeButton();
+  // A saved link opens the notes without requesting a film.
+  let requestedPlace;
+  function requestPlace(key) {
+    if (!Object.hasOwn(places, key)) return;
+    requestedPlace = key;
+    button.click();
+  }
+  function readLink() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (!params.has("place")) requestPlace(params.get("cinema"));
+  }
+  readLink();
+  window.addEventListener("hashchange", readLink);
+
+  // Match the exact typed feature on the map card, never a name or nearest dot.
+  function connectCard(card) {
+    if (!card.matches?.(".place-card-popup")) return;
+    const notes = document.getElementById("film-area");
+    if (notes) notes.hidden = true;
+    cinema?.clearLink();
+    const ref = card.querySelector("[data-share-place]")?.dataset.sharePlace;
+    const key = Object.keys(places).find(k => places[k].way && ref === "way/" + places[k].way);
+    if (!key || card.querySelector(".cinema-from-dot")) return;
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "cinema-from-dot";
+    link.textContent = "▶ Cinema · " + key;
+    link.onclick = () => requestPlace(key);
+    card.querySelector(".card-scroll")?.prepend(link);
+  }
+  const container = map.getContainer();
+  container.querySelectorAll(".place-card-popup").forEach(connectCard);
+  new MutationObserver(changes => {
+    for (const change of changes) change.addedNodes.forEach(connectCard);
+  }).observe(container, { childList: true });
 })();
