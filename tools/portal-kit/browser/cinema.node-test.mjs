@@ -78,7 +78,7 @@ test("cinema waits for a selection and can return from the destination", async (
     await dialog.waitFor({ state: "hidden" });
     const city = await camera();
     assert.ok(Math.abs(city[0] - 172.63) < .00001 && Math.abs(city[1] + 43.53) < .00001);
-    assert.equal(await page.locator(".cinema-arrival").count(), 0);
+    assert.equal(await page.locator(".film-pin.area").count(), 1);
     await page.evaluate(() => window.map.resize());
     assert.ok(await page.locator("#cinema-undo").isVisible());
     await page.click("#film-list");
@@ -128,7 +128,13 @@ test("cinema waits for a selection and can return from the destination", async (
       }
       await page.click('[data-explore="' + film + '"]');
       assert.ok(!new URLSearchParams(new URL(page.url()).hash.slice(1)).has("place"));
+      const credit = page.locator(".maplibregl-ctrl-attrib-button");
+      assert.ok(await credit.isVisible(), "Map credits visible over " + film);
       if (film === "knox") {
+        if (await credit.getAttribute("aria-expanded") === "true") await credit.click();
+        await credit.click({ timeout: 4000 });
+        await page.locator(".maplibregl-ctrl-attrib-inner").waitFor();
+        await credit.click({ timeout: 4000 });
         await page.setViewportSize({ width: 320, height: 400 });
         assert.ok(await page.locator("#film-area h2").evaluate(el => el.clientWidth > 100));
         await page.click(".film-history");

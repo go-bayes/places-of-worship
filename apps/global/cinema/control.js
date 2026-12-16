@@ -83,7 +83,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216w";
+  const player = "./player.js?v=20261216z";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -95,6 +95,7 @@ body.world-map #cinema-start {
   button.textContent = "Cinema";
   button.addEventListener("click", async () => {
     if (loading) return;
+    if (requestedPlace && !requestedPlace.current()) requestedPlace = null;
     loading = true;
     superseded = false;
     button.setAttribute("aria-busy", "true");
@@ -192,7 +193,7 @@ export function connectPlaces(requestPlace) {
     const link = document.createElement("button");
     link.type = "button";
     link.className = "cinema-from-dot";
-    link.textContent = "▶ Cinema · " + key;
+    link.textContent = "Film notes · " + places[key].place;
     link.onclick = () => {
       const href = location.href;
       requestPlace(key, () => card.isConnected && location.href === href);

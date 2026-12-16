@@ -1,5 +1,5 @@
 // Loaded only on request. The markup is static and contains no map data.
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216w";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216z";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const style = document.createElement("style");
@@ -36,8 +36,9 @@ style.textContent = `
 #film-area .film-record { display:inline-flex; min-height:44px; align-items:center; }
 
 #film-area h2 { margin:0 38px 6px 0; overflow-wrap:anywhere; font:normal 24px/1.16 Georgia,serif; }
+#film-area button:focus-visible, #film-area a:focus-visible { outline:2px solid #684404; outline-offset:1px; }
 #film-area button { background:none; color:inherit; border:0; cursor:pointer; min-height:44px; font:inherit; }
-#film-area > button:first-child { float:right; width:44px; font-size:24px; margin:-10px; }
+#film-area > button:first-child { position:sticky; top:0; background:#fffefa; border-radius:50%; float:right; width:44px; font-size:24px; margin:-10px; }
 #film-area > button:last-child { padding:0; margin-left:4px; text-decoration:underline; text-underline-offset:3px; }
 #film-area .film-history { padding:0; font-weight:600; text-decoration:underline; }
 #film-reader { width:min(540px,92vw); max-height:90dvh; padding:20px; box-sizing:border-box; color:#1d2221; background:#fffefa; font:16px/1.5 var(--font); border:none; border-radius:12px; }
@@ -58,7 +59,16 @@ style.textContent = `
 #film-nav button:first-child { border-radius:24px 0 0 24px; color:#ffdb92; }
 #film-nav button:focus-visible { outline:2px solid #ffdb92; outline-offset:-4px; }
 body.world-map:has(#film-nav:not([hidden])) :is(#onboard, .cinema-control) { visibility:hidden; }
-body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctrl-bottom-right) { visibility:hidden; }
+body.world-map:has(#film-area:not([hidden])) #corner-refresh { visibility:hidden; }
+body.world-map:has(#film-nav:not([hidden])) .cinema-control { display:none; }
+/* Keep the attribution disc in the gap between the notes and the phone toolbar. */
+body.world-map:has(#film-area:not([hidden])) .map-chrome .maplibregl-ctrl-attrib { visibility:visible; }
+@media (max-width:700px), (max-height:480px) {
+  body.world-map:has(#film-area:not([hidden])) .map-chrome .maplibregl-ctrl-bottom-right {
+    bottom:calc(var(--bar-clear,80px) + 6px);
+  }
+  body.world-map:has(.maplibregl-ctrl-attrib.maplibregl-compact-show) #film-area { visibility:hidden; }
+}
 @media (max-width:700px) and (min-height:481px) {
   #film-area {
     inset:auto 12px calc(134px + var(--safe-bottom,0px)) 12px;
@@ -70,7 +80,7 @@ body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctr
 @media (max-height:480px) {
   #film-nav:not([hidden]) { left:auto; right:calc(64px + var(--safe-right,0px)); transform:none; }
   #film-area {
-    inset:calc(64px + var(--safe-top,0px)) auto auto var(--safe-left,12px);
+    inset:calc(64px + var(--safe-top,0px)) auto auto max(12px,var(--safe-left,0px));
     max-height:calc(100dvh - 198px - var(--safe-top,0px) - var(--safe-bottom,0px));
   }
 }
@@ -115,7 +125,7 @@ body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctr
 .film-pin.area { padding:0 14px; border-style:dashed; max-width:66vw; }
 .film-pin:focus-visible { outline:3px solid #996614; outline-offset:3px; }
 body.world-map .film-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:4px 0; }
-body.world-map .film-actions a { color:inherit; text-underline-offset:3px; font:13px var(--font); }
+body.world-map .film-actions a { display:inline-flex; align-items:center; min-height:44px; color:inherit; text-underline-offset:3px; font:13px var(--font); }
 #film-area .film-actions button[data-watch] {
   font:600 14px var(--font); min-height:44px; padding:0 11px; background:#ffdb92; color:#101111;
   border:none; border-radius:6px; cursor:pointer;
@@ -541,6 +551,9 @@ function readHistory(place, name) {
   reader.scrollTop = 0;
 }
 function showPlace(id, place, name) {
+  if (matchMedia("(max-width:700px), (max-height:480px)").matches) {
+    document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button")?.click();
+  }
   area.innerHTML = `<button type="button" aria-label="Close place notes">×</button>
     <h2 id="film-area-title" tabindex="-1"></h2><div></div>
     <button type="button" class="film-history" aria-haspopup="dialog">Read dates and sources</button>
@@ -550,7 +563,7 @@ function showPlace(id, place, name) {
   const context = area.querySelector("div");
   context.textContent = place.lead;
   const history = area.querySelector(".film-history");
-  if (id === "belur" || id === "al-noor") history.textContent = "About the photographs";
+  if (id === "belur" || id === "al-noor" || id === "port-vila") history.textContent = "About the photographs";
   history.onclick = () => readHistory(place, name);
   const actions = document.createElement("div");
   history.after(actions);
@@ -575,7 +588,7 @@ function showPlace(id, place, name) {
   title.focus({preventScroll:true});
 }
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && !area.hidden && !dialog.open && !draft.open && !reader.open) area.firstElementChild.click();
+  if (e.key === "Escape" && (area.contains(e.target) || e.target === map.getCanvas() || e.target === document.body) && !area.hidden && !dialog.open && !draft.open && !reader.open) area.firstElementChild.click();
 });
 for (const choice of list.querySelectorAll("[data-film]")) {
   const id = choice.dataset.film;
@@ -591,6 +604,8 @@ for (const choice of list.querySelectorAll("[data-film]")) {
   identity.className = "film-id";
   identity.textContent = "Cinema ID · " + place.key;
   card.dataset.placeId = place.key;
+  identity.id = "cinema-id-" + id;
+  choice.setAttribute("aria-describedby", identity.id);
   choice.append(identity,watch);
   choice.setAttribute("aria-label", "Watch film · " + name + " · " +
     choice.querySelector("span small").textContent + " · " + choice.querySelector(":scope > small").textContent);
