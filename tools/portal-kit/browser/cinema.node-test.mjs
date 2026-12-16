@@ -131,6 +131,11 @@ test("cinema waits for a selection and can return from the destination", async (
       assert.equal(await page.locator(".film-pin.area").count(), way ? 0 : 1);
       assert.equal(await page.locator(".film-record").count(), way ? 1 : 0);
       if (way) assert.ok((await page.locator(".film-record").getAttribute("href")).endsWith("&place=way/" + way));
+      if (!way) {
+        await page.evaluate(() => window.map.jumpTo({ zoom: 17 }));
+        assert.equal(await page.locator(".film-pin").isVisible(), false);
+        await page.evaluate(() => window.map.jumpTo({ zoom: 9 }));
+      }
       await page.click("#film-area > button:first-child");
       await page.click(".film-pin");
       await page.locator("#film-area").waitFor();
@@ -174,6 +179,41 @@ test("cinema waits for a selection and can return from the destination", async (
     await cinema.click();
     await dialog.waitFor();
     assert.equal(await page.locator("[data-film]").count(), 6);
+    // Navigating away during a delayed import must cancel the pending destination.
+    const key = [...ids][0];
+    let resume;
+    const gate = new Promise(resolve => { resume = resolve; });
+    await page.route("**/cinema/player.js*", async route => {
+      await gate;
+      await route.continue();
+    }, { times: 1 });
+    const request = page.waitForRequest("**/cinema/player.js*");
+    await page.goto(SITE + "/apps/global/?delay#cinema=" + key);
+    await request;
+    await page.evaluate(() => new Promise(resolve => {
+      window.addEventListener("hashchange", () => resolve(true), { once: true });
+      location.hash = "map=7/13/75";
+    }));
+    resume();
+    await page.waitForSelector("#cinema-start:not([aria-busy])");
+    assert.equal(await page.locator(".film-pin").count(), 0);
+    assert.equal(await dialog.isVisible(), false);
+    // A cached launcher can install the button before it requests a current player.
+    await page.addInitScript(() => {
+      window.addEventListener("DOMContentLoaded", () => {
+        const button = document.createElement("button");
+        button.id = "cinema-start";
+        document.body.append(button);
+      });
+    });
+    await page.goto(SITE + "/apps/global/?legacy#cinema=" + key);
+    await page.evaluate(async () => {
+      const player = await import("./cinema/player.js?v=old");
+      player.openCinema();
+    });
+    await page.locator("#film-area").waitFor();
+    assert.equal(await page.locator("#cinema-start").count(), 1);
+    assert.equal(await page.locator(".film-pin").getAttribute("data-place-id"), key);
     assert.deepEqual(record.liveAttempts, []);
     assert.deepEqual(record.errors.filter(e => e.kind === "page"), []);
   } finally {

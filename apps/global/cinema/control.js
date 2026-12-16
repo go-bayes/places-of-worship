@@ -80,9 +80,10 @@ body.world-map #cinema-start {
     layout.observe(banner);
   }
   let loading = false;
+  let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216m";
+  const player = "./player.js?v=20261216q";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -95,6 +96,7 @@ body.world-map #cinema-start {
   button.addEventListener("click", async () => {
     if (loading) return;
     loading = true;
+    superseded = false;
     button.setAttribute("aria-busy", "true");
     try {
       // Chromium remembers failed module URLs for the life of the page.
@@ -112,6 +114,7 @@ body.world-map #cinema-start {
       button.removeAttribute("aria-busy");
       loading = false;
     }
+    if (superseded) return;
     if (requestedPlace) {
       const key = requestedPlace;
       requestedPlace = null;
@@ -137,14 +140,26 @@ body.world-map #cinema-start {
   placeButton();
   // A saved link opens the notes without requesting a film.
   let requestedPlace;
-  function requestPlace(key) {
-    if (!Object.hasOwn(places, key)) return;
-    requestedPlace = key;
-    button.click();
-  }
+  connectPlaces(key => {
+    if (key || requestedPlace) {
+      requestedPlace = key;
+      superseded = !key;
+      if (key) button.click();
+    }
+  }, () => cinema?.clearLink());
+})();
+
+// A cached, older controller can load a newer player. Bind the routes once
+// whichever module gets here first, without installing a second map button.
+export function connectPlaces(requestPlace, clearLink) {
+  const button = document.getElementById("cinema-start");
+  if (!button || button.dataset.placeLinks) return;
+  button.dataset.placeLinks = "true";
+
   function readLink() {
     const params = new URLSearchParams(location.hash.slice(1));
-    if (!params.has("place")) requestPlace(params.get("cinema"));
+    const key = params.get("cinema");
+    requestPlace(!params.has("place") && key && Object.hasOwn(places, key) ? key : null);
   }
   readLink();
   window.addEventListener("hashchange", readLink);
@@ -154,7 +169,7 @@ body.world-map #cinema-start {
     if (!card.matches?.(".place-card-popup")) return;
     const notes = document.getElementById("film-area");
     if (notes) notes.hidden = true;
-    cinema?.clearLink();
+    clearLink();
     const ref = card.querySelector("[data-share-place]")?.dataset.sharePlace;
     const key = Object.keys(places).find(k => places[k].way && ref === "way/" + places[k].way);
     if (!key || card.querySelector(".cinema-from-dot")) return;
@@ -165,9 +180,9 @@ body.world-map #cinema-start {
     link.onclick = () => requestPlace(key);
     card.querySelector(".card-scroll")?.prepend(link);
   }
-  const container = map.getContainer();
+  const container = window.map.getContainer();
   container.querySelectorAll(".place-card-popup").forEach(connectCard);
   new MutationObserver(changes => {
     for (const change of changes) change.addedNodes.forEach(connectCard);
   }).observe(container, { childList: true });
-})();
+}

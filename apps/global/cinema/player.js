@@ -1,5 +1,5 @@
 // Loaded only on request. The markup is static and contains no map data.
-import { places } from "./control.js?v=20261216m";
+import { places, connectPlaces } from "./control.js?v=20261216q";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const style = document.createElement("style");
@@ -34,7 +34,9 @@ style.textContent = `
 }
 #film-area a { color:inherit; }
 #film-area .film-record { display:inline-flex; min-height:44px; align-items:center; }
-#film-area h2 { margin:0 42px 4px 0; font:normal 24px/1.16 Georgia,serif; }
+#film-area .film-expand { float:right; text-decoration:underline; margin:-10px 14px 0 0; font-size:13px; }
+#film-area.expanded { inset:calc(var(--safe-top,0px) + 124px) auto auto 12px; max-height:calc(100dvh - 258px - var(--safe-top,0px) - var(--safe-bottom,0px)); }
+#film-area h2 { margin:0 110px 6px 0; font:normal 24px/1.16 Georgia,serif; }
 #film-area button { background:none; color:inherit; border:0; cursor:pointer; min-height:44px; font:inherit; }
 #film-area > button:first-child { float:right; width:44px; font-size:24px; margin:-10px; }
 #film-area > button:last-child { padding:0; text-decoration:underline; text-underline-offset:3px; }
@@ -72,6 +74,10 @@ body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctr
   #film-nav button:not([hidden]) { padding-inline:7px; font-size:12px; }
   #film-area { padding:10px; width:42vw; }
 }
+@media (max-height:480px) {
+  #film-area.expanded { width:min(46vw, calc(50vw - 40px)); top:calc(64px + var(--safe-top,0px)); max-height:calc(100dvh - 198px - var(--safe-top,0px) - var(--safe-bottom,0px)); }
+  #film-area h2 { font-size:19px; }
+}
 #film-nav { width:max-content; white-space:nowrap; }
 #film-evidence {
   width:min(430px,90vw); max-height:88dvh; box-sizing:border-box; border:none; border-radius:12px;
@@ -88,6 +94,14 @@ body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctr
   cursor:pointer; pointer-events:auto; font:600 13px var(--font); background:#111; color:#ffda92;
   min-height:44px; min-width:44px; border:2px solid white; border-radius:26px;
   box-shadow:0 2px 9px #0004; z-index:1;
+}
+.film-pin[hidden] { display:none; }
+.film-pin.place { padding:0 12px; }
+@media (min-width:701px) and (max-width:1040px), (max-height:480px) {
+  body:has(#film-area:not([hidden])) .film-pin.place { font-size:0; padding:0; }
+  body:has(#film-area:not([hidden])) .film-pin.place::before { content:"i"; font:bold italic 24px Georgia,serif; }
+  body:has(#film-area:not([hidden])) .film-pin.area { visibility:hidden; }
+  #film-area { max-width:calc(50vw - 40px); }
 }
 .film-pin.place::after { content:""; position:absolute; left:calc(50% - 7px); bottom:-9px; border:7px solid transparent; border-top-color:#111; border-bottom:0; }
 .film-pin.area { padding:0 14px; border-style:dashed; max-width:66vw; }
@@ -151,10 +165,6 @@ body.world-map .film-actions a { color:inherit; text-underline-offset:3px; font:
 #cinema video { width: 100%; height: 100%; display: block; object-fit: contain; }
 #cinema-screen p { position: absolute; top: 35%; left: 10%; width: 80%; background: #111; padding: 1em; }
 #cinema-screen p:empty { display: none; }
-.cinema-arrival {
-  width: 40px; height: 40px; border: 2px solid white; border-radius: 50%;
-  box-shadow: 0 0 0 2px #242424, inset 0 0 0 2px #242424; pointer-events: none;
-}
 @media (max-width: 960px) {
   #cinema .films { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -306,7 +316,10 @@ for (const [key, place] of Object.entries(places)) {
   for (const film of place.films) byFilm.set(film, {key,...place});
 }
 let marker;
+let checkZoom;
 function removePin() {
+  if (checkZoom) map.off("zoom", checkZoom);
+  checkZoom = null;
   marker?.remove();
   marker = null;
 }
@@ -336,9 +349,10 @@ function placeActions(id, container) {
     };
     actions.append(watch);
   }
-  container.prepend(actions);
+  container.append(actions);
 }
 function pinPlace(id, destination) {
+  removePin();
   const {key, place, precision} = byFilm.get(id);
   const button = document.createElement("button");
   button.type = "button";
@@ -349,14 +363,18 @@ function pinPlace(id, destination) {
   if (precision === "area") {
     // An area label has no point or stem. It must never identify a building.
     button.textContent = "Area only · " + destination.label;
+    button.setAttribute("aria-label", button.textContent + " · Open notes for " + place);
+    checkZoom = () => { button.hidden = map.getZoom() > destination.zoom + 0.5; };
+    map.on("zoom", checkZoom);
+    checkZoom();
   } else {
-    button.innerHTML = '<span aria-hidden="true">▶</span>';
+    button.textContent = "Film notes";
+    button.setAttribute("aria-label", "Film notes · " + button.title);
   }
   button.onclick = e => {
     e.stopPropagation();
     explorePlace(key);
   };
-  removePin();
   marker = new maplibregl.Marker({element:button,anchor:precision==="area"?"center":"bottom",
     offset:precision==="area"?[0,-40]:[0,-12]}).setLngLat(destination.center).addTo(map);
 }
@@ -389,6 +407,12 @@ draft.innerHTML = `<form method="dialog">
 </form>`;
 document.body.append(draft);
 const notes = new Map();
+window.addEventListener("pagehide", () => {
+  notes.clear();
+  entry.value = "";
+  message.textContent = "";
+  draft.close();
+});
 const entry = draft.querySelector("textarea");
 const message = draft.querySelector('[role="status"]');
 draft.querySelector('[type="button"]').onclick = async () => {
@@ -418,31 +442,34 @@ draft.addEventListener("click", event => event.stopPropagation());
 const city = { label: "Christchurch", center: [172.63,-43.53], zoom: 10 };
 const destinations = {
   knox: {
+    lead: "After the September 2010 earthquake the congregation met in the hall. In 2014 it returned to the rebuilt church.",
     label: "Knox Church", center: [172.628658,-43.521171], zoom: 16,
     history: `<p><b>After September 2010</b> · The congregation worshipped in the hall. The parish recalls gathering around the cross salvaged from the gable. <a href="https://knoxchurch.co.nz/data/knoxlife/201503280000_KNOX%20LIFE%202015.04%20-%20WITH%20SUPPLEMENT.pdf#page=13">Parish account</a></p>
       <p><b>22 February 2011</b> · The wall behind the organ fell in the earthquake. The builders kept the roof and columns. <a href="https://nzopt.org.nz/organinfo/Knox%20Presbyterian%20Church%20Christchurch.pdf#page=3">Organ history</a> · <a href="https://resources.ccc.govt.nz/files/policiesreportsstrategies/natural_and_cultural_heritage_section32_appendix8.3.pdf#page=87">Heritage assessment</a></p>
       <p><b>21 December 2014</b> · The congregation held its first service in the rebuilt church. <a href="https://www.knoxchurch.co.nz/data/knoxlife/202506100000_KNOX%20LIFE%20-%20June%202025.pdf#page=15">Knox Life</a></p>`
   },
   belur: {
+    lead: "At Belur the carvings run along the temple wall. When did people gather here to worship?",
     label: "Belur", center: [75.860284,13.162906], zoom: 16,
     history: "The film shows a carved frieze and the temple courtyard. The map identifies the temple within the complex. The photographs leave the dates of worship open."
   },
   "port-vila": {
+    lead: "Two photographers recorded the same cathedral two years apart, first outside and then inside.",
     label: "Port Vila", center: [168.315158,-17.734645], zoom: 16,
     history: "<p><b>9 February 2011</b> · Gérard Janot photographed the exterior.</p><p><b>9 July 2013</b> · Torbenbrinker photographed the interior. The two views leave the dates of services open.</p>"
   },
   kohekohe: {
     label: "Āwhitu Peninsula", center: [174.63,-37.13], zoom: 9,
-    note: "The former church is now a private home. The map shows the peninsula.",
+    lead: "The former owner recalls Easter services after 1976, the last year on the plaque. The map shows the peninsula to protect a private home.",
     history: `<p><b>1886–1976</b> · The plaque dates Presbyterian worship at the church.</p>
-      <p>The former owner recalls annual Easter services in later years. The date of the last service remains unknown.</p>`
+      <p>The former owner recalls annual Easter services in later years. Photographs show a separate gathering in February 2019. The group lost access in 2021. The date of the last service remains unknown.</p>`
   },
   "al-noor": {
-    ...city, note: "The film shows Masjid Al Noor. The map shows Christchurch.",
+    ...city, lead: "A window connects two views of the mosque, from the courtyard and the prayer hall. The map shows Christchurch.",
     history: "Sarah Rowlands photographed the window from the courtyard and the prayer hall. The film gives no date for the photographs or for services."
   },
   linwood: {
-    ...city, note: "The film shows the former prayer hall. The map shows Christchurch.",
+    ...city, lead: "The prayer hall in the film came down in 2023. The map shows Christchurch.",
     history: `<p><b>20 November 2023</b> · <a href="https://www.1news.co.nz/2023/11/20/christchurchs-linwood-mosque-demolished-after-2019-attacks/">1News reported the demolition</a> of the hall. The date of the last service there and where the congregation met afterwards remain open.</p>`
   }
 };
@@ -484,7 +511,7 @@ restore.onclick = document.getElementById("cinema-undo").onclick = returnToMap;
 function historyFor(place) {
   const entry = document.createElement("details");
   entry.className = "film-history";
-  entry.innerHTML = "<summary>What the evidence shows</summary>" + place.history +
+  entry.innerHTML = "<summary>Dates and sources</summary>" + place.history +
     "<p>Can you add a date? Please include your source. Contributors can send evidence for review.</p>";
   for (const link of entry.querySelectorAll("a")) {
     link.target = "_blank";
@@ -494,15 +521,31 @@ function historyFor(place) {
 }
 function showPlace(id, place, name) {
   area.innerHTML = `<button type="button" aria-label="Close place notes">×</button>
+    <button type="button" class="film-expand">Expand</button>
     <h2 id="film-area-title" tabindex="-1"></h2><div></div>
     <button type="button">Contribute dated evidence</button>`;
   const title = area.querySelector("h2");
   title.textContent = name;
   const context = area.querySelector("div");
-  context.textContent = place.note || {
-    knox: "Christchurch · New Zealand", "port-vila": "Port Vila · Vanuatu", belur: "Belur · Karnataka, India"
-  }[id];
-  placeActions(id, context);
+  context.textContent = place.lead;
+  const history = historyFor(place);
+  context.after(history);
+  const actions = document.createElement("div");
+  history.after(actions);
+  placeActions(id, actions);
+  const expand = area.querySelector(".film-expand");
+  function enlarge(open) {
+    area.classList.toggle("expanded", open);
+    expand.setAttribute("aria-expanded", String(open));
+    expand.textContent = open ? "Collapse" : "Expand";
+  }
+  enlarge(false);
+  expand.onclick = () => {
+    const open = !area.classList.contains("expanded");
+    enlarge(open);
+    history.open = open;
+  };
+  history.ontoggle = () => { if (history.open) enlarge(true); };
   if (place.way) {
     const link = document.createElement("a");
     link.className = "film-record";
@@ -510,9 +553,9 @@ function showPlace(id, place, name) {
     link.textContent = "Open map record ↗";
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    context.append(document.createElement("br"), link);
+    actions.append(link);
   }
-  area.lastElementChild.before(historyFor(place));
+
   area.firstElementChild.onclick = () => {
     area.hidden = true;
     map.getCanvas().focus();
@@ -540,7 +583,8 @@ for (const choice of list.querySelectorAll("[data-film]")) {
   identity.textContent = "Cinema ID · " + place.key;
   card.dataset.placeId = place.key;
   choice.append(identity,watch);
-  choice.setAttribute("aria-label", "Watch film · " + name);
+  choice.setAttribute("aria-label", "Watch film · " + name + " · " +
+    choice.querySelector("span small").textContent + " · " + choice.querySelector(":scope > small").textContent);
   const explore = document.createElement("button");
   explore.type = "button";
   explore.dataset.explore = id;
@@ -636,3 +680,10 @@ dialog.addEventListener("close", () => {
     if (document.activeElement === document.body) document.getElementById("film-list").focus();
   }
 });
+
+// Let the older controller finish opening its dialog before following the link.
+let pending;
+connectPlaces(key => {
+  clearTimeout(pending);
+  if (key) pending = setTimeout(() => explorePlace(key), 0);
+}, clearLink);
