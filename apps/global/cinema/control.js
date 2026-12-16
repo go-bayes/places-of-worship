@@ -6,12 +6,12 @@ export const places = {
   "NZ-51-58-39278": {"place": "Kohekohe Presbyterian Church", "films": ["kohekohe"], "precision": "area"},
   "NZ-74-23-78133": {"place": "Linwood Islamic Centre", "films": ["linwood"], "precision": "area"},
   "NZ-85-24-33594": {"place": "Masjid Al Noor", "films": ["al-noor"], "precision": "area"},
-  "MX-01-58-57092": {"place": "Templo Mayor", "films": ["mexico"], "precision": "place"},
-  "MX-21-26-91895": {"place": "Metropolitan Cathedral", "films": ["mexico"], "precision": "place", "destination": "cathedral"},
-  "TR-66-71-81216": {"place": "Hagia Sophia", "films": ["istanbul"], "precision": "place"},
-  "JP-58-69-07498": {"place": "Gekū", "films": ["ise"], "precision": "area"},
-  "NG-93-67-45105": {"place": "Osun-Osogbo Sacred Grove", "films": ["osogbo"], "precision": "area"},
-  "BR-66-76-47161": {"place": "Casa Branca do Engenho Velho", "films": ["salvador"], "precision": "area"}
+  "MX-01-58-57092": {"place": "Templo Mayor", "films": ["mexico"], "collection": "world", "precision": "place"},
+  "MX-21-26-91895": {"place": "Metropolitan Cathedral", "films": ["mexico"], "collection": "world", "precision": "place", "destination": "cathedral"},
+  "TR-66-71-81216": {"place": "Hagia Sophia", "films": ["istanbul"], "collection": "world", "precision": "place"},
+  "JP-58-69-07498": {"place": "Gekū", "films": ["ise"], "collection": "world", "precision": "area"},
+  "NG-93-67-45105": {"place": "Osun-Osogbo Sacred Grove", "films": ["osogbo"], "collection": "world", "precision": "area"},
+  "BR-66-76-47161": {"place": "Casa Branca do Engenho Velho", "films": ["salvador"], "collection": "world", "precision": "area"}
 };
 
 // Keep the world map and its current filters in place while a film plays.
@@ -178,7 +178,7 @@ export function identify(key) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "true";
+  button.dataset.placeLinks = "20261216ab";
 
   function readLink() {
     const key = savedPlace();

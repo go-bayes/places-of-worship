@@ -196,6 +196,7 @@ test("cinema waits for a selection and can return from the destination", async (
       await page.click('[data-explore="' + film + '"]');
       await page.waitForSelector('.film-pin.' + precision + '[data-place-id="' + key + '"]');
       assert.equal(await page.locator(".film-record").count(), 0);
+      assert.equal((await page.innerText("#film-area")).includes("Area only"), precision === "area");
       await page.click("#film-area > .film-history");
       assert.ok(await page.locator("#film-reader a").count() >= 3);
       await page.keyboard.press("Escape");
@@ -209,6 +210,9 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.waitForSelector(cathedral);
     await page.reload();
     await page.waitForSelector(cathedral);
+    await page.click("#film-area > .film-history");
+    assert.match(await page.innerText("#film-reader"), /prayers for rain/);
+    await page.keyboard.press("Escape");
     await page.click('[data-watch="mexico"]');
     assert.match(await page.locator("#cinema video").getAttribute("src"), /20261216-b\/mexico-small\.mp4$/);
     await page.click("#cinema-skip");
@@ -265,6 +269,12 @@ test("cinema waits for a selection and can return from the destination", async (
     await dialog.waitFor();
     assert.deepEqual(await page.locator("[data-film]").evaluateAll(els => els.map(el => el.dataset.film)), ["belur", "port-vila"]);
     assert.match(await dialog.innerText(), /Reload the map/);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({state:"hidden"});
+    await page.evaluate(() => { location.hash = "cinema=MX-21-26-91895"; });
+    await page.waitForSelector(cathedral);
+    assert.equal(await page.locator("[data-watch]").count(), 0);
+    await page.click("#cinema-undo");
     await page.reload();
     await cinema.click();
     await dialog.waitFor();
@@ -313,6 +323,7 @@ test("cinema waits for a selection and can return from the destination", async (
     // A cached launcher can install the button before it requests a current player.
     await page.addInitScript(() => {
       window.addEventListener("DOMContentLoaded", () => {
+        if (document.getElementById("cinema-start")) return;
         const button = document.createElement("button");
         button.id = "cinema-start";
         document.body.append(button);
@@ -326,6 +337,21 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.locator("#film-area").waitFor();
     assert.equal(await page.locator("#cinema-start").count(), 1);
     assert.equal(await page.locator(".film-pin").getAttribute("data-place-id"), key);
+    // The previous launcher already claimed the old links.
+    await page.addInitScript(() => {
+      window.addEventListener("DOMContentLoaded", () => {
+        const button = document.getElementById("cinema-start") || document.createElement("button");
+        button.id = "cinema-start";
+        button.dataset.placeLinks = "true";
+        if (!button.isConnected) document.body.append(button);
+      });
+    });
+    await page.goto(SITE + "/apps/global/?upgrade#cinema=MX-21-26-91895");
+    await page.evaluate(async () => {
+      const player = await import("./cinema/player.js?v=upgrade");
+      player.openCinema();
+    });
+    await page.waitForSelector(cathedral);
     assert.deepEqual(record.liveAttempts, []);
     assert.deepEqual(record.errors.filter(e => e.kind === "page"), []);
   } finally {

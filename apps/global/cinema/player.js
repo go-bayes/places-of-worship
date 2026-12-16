@@ -415,6 +415,8 @@ function placeActions(id, container) {
   link.rel = "noopener";
   actions.append(link);
   for (const film of films) {
+    const choice = list.querySelector('[data-film="'+film+'"]');
+    if (!choice) continue;
     const watch = document.createElement("button");
     watch.type = "button";
     watch.textContent = "▶ Watch film";
@@ -422,7 +424,7 @@ function placeActions(id, container) {
     watch.setAttribute("aria-label", "Watch film · " + place);
     watch.onclick = () => {
       openCinema();
-      list.querySelector('[data-film="'+film+'"]').click();
+      choice.click();
       playbackDestination = id;
     };
     actions.append(watch);
@@ -473,7 +475,6 @@ export function explorePlace(key, current = () => true) {
   }
   if (!Object.hasOwn(places,key)) return;
   const {films} = places[key];
-  if (!list.querySelector('[data-film="' + films[0] + '"]')) return openCinema();
   return arrive(places[key].destination || films[0], true);
 }
 // Only the map reference travels to the contribution page.
@@ -545,7 +546,11 @@ const destinations = {
   mexico: {
     label: "Mexico City", center: [-99.131, 19.435], zoom: 16,
     lead: "The Mexica gathered around the Templo Mayor on festival days. The cathedral towers stand beyond the ruins.",
-    history: `<p><b>Mexico City</b> · Look beyond the stones of the Templo Mayor. The cathedral towers rise behind them.</p><p><b>Tenochtitlan</b> · On festival days, the Mexica gathered in the sacred precinct around the Templo Mayor.</p><p><b>After the Spanish conquest</b> · The Spanish destroyed the temple. Catholics built a cathedral beside its ruins.</p><p><b>In times of drought</b> · To pray for rain, Catholics carried an image of Our Lady of Remedies in procession to the cathedral.</p><p>The remains beneath the adjoining Sagrario belong to a different building, the Temple of the Sun.</p><ul><li><a href="https://lugares.inah.gob.mx/es/node/4463">INAH · The twin shrines</a></li><li><a href="https://lugares.inah.gob.mx/es/node/5502">INAH · Festivals in the sacred precinct</a></li><li><a href="https://lugares.inah.gob.mx/es/node/5900">INAH · Archaeology beneath the adjoining Sagrario</a></li><li><a href="https://www.scielo.org.mx/scielo.php?lng=es&amp;nrm=iso&amp;pid=S0188-46112002000200007&amp;script=sci_arttext&amp;tlng=es">Garza Merodio · Drought and religious processions</a></li></ul>`
+    history: `<p>Causeways led from the mainland to the Templo Mayor in Tenochtitlan. The Mexica gathered in the sacred precinct for festivals throughout the religious year.</p>
+      <p>Two stairways led up to the shrines of Tláloc and Huitzilopochtli. The cathedral towers visible beyond the ruins belong to a later period.</p>
+      <ul><li><a href="https://lugares.inah.gob.mx/es/node/4463">INAH · The causeways and twin shrines</a></li>
+      <li><a href="https://lugares.inah.gob.mx/es/node/5502">INAH · Festivals in the sacred precinct</a></li>
+      <li><a href="https://lugares.inah.gob.mx/es/node/5900">INAH · Neighbouring temple remains</a></li></ul>`
   },
   istanbul: {
     label: "Istanbul", center: [28.98, 41.009], zoom: 16,
@@ -569,7 +574,11 @@ const destinations = {
   },
   cathedral: {
     label: "Metropolitan Cathedral", center: [-99.133, 19.434], zoom: 16,
-    lead: "Catholics carried an image of Our Lady of Remedies to the cathedral to pray for rain. The Templo Mayor stood nearby."
+    lead: "Catholics carried an image of Our Lady of Remedies to the cathedral to pray for rain. The Templo Mayor stood nearby.",
+    history: `<p>In times of drought, Catholics brought the image of Our Lady of Remedies to the cathedral in procession. Historians have used records of prayers for rain to trace droughts in the Valley of Mexico.</p>
+      <p>The cathedral stands beside the ruins of the Templo Mayor. Beneath the Sagrario, the church adjoining the cathedral, archaeologists found part of another building, the Temple of the Sun.</p>
+      <ul><li><a href="https://www.igeograf.unam.mx/Geodig/antologia/index.html/pdf/32_garza.pdf#page=6">Garza Merodio · Processions and drought</a></li>
+      <li><a href="https://lugares.inah.gob.mx/es/node/5900">INAH · Archaeology beneath the Sagrario</a></li></ul>`
   },
   knox: {
     lead: "The congregation met in the hall after the 2010 earthquake. A wall fell in 2011. The church reopened in 2014.",
@@ -603,7 +612,6 @@ const destinations = {
     history: `<p><b>20 November 2023</b> · <a href="https://www.1news.co.nz/2023/11/20/christchurchs-linwood-mosque-demolished-after-2019-attacks/">1News reported the demolition</a> of the hall. The date of the last service there and where the congregation met afterwards remain open.</p>`
   }
 };
-destinations.cathedral.history = destinations.mexico.history;
 for (const [id, destination] of Object.entries(destinations)) {
   const {key,way} = byDestination.get(id);
   Object.assign(destination,{key,way});
@@ -655,12 +663,17 @@ function showPlace(id, place, name) {
   }
   area.innerHTML = `<button type="button" aria-label="Close place notes">×</button>
     <h2 id="film-area-title" tabindex="-1"></h2><div></div>
-    <button type="button" class="film-history" aria-haspopup="dialog">Read dates and sources</button>
+    <button type="button" class="film-history" aria-haspopup="dialog">Read history and sources</button>
     <button type="button">Contribute dated evidence</button>`;
   const title = area.querySelector("h2");
   title.textContent = name;
   const context = area.querySelector("div");
-  context.textContent = place.lead;
+  if (places[place.key].precision === "area") {
+    const scope = document.createElement("strong");
+    scope.textContent = "Area only · " + place.label;
+    context.append(scope, document.createElement("br"));
+  }
+  context.append(place.lead);
   const history = area.querySelector(".film-history");
   if (id === "belur" || id === "al-noor" || id === "port-vila") history.textContent = "About the photographs";
   history.onclick = () => readHistory(place, name);
@@ -725,8 +738,8 @@ for (const choice of list.querySelectorAll("[data-film]")) {
     dialog.setAttribute("aria-label",name);
     video.setAttribute("aria-label",name);
     skip.textContent = explore.textContent;
-    const cover = choice.querySelector("img").src;
-    const folder = cover.startsWith(filmsWorld) ? filmsWorld : cover.startsWith(filmsNZ) ? filmsNZ : "cinema/";
+    const folder = places[place.key].collection === "world" ? filmsWorld :
+      ["belur", "port-vila"].includes(id) ? "cinema/" : filmsNZ;
     const compact = folder !== "cinema/" && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);
     video.src = folder + id + (compact ? "-small" : "") + ".mp4";
     video.play().catch(error => {
@@ -820,9 +833,20 @@ dialog.addEventListener("close", () => {
   }
 });
 
-// Let the older controller finish opening its dialog before following the link.
+// An older launcher may already handle its own identifiers. In that case
+// route only the additional links, leaving its existing listeners intact.
+const legacy = document.getElementById("cinema-start")?.dataset.placeLinks === "true";
 let pending;
-connectPlaces((key, current) => {
+function routeLink(key, current) {
   clearTimeout(pending);
   if (key) pending = setTimeout(() => { if (current()) explorePlace(key, current); }, 0);
-});
+}
+if (legacy) {
+  const read = () => {
+    const key = savedPlace();
+    if (key && places[key].collection === "world") routeLink(key, () => savedPlace() === key);
+    else clearTimeout(pending);
+  };
+  window.addEventListener("hashchange", read);
+  read();
+} else connectPlaces(routeLink);
