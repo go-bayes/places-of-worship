@@ -1,5 +1,5 @@
 // Loaded only on request. The markup is static and contains no map data.
-import { places, connectPlaces, identify } from "./control.js?v=20261216u";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216w";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const style = document.createElement("style");
@@ -91,7 +91,7 @@ body.world-map:has(#film-area:not([hidden])) :is(#corner-refresh,.maplibregl-ctr
 #film-evidence button { background:#151616; color:#fff; min-height:44px; font:inherit; padding:0 14px; border:0; border-radius:5px; cursor:pointer; }
 #film-evidence [type="submit"] { float:right; }
 #film-evidence a { color:inherit; }
-#film-evidence textarea { display:block; width:100%; font:16px/1.4 var(--font); box-sizing:border-box; margin-top:8px; }
+#film-evidence textarea:not([hidden]) { display:block; width:100%; font:16px/1.4 var(--font); box-sizing:border-box; margin-top:8px; }
 @media (max-width:410px) { #film-nav button:not([hidden]) { padding-inline:10px; font-size:13px; } }
 .film-pin {
   cursor:pointer; pointer-events:auto; font:600 13px var(--font); background:#111; color:#ffda92;
@@ -415,6 +415,7 @@ draft.innerHTML = `<form method="dialog">
   </label>
   <p>Keep private addresses and personal details out of your note. The draft stays in this tab until you reload or leave.</p>
   <button type="button">Copy draft</button><span role="status"></span>
+  <textarea hidden aria-label="Draft with place name and Cinema ID" readonly rows="5"></textarea>
   <p class="route"></p>
   <a target="_blank" rel="noopener noreferrer">Open public map ↗</a>
 </form>`;
@@ -422,26 +423,34 @@ document.body.append(draft);
 const notes = new Map();
 window.addEventListener("pagehide", () => {
   notes.clear();
-  entry.value = "";
+  entry.value = manual.value = "";
+  manual.hidden = true;
   message.textContent = "";
   draft.close();
 });
 const entry = draft.querySelector("textarea");
+const manual = draft.querySelector("[readonly]");
 const message = draft.querySelector('[role="status"]');
 draft.querySelector('[type="button"]').onclick = async () => {
+  const copy = draft.querySelector(".about").textContent + "\n" + entry.value;
   try {
-    await navigator.clipboard.writeText(draft.querySelector(".about").textContent + "\n" + entry.value);
+    await navigator.clipboard.writeText(copy);
     message.textContent = " Copied";
   } catch {
-    entry.select();
+    if (!draft.open || copy !== draft.querySelector(".about").textContent + "\n" + entry.value) return;
+    manual.hidden = false;
+    manual.value = copy;
+    manual.focus();
+    manual.select();
     message.textContent = " Select Copy on your device.";
   }
 };
 function evidence(place, name, exact) {
   message.textContent = "";
+  manual.hidden = true;
   draft.querySelector(".about").textContent = name + " · " + place.key + " · Private draft";
   entry.value = notes.get(place.key) || "";
-  entry.oninput = () => { notes.set(place.key,entry.value); message.textContent = ""; };
+  entry.oninput = () => { manual.hidden = true; notes.set(place.key,entry.value); message.textContent = ""; };
   const link = draft.querySelector("a");
   link.href = mapUrl(place);
   draft.querySelector(".route").textContent = exact
@@ -455,7 +464,7 @@ draft.addEventListener("click", event => event.stopPropagation());
 const city = { label: "Christchurch", center: [172.63,-43.53], zoom: 10 };
 const destinations = {
   knox: {
-    lead: "After the September 2010 earthquake the congregation met in the hall. In 2014 it returned to the rebuilt church.",
+    lead: "The congregation met in the hall after the 2010 earthquake. A wall fell in 2011. The church reopened in 2014.",
     label: "Knox Church", center: [172.628658,-43.521171], zoom: 16,
     history: `<p><b>After September 2010</b> · The congregation worshipped in the hall. The parish recalls gathering around the cross salvaged from the gable. <a href="https://knoxchurch.co.nz/data/knoxlife/201503280000_KNOX%20LIFE%202015.04%20-%20WITH%20SUPPLEMENT.pdf#page=13">Parish account</a></p>
       <p><b>22 February 2011</b> · The wall behind the organ fell in the earthquake. The builders kept the roof and columns. <a href="https://nzopt.org.nz/organinfo/Knox%20Presbyterian%20Church%20Christchurch.pdf#page=3">Organ history</a> · <a href="https://resources.ccc.govt.nz/files/policiesreportsstrategies/natural_and_cultural_heritage_section32_appendix8.3.pdf#page=87">Heritage assessment</a></p>
@@ -647,11 +656,16 @@ async function arrive(id, fromMap = false) {
       dialog.close();
       fade.cancel();
     } else if (dialog.open) dialog.close();
-    showPlace(id, place, name);
+    // A different map link or card can take over while the film fades.
+    if (savedPlace() !== place.key) return;
     pinPlace(id, place);
+    showPlace(id, place, name);
     document.getElementById("cinema-arrived").textContent = place.label + ". Return to previous map view is available.";
   } catch {
     if (dialog.open) dialog.close();
+    removePin();
+    area.hidden = true;
+    if (savedPlace() === destinations[id]?.key) identify(null);
     document.getElementById("cinema-arrived").textContent = "Could not open the film notes. Reopen Cinema to try again.";
   } finally {
     leaving = false;

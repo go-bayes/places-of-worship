@@ -83,7 +83,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216u";
+  const player = "./player.js?v=20261216w";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -149,7 +149,7 @@ body.world-map #cinema-start {
   });
 })();
 
-function savedPlace() {
+export function savedPlace() {
   const params = new URLSearchParams(location.hash.slice(1));
   const key = params.get("cinema");
   return !params.has("place") && key && Object.hasOwn(places, key) ? key : null;

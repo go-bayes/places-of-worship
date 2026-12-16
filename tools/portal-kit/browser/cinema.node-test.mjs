@@ -155,6 +155,17 @@ test("cinema waits for a selection and can return from the destination", async (
       await page.locator("#film-area").waitFor();
       assert.equal(await page.locator("[data-watch]").getAttribute("data-watch"), film);
       assert.equal(await page.locator(".film-actions a").getAttribute("href"), "/apps/global/#cinema=" + key);
+      if (film === "kohekohe") {
+        await page.click("#film-area > button:last-child");
+        const copy = page.locator("#film-evidence [readonly]");
+        assert.equal(await copy.isVisible(), false);
+        await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+        await page.fill("#film-evidence textarea:not([readonly])", "Test note");
+        await page.click('#film-evidence [type="button"]');
+        assert.ok((await copy.inputValue()).includes(key));
+        assert.ok((await copy.inputValue()).endsWith("Test note"));
+        await page.keyboard.press("Escape");
+      }
       if (film === "linwood") {
         await page.reload();
         await page.locator("#film-area").waitFor();
@@ -175,6 +186,30 @@ test("cinema waits for a selection and can return from the destination", async (
       }, ref);
       assert.equal(await page.locator(".cinema-from-dot").count(), ref === "way/632074828" ? 1 : 0);
       await page.locator(".place-card-popup").evaluate(el => el.remove());
+    }
+    // Back or a competing card during the wait for tiles must win over the film.
+    for (const action of ["back", "card"]) {
+      await cinema.click();
+      await page.click('[data-film="knox"]');
+      await page.evaluate(action => {
+        const map = window.map;
+        const loaded = map.loaded;
+        map.loaded = () => false;
+        document.getElementById("cinema-skip").click();
+        map.loaded = loaded;
+        if (action === "back") history.replaceState(null, "", "#map=7/13/75");
+        else {
+          const card = document.createElement("div");
+          card.className = "place-card-popup";
+          map.getContainer().append(card);
+        }
+      }, action);
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal(await page.locator(".film-pin").count(), 0);
+      assert.equal(await page.locator("#film-area").isVisible(), false);
+      assert.ok(!page.url().includes("cinema="));
+      await page.locator(".place-card-popup").evaluateAll(els => els.forEach(el => el.remove()));
+      await page.click("#cinema-undo");
     }
     // A returning visitor can have old cached HTML and a fresh player module.
     await page.route(url => url.pathname === "/apps/global/" && url.origin === new URL(SITE).origin, async route => {
