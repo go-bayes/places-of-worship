@@ -12,11 +12,12 @@ test("cinema waits for a selection and can return from the destination", async (
       ...PHONE, serviceWorkers: "block", reducedMotion: "reduce", timezoneId: "Asia/Kolkata"
     });
     const page = await context.newPage();
-    let playerRequests = 0;
+    let playerRequests = 0, programmeRequests = 0;
     await page.route(/^https?:/, route => {
       const url = new URL(route.request().url());
       if (url.origin !== new URL(SITE).origin || url.pathname.endsWith(".mp4")) return route.abort();
-      if (url.pathname.endsWith("/cinema/player.js") && ++playerRequests === 1) {
+      if ((url.pathname.endsWith("/cinema/player.js") && ++playerRequests === 1) ||
+          (url.pathname.endsWith("/cinema/programme.js") && ++programmeRequests === 1)) {
         return route.fulfill({ status: 503, body: "Unavailable" });
       }
       return route.continue();
@@ -26,7 +27,9 @@ test("cinema waits for a selection and can return from the destination", async (
     const camera = () => page.evaluate(() => [window.map.getCenter().lng, window.map.getCenter().lat, window.map.getZoom()]);
     assert.equal(await page.locator(".start-strip #cinema-start").innerText(), "Cinema");
     await cinema.click();
-    await page.getByRole("button", { name: "Retry Cinema" }).click();
+    const retry = page.locator('#cinema-start[aria-label="Retry Cinema"]:not([aria-busy])');
+    await retry.click();
+    await retry.click();
     const dialog = page.locator("#cinema");
     await dialog.waitFor();
     const before = await camera();
@@ -113,13 +116,22 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.ok(await page.locator("#cinema-return").isVisible());
     await page.click("#cinema-return");
     await dialog.waitFor({ state: "hidden" });
-    assert.equal(playerRequests, 2);
+    assert.equal(playerRequests, 3);
+    assert.equal(programmeRequests, 2);
     assert.equal(await dialog.count(), 1);
     const videos = () => record.requests.filter(r => r.url.endsWith(".mp4")).length;
     const beforeExplore = videos();
     await cinema.click();
     const search = page.locator("#cinema-query");
+    await search.fill("MX-21-26-91895");
+    assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-21-26-91895");
+    await page.click('[data-explore="mexico"]');
+    assert.match(page.url(), /cinema=MX-21-26-91895/);
+    await page.click("#cinema-undo");
+    await cinema.click();
     await search.fill("Wellington");
+    assert.equal(await page.locator(".film:visible").count(), 1);
+    await search.fill("Paraparaumu");
     assert.equal(await page.locator(".film:visible").count(), 1);
     await page.click('[data-explore="city-04"]');
     assert.match(page.url(), /cinema=NZ-33-64-58611/);

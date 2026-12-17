@@ -1,6 +1,9 @@
 // Keep the catalogue and image credits off the initial map load.
-import { programme } from "./programme.js?v=20261217ca";
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261217ca";
+// Retry the dependency too. Browsers cache unsuccessful module loads by URL.
+const programmePath = "./programme.js?v=20261217ca";
+const retry = new URL(import.meta.url).searchParams.get("retry");
+const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261217cb";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -288,7 +291,7 @@ document.body.insertAdjacentHTML("beforeend", `
         <p>Belur photographs by <a href="https://commons.wikimedia.org/wiki/File:A_Close_up_of_decorative_moulding_frieze_on_outer_wall_of_mandapa,_Chennakeshava_Temple,_Belur,_Karnataka.jpg">Shashank Mehendale</a> and <a href="https://commons.wikimedia.org/wiki/File:Channakeshava_Temple,_Belur_2026.jpg">Basavaraj M</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Port Vila photographs by <a href="https://commons.wikimedia.org/wiki/File:Port-Vila_cath_Sacre_Coeur.JPG">Gérard Janot</a> and <a href="https://commons.wikimedia.org/wiki/File:PortVilaCathedral.jpg">Torbenbrinker</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). We cropped and colour graded the photographs from Wikimedia Commons.</p>
         <p><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/">NASA Blue Marble</a> with simulated lighting and animated clouds adapted from <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</p>
         <p><b>Kohekohe Church.</b> The plaque dates Presbyterian worship to 1886–1976. The former owner recalls local Christians gathering at Easter years later. Photographs from a separate gathering in February 2019 show a paper map and handwritten flags. The group lost access in 2021. The building later became a home. The closing view predates the sale. Photographs and footage from the former owner’s collection, used by permission.</p>
-        <p><b>Knox Church.</b> Three gables mark the building before the 2011 earthquake. The roof survived the collapse of the wall behind the organ. Photographs show the rebuilding, copper cladding and restored interior. Kohekohe Church and Knox Church have original instrumental scores. The four New Zealand films have no speech.</p>
+        <p><b>Knox Church.</b> Three gables mark the building before the 2011 earthquake. The roof survived the collapse of the wall behind the organ. Photographs show the rebuilding, copper cladding and restored interior. Kohekohe Church and Knox Church have original instrumental scores. All five New Zealand films have no speech.</p>
         <p>Knox photographs from Wikimedia Commons, cropped, aligned, colour graded and sequenced. The cover uses Bernard Spragg’s September 2014 photograph (CC0). The project licence covers the adaptation. Each source retains its licence.</p>
         <ul>
           <li>Juan-Carlos Fernandez, <a href="https://commons.wikimedia.org/wiki/File:Dark_Night_-_Knox_Church_2008.jpg">June 2008</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></li>
@@ -300,7 +303,7 @@ document.body.insertAdjacentHTML("beforeend", `
         </ul>
         <p><b>Masjid Al Noor.</b> A crescent rises above a gold dome. Daylight passes through the patterned glass between the courtyard and the prayer hall.</p>
         <p><b>Linwood Islamic Centre.</b> Light filters through curtains onto the carpet in the former prayer hall. The building in the photographs was demolished in 2023.</p>
-        <p>Photographs of both mosques © <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands Photography, Places of Faith</a>. The films use cropped photographs and synthesised ambient sound. All four New Zealand films begin with a simulated flight.</p>
+        <p>Photographs of both mosques © <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands Photography, Places of Faith</a>. The films use cropped photographs and synthesised ambient sound. All five New Zealand films begin with a simulated flight.</p>
         <p>The next five films and covers are adaptations by the Places of Worship project under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Each begins with a simulated descent through clouds. We cropped the photographs from Wikimedia Commons, added camera movement and captions, and composed instrumental music. The first photograph listed for each film supplies the cover. The original photographs retain their licences.</p>
         <p><b>Mexico City.</b> Look beyond the stones of the Templo Mayor. The cathedral towers rise behind them. On festival days, the Mexica gathered in the sacred precinct around the Templo Mayor. The Spanish destroyed the temple. Catholics built a cathedral beside its ruins. To pray for rain, Catholics carried an image of Our Lady of Remedies in procession to the cathedral.</p>
         <ul>
@@ -794,14 +797,14 @@ for (const choice of list.querySelectorAll("[data-film]")) {
   explore.textContent = places[place.key].precision === "area" ? "Explore area" : "Explore place";
   explore.setAttribute("aria-label", explore.textContent + " · " + name);
   card.append(choice, explore);
-  explore.onclick = () => arrive(id);
+  explore.onclick = () => arrive(card.dataset.destination || id);
   choice.onclick = () => {
     if (card.hidden) {
       query.value = "";
       filterFilms();
     }
     selected = choice;
-    playbackDestination = id;
+    playbackDestination = card.dataset.destination || id;
     list.hidden = true;
     screen.hidden = false;
     dialog.removeAttribute("aria-labelledby");
@@ -879,17 +882,38 @@ const query = document.getElementById("cinema-query");
 const normal = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "");
 const cards = Array.from(grid.querySelectorAll(".film"), card => {
   const id = card.querySelector("[data-film]").dataset.film;
-  const destination = destinations[id];
-  const names = Object.entries(places).filter(([, p]) => p.films.includes(id))
-    .map(([key, p]) => key + " " + p.place).join(" ");
-  return {card, text: normal([names, card.textContent, destination.label, destination.theme, destination.lead].join(" "))};
+  const choice = card.querySelector("[data-film]");
+  const description = choice.querySelector(":scope > small").textContent;
+  const text = [choice.querySelector("span").firstChild.textContent, description];
+  const options = [];
+  for (const [key, place] of Object.entries(places)) {
+    if (!place.films.includes(id)) continue;
+    const target = place.destination || id;
+    const destination = destinations[target];
+    const story = document.createElement("template");
+    story.innerHTML = destination.history.split("<h3>Sources</h3>")[0];
+    text.push(key, place.place, destination.label, destination.theme, destination.lead, story.content.textContent);
+    options.push({key, target, name: place.place});
+  }
+  return {card, options, text: normal(text.join(" "))};
 });
 function filterFilms() {
   const terms = normal(query.value.trim()).split(/\s+/);
   let count = 0;
-  for (const {card, text} of cards) {
+  for (const {card, options, text} of cards) {
     card.hidden = !terms.every(word => text.includes(word));
-    if (!card.hidden) count++;
+    if (card.hidden) continue;
+    count++;
+    if (options.length > 1) {
+      // A shared film must arrive at the place whose number the viewer entered.
+      const match = options.find(o => terms.includes(normal(o.key))) ||
+        options.find(o => normal(query.value).includes(normal(o.name))) || options[0];
+      card.dataset.destination = match.target;
+      card.dataset.placeId = match.key;
+      card.querySelector(".film-id").textContent = "Cinema ID · " + match.key;
+      const explore = card.querySelector(".explore");
+      explore.setAttribute("aria-label", explore.textContent + " · " + match.name);
+    }
   }
   query.nextElementSibling.textContent = !query.value ? "" : count ? count + (count === 1 ? " film" : " films") : "No films found. Try another name.";
 }
