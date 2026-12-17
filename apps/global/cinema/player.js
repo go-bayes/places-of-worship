@@ -3,7 +3,7 @@
 const programmePath = "./programme.js?v=20261217ca";
 const retry = new URL(import.meta.url).searchParams.get("retry");
 const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261217cb";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261217cc";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -892,8 +892,10 @@ const cards = Array.from(grid.querySelectorAll(".film"), card => {
     const destination = destinations[target];
     const story = document.createElement("template");
     story.innerHTML = destination.history.split("<h3>Sources</h3>")[0];
-    text.push(key, place.place, destination.label, destination.theme, destination.lead, story.content.textContent);
-    options.push({key, target, name: place.place});
+    const narrative = normal([key, place.place, destination.label, destination.theme,
+      destination.lead, story.content.textContent].join(" "));
+    text.push(narrative);
+    options.push({key, target, name: place.place, narrative});
   }
   return {card, options, text: normal(text.join(" "))};
 });
@@ -907,7 +909,8 @@ function filterFilms() {
     if (options.length > 1) {
       // A shared film must arrive at the place whose number the viewer entered.
       const match = options.find(o => terms.includes(normal(o.key))) ||
-        options.find(o => normal(query.value).includes(normal(o.name))) || options[0];
+        options.find(o => normal(query.value).includes(normal(o.name))) ||
+        options.find(o => terms.every(word => o.narrative.includes(word))) || options[0];
       card.dataset.destination = match.target;
       card.dataset.placeId = match.key;
       card.querySelector(".film-id").textContent = "Cinema ID · " + match.key;

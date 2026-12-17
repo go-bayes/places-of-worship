@@ -123,6 +123,10 @@ test("cinema waits for a selection and can return from the destination", async (
     const beforeExplore = videos();
     await cinema.click();
     const search = page.locator("#cinema-query");
+    await search.fill("Sagrario");
+    assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-21-26-91895");
+    await search.fill("MX-01-58-57092");
+    assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-01-58-57092");
     await search.fill("MX-21-26-91895");
     assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-21-26-91895");
     await page.click('[data-explore="mexico"]');
