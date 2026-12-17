@@ -1,8 +1,10 @@
-// Loaded only on request. The markup is static and contains no map data.
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261216ac";
+// Keep the catalogue and image credits off the initial map load.
+import { programme } from "./programme.js?v=20261217ca";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261217ca";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
+const filmsCities = new URL("../20261217-c/", filmsNZ).href;
 const style = document.createElement("style");
 style.textContent = `
 #cinema {
@@ -148,6 +150,12 @@ body.world-map .film-actions a { display:inline-flex; align-items:center; min-he
 #cinema header { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 #cinema-list { width: min(92%, 1170px); padding: max(22px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom)); }
 #cinema h2 { font: 400 clamp(32px, 4.2vw, 62px)/1.1 Georgia, serif; margin: 0; }
+#cinema .catalogue-search { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:16px; }
+#cinema .catalogue-search input { font:inherit; color:inherit; background:#161919; border:1px solid #777; border-radius:6px; padding:10px 12px; min-height:44px; width:min(100%,30em); }
+#cinema .catalogue-search input::placeholder { color:#c4c6c4; }
+#cinema .catalogue-search output { color:#ffdb92; }
+#cinema .film > button[data-film] > span:first-of-type { gap:8px; overflow-wrap:anywhere; }
+#film-reader, #cinema details { overflow-wrap:anywhere; }
 #cinema .films { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 22px; margin: 28px 0; }
 #cinema .films button { text-align: left; padding: 0; align-self: start; }
 #cinema img { display: block; width: 100%; aspect-ratio: 20/9; height: auto; object-fit: cover; background: #181a1a; }
@@ -203,11 +211,15 @@ document.body.insertAdjacentHTML("beforeend", `
   <dialog id="cinema" aria-labelledby="cinema-title">
     <section id="cinema-list">
       <header>
-        <h2 id="cinema-title">Cinema <small>11 films</small></h2>
+        <h2 id="cinema-title">Cinema <small>62 films</small></h2>
         <button type="button" id="cinema-credits" aria-label="Film descriptions and credits">Credits</button>
         <button type="button" data-close autofocus>Close</button>
       </header>
       <button type="button" id="cinema-return" hidden>Return to previous map view</button>
+      <div class="catalogue-search" role="search">
+        <input id="cinema-query" type="search" aria-label="Search films" placeholder="City, place, story or ID">
+        <output for="cinema-query" aria-live="polite"></output>
+      </div>
       <div class="films">
         <button type="button" data-film="mexico">
           <img alt="" width="720" height="324" loading="lazy" src="${filmsWorld}mexico-cover.jpg">
@@ -246,7 +258,7 @@ document.body.insertAdjacentHTML("beforeend", `
         </button>
         <button type="button" data-film="kohekohe">
           <img alt="" width="720" height="324" loading="lazy" src="${filmsNZ}kohekohe-cover.jpg">
-          <span>Kohekohe <small>1:15</small></span>
+          <span>Kohekohe Church <small>1:15</small></span>
           <small>Āwhitu Peninsula · A church becomes a home</small>
         </button>
         <button type="button" data-film="knox">
@@ -268,15 +280,15 @@ document.body.insertAdjacentHTML("beforeend", `
       <p id="cinema-filter" hidden>Your filters will still apply when the map opens.</p>
       <details>
         <summary>Film descriptions and credits</summary>
-        <p>Kohekohe, Masjid Al Noor and Linwood Islamic Centre, including their cover images, are shown by permission. Please contact the respective rights holders about reuse. The open licence below excludes these three films and covers.</p>
+        <p>Kohekohe Church, Masjid Al Noor and Linwood Islamic Centre, including their cover images, are shown by permission. Please contact the respective rights holders about reuse. The open licence below excludes these three films and covers.</p>
         <p>Belur, Port Vila and Knox Church films and cover frames © Places of Worship project, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
         <p><b>Belur.</b> Carved elephants line the wall of Chennakesava Temple in Karnataka, India. The view widens across the courtyard and rises through clouds. Lights appear on a globe.</p>
         <p><b>Port Vila.</b> The view descends across the Pacific to Efate, then down to the streets of Port Vila. Photographs of the Cathédrale du Sacré-Cœur show the exterior in February 2011 and the interior in July 2013.</p>
         <p>Belur and Port Vila have original instrumental music and no speech. The lights represent places of worship recorded in OpenStreetMap on 1 September 2026. Coverage varies. The lights do not measure attendance or historical change. The globe in those two films excludes New Zealand records.</p>
         <p>Belur photographs by <a href="https://commons.wikimedia.org/wiki/File:A_Close_up_of_decorative_moulding_frieze_on_outer_wall_of_mandapa,_Chennakeshava_Temple,_Belur,_Karnataka.jpg">Shashank Mehendale</a> and <a href="https://commons.wikimedia.org/wiki/File:Channakeshava_Temple,_Belur_2026.jpg">Basavaraj M</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Port Vila photographs by <a href="https://commons.wikimedia.org/wiki/File:Port-Vila_cath_Sacre_Coeur.JPG">Gérard Janot</a> and <a href="https://commons.wikimedia.org/wiki/File:PortVilaCathedral.jpg">Torbenbrinker</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). We cropped and colour graded the photographs from Wikimedia Commons.</p>
         <p><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/">NASA Blue Marble</a> with simulated lighting and animated clouds adapted from <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</p>
-        <p><b>Kohekohe.</b> The plaque dates Presbyterian worship to 1886–1976. The former owner recalls local Christians gathering at Easter years later. Photographs from a separate gathering in February 2019 show a paper map and handwritten flags. The group lost access in 2021. The building later became a home. The closing view predates the sale. Photographs and footage from the former owner’s collection, used by permission.</p>
-        <p><b>Knox Church.</b> Three gables mark the building before the 2011 earthquake. The roof survived the collapse of the wall behind the organ. Photographs show the rebuilding, copper cladding and restored interior. Kohekohe and Knox Church have original instrumental scores. The four New Zealand films have no speech.</p>
+        <p><b>Kohekohe Church.</b> The plaque dates Presbyterian worship to 1886–1976. The former owner recalls local Christians gathering at Easter years later. Photographs from a separate gathering in February 2019 show a paper map and handwritten flags. The group lost access in 2021. The building later became a home. The closing view predates the sale. Photographs and footage from the former owner’s collection, used by permission.</p>
+        <p><b>Knox Church.</b> Three gables mark the building before the 2011 earthquake. The roof survived the collapse of the wall behind the organ. Photographs show the rebuilding, copper cladding and restored interior. Kohekohe Church and Knox Church have original instrumental scores. The four New Zealand films have no speech.</p>
         <p>Knox photographs from Wikimedia Commons, cropped, aligned, colour graded and sequenced. The cover uses Bernard Spragg’s September 2014 photograph (CC0). The project licence covers the adaptation. Each source retains its licence.</p>
         <ul>
           <li>Juan-Carlos Fernandez, <a href="https://commons.wikimedia.org/wiki/File:Dark_Night_-_Knox_Church_2008.jpg">June 2008</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></li>
@@ -348,11 +360,38 @@ const list = document.getElementById("cinema-list");
 const screen = document.getElementById("cinema-screen");
 const credits = list.querySelector("details");
 // A cached map can predate the policy allowing video from the media host.
+const grid = list.querySelector(".films");
+const newCards = document.createDocumentFragment();
+const cities = new Map();
+for (const [key, place] of Object.entries(places)) {
+  if (place.collection === "cities") cities.set(place.films[0], { key, place });
+}
+for (const entry of programme) {
+  const { place } = cities.get(entry.id);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.film = entry.id;
+  const image = document.createElement("img");
+  image.alt = "";
+  image.width = 720;
+  image.height = 324;
+  image.loading = "lazy";
+  image.src = filmsCities + entry.id + "-cover.jpg";
+  const heading = document.createElement("span");
+  const duration = document.createElement("small");
+  duration.textContent = "0:45";
+  heading.append(place.place + " ", duration);
+  const detail = document.createElement("small");
+  detail.textContent = entry.label + " · " + entry.title;
+  button.append(image, heading, detail);
+  newCards.append(button);
+}
+grid.prepend(newCards);
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 if (policy && !policy.split(";").some(rule =>
   rule.trim().startsWith("media-src ") && rule.includes(new URL("../", filmsNZ).href))) {
   for (const img of list.querySelectorAll(".films img")) {
-    if (img.src.startsWith(filmsNZ) || img.src.startsWith(filmsWorld)) img.closest("button").remove();
+    if (img.src.startsWith(filmsNZ) || img.src.startsWith(filmsWorld) || img.src.startsWith(filmsCities)) img.closest("button").remove();
   }
   list.querySelector("#cinema-title small").textContent = "2 films";
   const notice = document.createElement("p");
@@ -617,6 +656,28 @@ const destinations = {
     history: `<p><b>20 November 2023</b> · <a href="https://www.1news.co.nz/2023/11/20/christchurchs-linwood-mosque-demolished-after-2019-attacks/">1News reported the demolition</a> of the hall. The date of the last service there and where the congregation met afterwards remain open.</p>`
   }
 };
+const collectionCredits = document.createElement("section");
+collectionCredits.innerHTML = "<h3>Fifty-one city films</h3><p>Each film has its own history, image credits and sources. Choose Explore place to read them on the map.</p>";
+for (const entry of programme) {
+  const { place } = cities.get(entry.id);
+  destinations[entry.id] = entry;
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = entry.label + " · " + place.place;
+  details.append(summary);
+  // The same static story is available from Credits and the map pin.
+  details.addEventListener("toggle", () => {
+    if (details.open && details.children.length === 1) {
+      details.insertAdjacentHTML("beforeend", entry.history);
+      for (const link of details.querySelectorAll("a")) {
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
+    }
+  });
+  collectionCredits.append(details);
+}
+credits.append(collectionCredits);
 for (const [id, destination] of Object.entries(destinations)) {
   const {key,way} = byDestination.get(id);
   Object.assign(destination,{key,way});
@@ -735,6 +796,10 @@ for (const choice of list.querySelectorAll("[data-film]")) {
   card.append(choice, explore);
   explore.onclick = () => arrive(id);
   choice.onclick = () => {
+    if (card.hidden) {
+      query.value = "";
+      filterFilms();
+    }
     selected = choice;
     playbackDestination = id;
     list.hidden = true;
@@ -743,7 +808,8 @@ for (const choice of list.querySelectorAll("[data-film]")) {
     dialog.setAttribute("aria-label",name);
     video.setAttribute("aria-label",name);
     skip.textContent = explore.textContent;
-    const folder = places[place.key].collection === "world" ? filmsWorld :
+    const folder = cities.has(id) || id === "kohekohe" ? filmsCities :
+      places[place.key].collection === "world" ? filmsWorld :
       ["belur", "port-vila"].includes(id) ? "cinema/" : filmsNZ;
     const compact = folder !== "cinema/" && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);
     video.src = folder + id + (compact ? "-small" : "") + ".mp4";
@@ -809,6 +875,25 @@ async function arrive(id, fromMap = false) {
     resume?.();
   }
 }
+const query = document.getElementById("cinema-query");
+const normal = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "");
+const cards = Array.from(grid.querySelectorAll(".film"), card => {
+  const id = card.querySelector("[data-film]").dataset.film;
+  const destination = destinations[id];
+  const names = Object.entries(places).filter(([, p]) => p.films.includes(id))
+    .map(([key, p]) => key + " " + p.place).join(" ");
+  return {card, text: normal([names, card.textContent, destination.label, destination.theme, destination.lead].join(" "))};
+});
+function filterFilms() {
+  const terms = normal(query.value.trim()).split(/\s+/);
+  let count = 0;
+  for (const {card, text} of cards) {
+    card.hidden = !terms.every(word => text.includes(word));
+    if (!card.hidden) count++;
+  }
+  query.nextElementSibling.textContent = !query.value ? "" : count ? count + (count === 1 ? " film" : " films") : "No films found. Try another name.";
+}
+query.addEventListener("input", filterFilms);
 function finish() {
   if (selected) arrive(playbackDestination);
 }
@@ -846,10 +931,11 @@ function routeLink(key, current) {
   clearTimeout(pending);
   if (key) pending = setTimeout(() => { if (current()) explorePlace(key, current); }, 0);
 }
-if (legacy) {
+const older = document.getElementById("cinema-start")?.dataset.placeLinks === "20261216ac";
+if (legacy || older) {
   const read = () => {
     const key = savedPlace();
-    if (key && places[key].collection === "world") routeLink(key, () => savedPlace() === key);
+    if (key && (places[key].collection === "cities" || (legacy && places[key].collection === "world"))) routeLink(key, () => savedPlace() === key);
     else clearTimeout(pending);
   };
   window.addEventListener("hashchange", read);

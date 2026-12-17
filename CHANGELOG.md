@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-17
+
+- Cinema adds 51 films, including the campaign to save Old St Paul’s in Wellington and a dance of thanks at Bangkok’s Erawan Shrine. Search the 62 films by city, place, story or Cinema ID. Each new film opens onto its place on the map with a transcript, sources and image credits. The Kohekohe Church film keeps the wider view of the Āwhitu Peninsula.
+
 ### 2026-12-16
 
 - Cinema adds five short films about worship in Mexico City, Istanbul, Ise, Osogbo and Salvador. In Mexico City, move between the Templo Mayor and the Metropolitan Cathedral to read each history.

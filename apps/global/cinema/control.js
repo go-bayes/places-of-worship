@@ -3,7 +3,7 @@ export const places = {
   "NZ-12-88-89369": {"place": "Knox Church", "films": ["knox"], "precision": "place", "way": "632074828"},
   "IN-71-39-44297": {"place": "Chennakesava Temple", "films": ["belur"], "precision": "place", "way": "365150042"},
   "VU-49-38-79510": {"place": "Cathédrale du Sacré-Cœur", "films": ["port-vila"], "precision": "place", "way": "319762684"},
-  "NZ-51-58-39278": {"place": "Kohekohe Presbyterian Church", "films": ["kohekohe"], "precision": "area"},
+  "NZ-51-58-39278": {"place": "Kohekohe Church", "films": ["kohekohe"], "precision": "area"},
   "NZ-74-23-78133": {"place": "Linwood Islamic Centre", "films": ["linwood"], "precision": "area"},
   "NZ-85-24-33594": {"place": "Masjid Al Noor", "films": ["al-noor"], "precision": "area"},
   "MX-01-58-57092": {"place": "Templo Mayor", "films": ["mexico"], "collection": "world", "precision": "place"},
@@ -11,7 +11,58 @@ export const places = {
   "TR-66-71-81216": {"place": "Hagia Sophia", "films": ["istanbul"], "collection": "world", "precision": "place"},
   "JP-58-69-07498": {"place": "Gekū", "films": ["ise"], "collection": "world", "precision": "area"},
   "NG-93-67-45105": {"place": "Osun-Osogbo Sacred Grove", "films": ["osogbo"], "collection": "world", "precision": "area"},
-  "BR-66-76-47161": {"place": "Casa Branca do Engenho Velho", "films": ["salvador"], "collection": "world", "precision": "area"}
+  "BR-66-76-47161": {"place": "Casa Branca do Engenho Velho", "films": ["salvador"], "collection": "world", "precision": "area"},
+  "US-78-90-99380": {"place": "Angelus Temple", "films": ["city-01"], "collection": "cities", "precision": "place"},
+  "BS-64-60-71822": {"place": "Christ Church Cathedral", "films": ["city-02"], "collection": "cities", "precision": "place"},
+  "US-35-45-60751": {"place": "Ebenezer Baptist Church", "films": ["city-03"], "collection": "cities", "precision": "place"},
+  "NZ-33-64-58611": {"place": "Old St Paul’s", "films": ["city-04"], "collection": "cities", "precision": "place"},
+  "US-11-81-97146": {"place": "Eldridge Street Synagogue", "films": ["city-05"], "collection": "cities", "precision": "place"},
+  "AR-64-61-91155": {"place": "Metropolitan Cathedral", "films": ["city-06"], "collection": "cities", "precision": "place"},
+  "GB-55-08-75694": {"place": "St Paul’s Cathedral", "films": ["city-07"], "collection": "cities", "precision": "place"},
+  "ZZ-16-82-03689": {"place": "Church of the Holy Sepulchre", "films": ["city-08"], "collection": "cities", "precision": "place"},
+  "GH-69-74-14604": {"place": "Ghana National Mosque", "films": ["city-09"], "collection": "cities", "precision": "place"},
+  "MU-97-82-84794": {"place": "Ganga Talao", "films": ["city-10"], "collection": "cities", "precision": "place"},
+  "SG-54-83-78243": {"place": "Sri Mariamman Temple", "films": ["city-11"], "collection": "cities", "precision": "place"},
+  "JP-94-72-66331": {"place": "Sensō-ji", "films": ["city-12"], "collection": "cities", "precision": "place"},
+  "IN-84-61-86648": {"place": "Dashashwamedh Ghat", "films": ["city-13"], "collection": "cities", "precision": "place"},
+  "JP-09-12-39263": {"place": "Fushimi Inari-taisha", "films": ["city-14"], "collection": "cities", "precision": "place"},
+  "IT-93-91-03775": {"place": "The Pantheon", "films": ["city-15"], "collection": "cities", "precision": "place"},
+  "NG-99-32-05619": {"place": "Cathedral Church of Christ", "films": ["city-16"], "collection": "cities", "precision": "place"},
+  "TR-61-16-12557": {"place": "Süleymaniye Mosque", "films": ["city-17"], "collection": "cities", "precision": "place"},
+  "NL-22-43-86532": {"place": "Portuguese Synagogue", "films": ["city-18"], "collection": "cities", "precision": "place"},
+  "LK-30-31-61627": {"place": "Temple of the Sacred Tooth Relic", "films": ["city-19"], "collection": "cities", "precision": "place"},
+  "KH-28-92-32512": {"place": "Angkor Wat", "films": ["city-20"], "collection": "cities", "precision": "place"},
+  "DE-52-35-72115": {"place": "Frauenkirche", "films": ["city-21"], "collection": "cities", "precision": "place"},
+  "IN-59-29-06339": {"place": "Golden Temple", "films": ["city-22"], "collection": "cities", "precision": "place"},
+  "IN-67-83-95827": {"place": "Lotus Temple", "films": ["city-23"], "collection": "cities", "precision": "place"},
+  "NP-08-53-75061": {"place": "Boudhanath", "films": ["city-24"], "collection": "cities", "precision": "place"},
+  "ID-67-06-55781": {"place": "Istiqlal Mosque", "films": ["city-25"], "collection": "cities", "precision": "place"},
+  "MY-05-11-57791": {"place": "Batu Caves", "films": ["city-26"], "collection": "cities", "precision": "place"},
+  "TW-79-38-69404": {"place": "Lungshan Temple", "films": ["city-27"], "collection": "cities", "precision": "place"},
+  "CN-58-91-34949": {"place": "Temple of Heaven", "films": ["city-28"], "collection": "cities", "precision": "place"},
+  "KR-19-54-70996": {"place": "Jongmyo Shrine", "films": ["city-29"], "collection": "cities", "precision": "place"},
+  "HK-45-33-90131": {"place": "Man Mo Temple", "films": ["city-30"], "collection": "cities", "precision": "place"},
+  "TH-11-04-54748": {"place": "Wat Phra That Doi Suthep", "films": ["city-31"], "collection": "cities", "precision": "place"},
+  "PH-03-71-26535": {"place": "Quiapo Church", "films": ["city-32"], "collection": "cities", "precision": "place"},
+  "MM-80-77-03244": {"place": "Shwedagon Pagoda", "films": ["city-33"], "collection": "cities", "precision": "place"},
+  "IR-77-39-84297": {"place": "Yazd Fire Temple", "films": ["city-34"], "collection": "cities", "precision": "place"},
+  "AE-88-09-52540": {"place": "Sheikh Zayed Grand Mosque", "films": ["city-35"], "collection": "cities", "precision": "place"},
+  "EG-45-65-11767": {"place": "Al-Azhar Mosque", "films": ["city-36"], "collection": "cities", "precision": "place"},
+  "ET-61-49-78724": {"place": "Church of Saint George", "films": ["city-37"], "collection": "cities", "precision": "place"},
+  "ML-09-48-49885": {"place": "Great Mosque of Djenné", "films": ["city-38"], "collection": "cities", "precision": "place"},
+  "ZA-82-30-20026": {"place": "St George’s Cathedral", "films": ["city-39"], "collection": "cities", "precision": "place"},
+  "MA-03-15-88906": {"place": "Hassan II Mosque", "films": ["city-40"], "collection": "cities", "precision": "place"},
+  "TN-30-60-23246": {"place": "Great Mosque of Kairouan", "films": ["city-41"], "collection": "cities", "precision": "place"},
+  "AU-44-02-28811": {"place": "The Great Synagogue", "films": ["city-42"], "collection": "cities", "precision": "place"},
+  "US-91-94-56960": {"place": "Kawaiahaʻo Church", "films": ["city-43"], "collection": "cities", "precision": "place"},
+  "BR-83-78-74201": {"place": "Christ the Redeemer", "films": ["city-44"], "collection": "cities", "precision": "place"},
+  "PE-99-66-62243": {"place": "Qorikancha", "films": ["city-45"], "collection": "cities", "precision": "place"},
+  "CA-23-28-69138": {"place": "Saint Joseph’s Oratory", "films": ["city-46"], "collection": "cities", "precision": "place"},
+  "FR-11-35-56602": {"place": "Notre-Dame de Paris", "films": ["city-47"], "collection": "cities", "precision": "place"},
+  "ES-52-90-39322": {"place": "Mosque–Cathedral of Córdoba", "films": ["city-48"], "collection": "cities", "precision": "place"},
+  "PL-78-77-95265": {"place": "Remah Synagogue", "films": ["city-49"], "collection": "cities", "precision": "place"},
+  "GB-77-47-37920": {"place": "Coventry Cathedral", "films": ["city-50"], "collection": "cities", "precision": "place"},
+  "TH-47-06-08470": {"place": "Erawan Shrine", "films": ["bangkok"], "collection": "cities", "precision": "place"}
 };
 
 // Keep the world map and its current filters in place while a film plays.
@@ -89,7 +140,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261216ac";
+  const player = "./player.js?v=20261217ca";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -178,7 +229,7 @@ export function identify(key) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "20261216ac";
+  button.dataset.placeLinks = "20261217ca";
 
   function readLink() {
     const key = savedPlace();

@@ -30,11 +30,11 @@ test("cinema waits for a selection and can return from the destination", async (
     const dialog = page.locator("#cinema");
     await dialog.waitFor();
     const before = await camera();
-    assert.equal(await page.locator("[data-film]").count(), 11);
+    assert.equal(await page.locator("[data-film]").count(), 62);
     assert.equal(await page.locator("#cinema-screen").isVisible(), false);
     await page.click("#cinema-credits");
-    assert.ok(await page.locator("#cinema details").evaluate(el => el.open));
-    assert.match(await page.locator("#cinema details").innerText(), /Sarah Rowlands Photography/);
+    assert.ok(await page.locator("#cinema-list > details").evaluate(el => el.open));
+    assert.match(await page.locator("#cinema-list > details").innerText(), /Sarah Rowlands Photography/);
     assert.equal(record.requests.some(r => r.url.endsWith(".mp4")), false);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -117,6 +117,24 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.equal(await dialog.count(), 1);
     const videos = () => record.requests.filter(r => r.url.endsWith(".mp4")).length;
     const beforeExplore = videos();
+    await cinema.click();
+    const search = page.locator("#cinema-query");
+    await search.fill("Wellington");
+    assert.equal(await page.locator(".film:visible").count(), 1);
+    await page.click('[data-explore="city-04"]');
+    assert.match(page.url(), /cinema=NZ-33-64-58611/);
+    await page.click(".film-history");
+    assert.match(await page.innerText("#film-reader"), /Paraparaumu/);
+    await page.click("#film-reader button");
+    await page.click("#cinema-undo");
+    await cinema.click();
+    await search.fill("TH-47-06-08470");
+    assert.ok(await page.locator('[data-film="bangkok"]').isVisible());
+    await search.fill("Kohekohe Church");
+    assert.equal(await page.locator(".film:visible").count(), 1);
+    await search.fill("");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state:"hidden" });
     const ids = new Set();
     for (const [film, way] of Object.entries({
       knox: "632074828", belur: "365150042", "port-vila": "319762684",
@@ -279,7 +297,7 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.reload();
     await cinema.click();
     await dialog.waitFor();
-    assert.equal(await page.locator("[data-film]").count(), 11);
+    assert.equal(await page.locator("[data-film]").count(), 62);
     // Navigating away during a delayed import must cancel the pending destination.
     const key = [...ids][0];
     for (const action of ["card", "replace", "hash"]) {
