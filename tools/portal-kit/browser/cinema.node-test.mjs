@@ -382,10 +382,16 @@ test("cinema waits for a selection and can return from the destination", async (
       window.addEventListener("DOMContentLoaded", () => {
         const button = document.getElementById("cinema-start") || document.createElement("button");
         button.id = "cinema-start";
-        button.dataset.placeLinks = "true";
+        button.dataset.placeLinks = location.search === "?cities" ? "20261217cc" : "true";
         if (!button.isConnected) document.body.append(button);
       });
     });
+    await page.goto(SITE + "/apps/global/?cities#cinema=FR-94-28-30341");
+    await page.evaluate(async () => {
+      const player = await import("./cinema/player.js?v=cities");
+      player.openCinema();
+    });
+    await page.locator('.film-pin[data-place-id="FR-94-28-30341"]').waitFor({ state: "attached" });
     await page.goto(SITE + "/apps/global/?upgrade#cinema=MX-21-26-91895");
     await page.evaluate(async () => {
       const player = await import("./cinema/player.js?v=upgrade");

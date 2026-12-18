@@ -1,9 +1,9 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261218da";
+const programmePath = "./programme.js?v=20261218db";
 const retry = new URL(import.meta.url).searchParams.get("retry");
 const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218da";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218db";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -961,10 +961,13 @@ function routeLink(key, current) {
   if (key) pending = setTimeout(() => { if (current()) explorePlace(key, current); }, 0);
 }
 const older = document.getElementById("cinema-start")?.dataset.placeLinks === "20261216ac";
-if (legacy || older) {
+const cityLauncher = document.getElementById("cinema-start")?.dataset.placeLinks === "20261217cc";
+if (legacy || older || cityLauncher) {
   const read = () => {
     const key = savedPlace();
-    if (key && (places[key].collection === "cities" || (legacy && places[key].collection === "world"))) routeLink(key, () => savedPlace() === key);
+    const unhandled = key && (cityLauncher ? places[key].films[0].startsWith("world-") :
+      places[key].collection === "cities" || (legacy && places[key].collection === "world"));
+    if (unhandled) routeLink(key, () => savedPlace() === key);
     else clearTimeout(pending);
   };
   window.addEventListener("hashchange", read);
