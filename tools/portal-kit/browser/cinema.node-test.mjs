@@ -360,6 +360,31 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.click('[data-explore="belur"]');
     await page.locator("#film-area").waitFor();
     await page.click("#cinema-undo");
+    // An older launcher cannot recognise the link until the visitor opens
+    // Cinema. Serve that launcher's place table and version, then let the
+    // actual button load the new player with its separate, current controller.
+    await page.route(url => url.origin === new URL(SITE).origin && url.pathname === "/apps/global/cinema/control.js", async route => {
+      const response = await route.fetch();
+      const source = await response.text();
+      const previous = source.split("\n").filter(line => !line.includes('"films": ["world-')).join("\n")
+        .replace(/player\.js\?v=\w+/, "player.js?v=20261217cc")
+        .replace(/button\.dataset\.placeLinks = "\w+"/, 'button.dataset.placeLinks = "20261217cc"');
+      assert.ok(!previous.includes("FR-94-28-30341"));
+      await route.fulfill({ response, body: previous });
+    }, { times: 1 });
+    await page.route(url => url.origin === new URL(SITE).origin && url.pathname === "/apps/global/cinema/player.js" &&
+      url.search === "?v=20261217cc", async route => {
+      const response = await route.fetch();
+      const source = await response.text();
+      // Keep the fresh controller out of the cached controller's module slot.
+      await route.fulfill({ response, body: source.replace("./control.js?v=", "./control.js?current&v=") });
+    }, { times: 1 });
+    await page.goto(SITE + "/apps/global/?cities#cinema=FR-94-28-30341");
+    await page.locator('#cinema-start[data-place-links="20261217cc"]').waitFor();
+    assert.equal(await page.locator("#cinema").count(), 0);
+    await page.click("#cinema-start");
+    await page.locator('.film-pin[data-place-id="FR-94-28-30341"]').waitFor({ state: "attached" });
+    assert.equal(await dialog.isVisible(), false);
     // A cached launcher can install the button before it requests a current player.
     await page.addInitScript(() => {
       window.addEventListener("DOMContentLoaded", () => {
@@ -382,16 +407,10 @@ test("cinema waits for a selection and can return from the destination", async (
       window.addEventListener("DOMContentLoaded", () => {
         const button = document.getElementById("cinema-start") || document.createElement("button");
         button.id = "cinema-start";
-        button.dataset.placeLinks = location.search === "?cities" ? "20261217cc" : "true";
+        button.dataset.placeLinks = "true";
         if (!button.isConnected) document.body.append(button);
       });
     });
-    await page.goto(SITE + "/apps/global/?cities#cinema=FR-94-28-30341");
-    await page.evaluate(async () => {
-      const player = await import("./cinema/player.js?v=cities");
-      player.openCinema();
-    });
-    await page.locator('.film-pin[data-place-id="FR-94-28-30341"]').waitFor({ state: "attached" });
     await page.goto(SITE + "/apps/global/?upgrade#cinema=MX-21-26-91895");
     await page.evaluate(async () => {
       const player = await import("./cinema/player.js?v=upgrade");
