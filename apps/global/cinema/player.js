@@ -1,9 +1,9 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261218fa";
+const programmePath = "./programme.js?v=20261218ga";
 const retry = new URL(import.meta.url).searchParams.get("retry");
 const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218fa";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218ga";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -12,7 +12,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 const revisedFilms = new Map([
   ["world-01", filmsRoot + "20261218-e/"],
-  ["world-25", filmsRoot + "20261218-f/"]
+  ["world-25", filmsRoot + "20261218-g/"]
 ]);
 function programmeFolder(id) {
   if (revisedFilms.has(id)) return revisedFilms.get(id);
