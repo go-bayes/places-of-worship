@@ -1,17 +1,21 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261218ea";
+const programmePath = "./programme.js?v=20261218fa";
 const retry = new URL(import.meta.url).searchParams.get("retry");
 const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218ea";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218fa";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
 const filmsCities = new URL("../20261217-c/", filmsNZ).href;
 const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
-const filmsRonchamp = new URL("../20261218-e/", filmsNZ).href;
+const filmsRoot = new URL("../", filmsNZ).href;
+const revisedFilms = new Map([
+  ["world-01", filmsRoot + "20261218-e/"],
+  ["world-25", filmsRoot + "20261218-f/"]
+]);
 function programmeFolder(id) {
-  if (id === "world-01") return filmsRonchamp;
+  if (revisedFilms.has(id)) return revisedFilms.get(id);
   return id.startsWith("world-") ? filmsContinents : filmsCities;
 }
 const style = document.createElement("style");
@@ -398,14 +402,18 @@ for (const entry of programme) {
 grid.prepend(newCards);
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 if (policy && !policy.split(";").some(rule =>
-  rule.trim().startsWith("media-src ") && rule.includes(new URL("../", filmsNZ).href))) {
+  rule.trim().startsWith("media-src ") && rule.includes(filmsRoot))) {
   for (const img of list.querySelectorAll(".films img")) {
-    if (img.src.startsWith(filmsNZ) || img.src.startsWith(filmsWorld) || img.src.startsWith(filmsCities) || img.src.startsWith(filmsContinents) || img.src.startsWith(filmsRonchamp)) img.closest("button").remove();
+    if (img.src.startsWith(filmsRoot)) img.closest("button").remove();
   }
   list.querySelector("#cinema-title small").textContent = "2 films";
   const notice = document.createElement("p");
   notice.textContent = "Reload the map while online to see the other films.";
   credits.before(notice);
+} else {
+  // Move the original buttons so search, keyboard focus and playback share one order.
+  const opening = ["world-01", "city-04", "al-noor", "kohekohe", "port-vila", "world-25"];
+  grid.prepend(...opening.map(id => grid.querySelector('[data-film="' + id + '"]')).filter(Boolean));
 }
 document.getElementById("cinema-credits").addEventListener("click", () => {
   credits.open = true;
