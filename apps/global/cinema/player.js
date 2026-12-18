@@ -1,13 +1,15 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261217ca";
+const programmePath = "./programme.js?v=20261218da";
 const retry = new URL(import.meta.url).searchParams.get("retry");
 const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261217cc";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218da";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
 const filmsCities = new URL("../20261217-c/", filmsNZ).href;
+const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
+const programmeFolder = id => id.startsWith("world-") ? filmsContinents : filmsCities;
 const style = document.createElement("style");
 style.textContent = `
 #cinema {
@@ -214,7 +216,7 @@ document.body.insertAdjacentHTML("beforeend", `
   <dialog id="cinema" aria-labelledby="cinema-title">
     <section id="cinema-list">
       <header>
-        <h2 id="cinema-title">Cinema <small>62 films</small></h2>
+        <h2 id="cinema-title">Cinema <small>102 films</small></h2>
         <button type="button" id="cinema-credits" aria-label="Film descriptions and credits">Credits</button>
         <button type="button" data-close autofocus>Close</button>
       </header>
@@ -379,7 +381,7 @@ for (const entry of programme) {
   image.width = 720;
   image.height = 324;
   image.loading = "lazy";
-  image.src = filmsCities + entry.id + "-cover.jpg";
+  image.src = programmeFolder(entry.id) + entry.id + "-cover.jpg";
   const heading = document.createElement("span");
   const duration = document.createElement("small");
   duration.textContent = "0:45";
@@ -394,7 +396,7 @@ const policy = document.querySelector('meta[http-equiv="Content-Security-Policy"
 if (policy && !policy.split(";").some(rule =>
   rule.trim().startsWith("media-src ") && rule.includes(new URL("../", filmsNZ).href))) {
   for (const img of list.querySelectorAll(".films img")) {
-    if (img.src.startsWith(filmsNZ) || img.src.startsWith(filmsWorld) || img.src.startsWith(filmsCities)) img.closest("button").remove();
+    if (img.src.startsWith(filmsNZ) || img.src.startsWith(filmsWorld) || img.src.startsWith(filmsCities) || img.src.startsWith(filmsContinents)) img.closest("button").remove();
   }
   list.querySelector("#cinema-title small").textContent = "2 films";
   const notice = document.createElement("p");
@@ -660,7 +662,7 @@ const destinations = {
   }
 };
 const collectionCredits = document.createElement("section");
-collectionCredits.innerHTML = "<h3>Fifty-one city films</h3><p>Each film has its own history, image credits and sources. Choose Explore place to read them on the map.</p>";
+collectionCredits.innerHTML = "<h3>Stories from seven continents</h3><p>Each film has its own history, image credits and sources. Choose Explore place to read them on the map.</p>";
 for (const entry of programme) {
   const { place } = cities.get(entry.id);
   destinations[entry.id] = entry;
@@ -811,7 +813,7 @@ for (const choice of list.querySelectorAll("[data-film]")) {
     dialog.setAttribute("aria-label",name);
     video.setAttribute("aria-label",name);
     skip.textContent = explore.textContent;
-    const folder = cities.has(id) || id === "kohekohe" ? filmsCities :
+    const folder = cities.has(id) || id === "kohekohe" ? programmeFolder(id) :
       places[place.key].collection === "world" ? filmsWorld :
       ["belur", "port-vila"].includes(id) ? "cinema/" : filmsNZ;
     const compact = folder !== "cinema/" && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);

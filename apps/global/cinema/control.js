@@ -62,7 +62,47 @@ export const places = {
   "ES-52-90-39322": {"place": "Mosque–Cathedral of Córdoba", "films": ["city-48"], "collection": "cities", "precision": "place"},
   "PL-78-77-95265": {"place": "Remah Synagogue", "films": ["city-49"], "collection": "cities", "precision": "place"},
   "GB-77-47-37920": {"place": "Coventry Cathedral", "films": ["city-50"], "collection": "cities", "precision": "place"},
-  "TH-47-06-08470": {"place": "Erawan Shrine", "films": ["bangkok"], "collection": "cities", "precision": "place"}
+  "TH-47-06-08470": {"place": "Erawan Shrine", "films": ["bangkok"], "collection": "cities", "precision": "place"},
+  "FR-94-28-30341": {"place": "Notre-Dame du Haut", "films": ["world-01"], "collection": "cities", "precision": "place"},
+  "AQ-13-53-81217": {"place": "Chapel of the Snows", "films": ["world-02"], "collection": "cities", "precision": "place"},
+  "AU-27-91-78579": {"place": "St Paul’s Cathedral", "films": ["world-03"], "collection": "cities", "precision": "place"},
+  "AU-11-24-69166": {"place": "Nan Tien Temple", "films": ["world-04"], "collection": "cities", "precision": "place"},
+  "FJ-67-12-27788": {"place": "Sri Siva Subramaniya Temple", "films": ["world-05"], "collection": "cities", "precision": "place"},
+  "WS-22-80-35720": {"place": "Mulivai Cathedral", "films": ["world-06"], "collection": "cities", "precision": "place"},
+  "CL-31-37-58784": {"place": "Bahá’í House of Worship", "films": ["world-07"], "collection": "cities", "precision": "place"},
+  "BO-51-91-42104": {"place": "Basilica of Our Lady of Copacabana", "films": ["world-08"], "collection": "cities", "precision": "place"},
+  "BR-30-55-15198": {"place": "Senhor do Bonfim", "films": ["world-09"], "collection": "cities", "precision": "place"},
+  "CO-98-61-05591": {"place": "Las Lajas Sanctuary", "films": ["world-10"], "collection": "cities", "precision": "place"},
+  "AR-03-40-03618": {"place": "Cathedral of Córdoba", "films": ["world-11"], "collection": "cities", "precision": "place"},
+  "PE-30-45-15901": {"place": "San Francisco Convent", "films": ["world-12"], "collection": "cities", "precision": "place"},
+  "US-54-53-84977": {"place": "Touro Synagogue", "films": ["world-13"], "collection": "cities", "precision": "place"},
+  "CA-76-22-77395": {"place": "Notre-Dame de Québec", "films": ["world-14"], "collection": "cities", "precision": "place"},
+  "MX-70-48-33881": {"place": "Basilica of Our Lady of Guadalupe", "films": ["world-15"], "collection": "cities", "precision": "place"},
+  "CU-66-87-55801": {"place": "Havana Cathedral", "films": ["world-16"], "collection": "cities", "precision": "place"},
+  "US-16-19-15405": {"place": "Salt Lake Tabernacle", "films": ["world-17"], "collection": "cities", "precision": "place"},
+  "US-53-91-64163": {"place": "Washington National Cathedral", "films": ["world-18"], "collection": "cities", "precision": "place"},
+  "UG-34-98-42417": {"place": "Uganda National Mosque", "films": ["world-19"], "collection": "cities", "precision": "place"},
+  "EG-73-42-40809": {"place": "The Hanging Church", "films": ["world-20"], "collection": "cities", "precision": "place"},
+  "TN-98-57-34869": {"place": "El Ghriba Synagogue", "films": ["world-21"], "collection": "cities", "precision": "place"},
+  "ZA-41-31-82358": {"place": "Auwal Mosque", "films": ["world-22"], "collection": "cities", "precision": "place"},
+  "SN-65-45-54904": {"place": "Great Mosque of Touba", "films": ["world-23"], "collection": "cities", "precision": "place"},
+  "TZ-47-72-87895": {"place": "Christ Church Cathedral", "films": ["world-24"], "collection": "cities", "precision": "place"},
+  "CI-75-54-34582": {"place": "Basilica of Our Lady of Peace", "films": ["world-25"], "collection": "cities", "precision": "place"},
+  "DE-91-34-02979": {"place": "New Synagogue", "films": ["world-26"], "collection": "cities", "precision": "place"},
+  "GB-98-00-82974": {"place": "Canterbury Cathedral", "films": ["world-27"], "collection": "cities", "precision": "place"},
+  "ES-88-40-97908": {"place": "Cathedral of Santiago", "films": ["world-28"], "collection": "cities", "precision": "place"},
+  "IT-19-07-77404": {"place": "St Mark’s Basilica", "films": ["world-29"], "collection": "cities", "precision": "place"},
+  "BA-76-97-72996": {"place": "Gazi Husrev-beg Mosque", "films": ["world-30"], "collection": "cities", "precision": "place"},
+  "IS-21-18-56917": {"place": "Hallgrímskirkja", "films": ["world-31"], "collection": "cities", "precision": "place"},
+  "IN-75-21-03513": {"place": "Ranakpur Jain Temple", "films": ["world-32"], "collection": "cities", "precision": "place"},
+  "PK-57-21-02562": {"place": "Badshahi Mosque", "films": ["world-33"], "collection": "cities", "precision": "place"},
+  "IN-99-56-48327": {"place": "Gurdwara Bangla Sahib", "films": ["world-34"], "collection": "cities", "precision": "place"},
+  "JP-70-24-51865": {"place": "Tōdai-ji", "films": ["world-35"], "collection": "cities", "precision": "place"},
+  "ID-61-69-45750": {"place": "Borobudur", "films": ["world-36"], "collection": "cities", "precision": "place"},
+  "CN-13-52-31166": {"place": "Temple of Confucius", "films": ["world-37"], "collection": "cities", "precision": "place"},
+  "TR-70-59-72033": {"place": "Mevlâna Museum", "films": ["world-38"], "collection": "cities", "precision": "place"},
+  "TW-59-95-53388": {"place": "Fo Guang Shan Buddha Museum", "films": ["world-39"], "collection": "cities", "precision": "place"},
+  "MY-47-59-79168": {"place": "Kek Lok Si", "films": ["world-40"], "collection": "cities", "precision": "place"}
 };
 
 // Keep the world map and its current filters in place while a film plays.
@@ -140,7 +180,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261217cc";
+  const player = "./player.js?v=20261218da";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -229,7 +269,7 @@ export function identify(key) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "20261217cc";
+  button.dataset.placeLinks = "20261218da";
 
   function readLink() {
     const key = savedPlace();

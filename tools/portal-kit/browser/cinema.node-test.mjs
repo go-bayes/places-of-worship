@@ -33,7 +33,7 @@ test("cinema waits for a selection and can return from the destination", async (
     const dialog = page.locator("#cinema");
     await dialog.waitFor();
     const before = await camera();
-    assert.equal(await page.locator("[data-film]").count(), 62);
+    assert.equal(await page.locator("[data-film]").count(), 102);
     assert.equal(await page.locator("#cinema-screen").isVisible(), false);
     await page.click("#cinema-credits");
     assert.ok(await page.locator("#cinema-list > details").evaluate(el => el.open));
@@ -123,6 +123,11 @@ test("cinema waits for a selection and can return from the destination", async (
     const beforeExplore = videos();
     await cinema.click();
     const search = page.locator("#cinema-query");
+    await search.fill("Ronchamp");
+    assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "FR-94-28-30341");
+    assert.match(await page.locator('[data-film="world-01"] img').getAttribute("src"), /20261218-d\/world-01-cover\.jpg$/);
+    await search.fill("AQ-13-53-81217");
+    assert.ok(await page.locator('[data-film="world-02"]').isVisible());
     await search.fill("Sagrario");
     assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-21-26-91895");
     await search.fill("MX-01-58-57092");
@@ -313,7 +318,7 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.reload();
     await cinema.click();
     await dialog.waitFor();
-    assert.equal(await page.locator("[data-film]").count(), 62);
+    assert.equal(await page.locator("[data-film]").count(), 102);
     // Navigating away during a delayed import must cancel the pending destination.
     const key = [...ids][0];
     for (const action of ["card", "replace", "hash"]) {

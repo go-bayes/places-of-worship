@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-18
+
+- Cinema now has 102 films. The 40 new stories span seven continents. At Ronchamp, a statue turns to face pilgrims outside the chapel. At McMurdo Station in Antarctica, workers organise their own gatherings. The films from Salvador, Mexico City and Santiago de Compostela include footage of public ceremonies.
+
 ### 2026-12-17
 
 - Cinema adds 51 films, including the campaign to save Old St Paul’s in Wellington and a dance of thanks at Bangkok’s Erawan Shrine. Search the 62 films by city, place, story or Cinema ID. Each new film opens onto its place on the map with a transcript, sources and image credits. The Kohekohe Church film keeps the wider view of the Āwhitu Peninsula.
