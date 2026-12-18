@@ -125,7 +125,8 @@ test("cinema waits for a selection and can return from the destination", async (
     const search = page.locator("#cinema-query");
     await search.fill("Ronchamp");
     assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "FR-94-28-30341");
-    assert.match(await page.locator('[data-film="world-01"] img').getAttribute("src"), /20261218-d\/world-01-cover\.jpg$/);
+    assert.match(await page.locator('[data-film="world-01"] img').getAttribute("src"), /20261218-e\/world-01-cover\.jpg$/);
+    assert.match(await page.locator('[data-film="world-02"] img').getAttribute("src"), /20261218-d\/world-02-cover\.jpg$/);
     await search.fill("AQ-13-53-81217");
     assert.ok(await page.locator('[data-film="world-02"]').isVisible());
     await search.fill("Sagrario");

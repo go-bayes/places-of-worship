@@ -1,15 +1,19 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261218db";
+const programmePath = "./programme.js?v=20261218ea";
 const retry = new URL(import.meta.url).searchParams.get("retry");
 const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218db";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218ea";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
 const filmsCities = new URL("../20261217-c/", filmsNZ).href;
 const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
-const programmeFolder = id => id.startsWith("world-") ? filmsContinents : filmsCities;
+const filmsRonchamp = new URL("../20261218-e/", filmsNZ).href;
+function programmeFolder(id) {
+  if (id === "world-01") return filmsRonchamp;
+  return id.startsWith("world-") ? filmsContinents : filmsCities;
+}
 const style = document.createElement("style");
 style.textContent = `
 #cinema {
@@ -396,7 +400,7 @@ const policy = document.querySelector('meta[http-equiv="Content-Security-Policy"
 if (policy && !policy.split(";").some(rule =>
   rule.trim().startsWith("media-src ") && rule.includes(new URL("../", filmsNZ).href))) {
   for (const img of list.querySelectorAll(".films img")) {
-    if (img.src.startsWith(filmsNZ) || img.src.startsWith(filmsWorld) || img.src.startsWith(filmsCities) || img.src.startsWith(filmsContinents)) img.closest("button").remove();
+    if (img.src.startsWith(filmsNZ) || img.src.startsWith(filmsWorld) || img.src.startsWith(filmsCities) || img.src.startsWith(filmsContinents) || img.src.startsWith(filmsRonchamp)) img.closest("button").remove();
   }
   list.querySelector("#cinema-title small").textContent = "2 films";
   const notice = document.createElement("p");

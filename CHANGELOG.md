@@ -4,6 +4,7 @@
 
 ### 2026-12-18
 
+- In the Ronchamp film, photographs now show the window where the statue of Mary can turn to face pilgrims at the outdoor altar.
 - Cinema now has 102 films. The 40 new stories span seven continents. At Ronchamp, a statue turns to face pilgrims outside the chapel. At McMurdo Station in Antarctica, workers organise their own gatherings. The films from Salvador, Mexico City and Santiago de Compostela include footage of public ceremonies.
 
 ### 2026-12-17
