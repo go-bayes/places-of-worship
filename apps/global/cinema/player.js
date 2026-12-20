@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220hb8";
+const programmePath = "./programme.js?v=20261220hc";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb8";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hc";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -11,7 +11,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 // Fetch the film index only when someone opens Cinema or follows a film link.
 // Longer notes and attributions stay in small files, read on request.
-const library = new URL("./library/20261220hb8/", import.meta.url);
+const library = new URL("./library/20261220hc/", import.meta.url);
 const recent = filmsRoot + "20261220-h/";
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 const localOnly = policy && !policy.split(";").some(rule =>
@@ -868,14 +868,14 @@ async function libraryNotes(place, box, notice) {
     section.append(element("h3", "Sources"), element("ul", ...data.sources.map(pair => element("li", reference(...pair)))));
     const rights = reference("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/");
     const images = element("ol");
-    for (const [i, [page, name, year, licence, url, notice]] of data.images.entries()) {
+    for (const [i, [page, name, year, licence, url, creditNote]] of data.images.entries()) {
       const image = reference(name, page);
       const permission = reference(licence, url);
       const scene = " · Image " + (i + 1) + ", " + year + " · Scene “" + place.scenes[i][0] + "”";
       image.setAttribute("aria-label", name + scene);
       permission.setAttribute("aria-label", licence + scene);
       const credit = element("li", image, " (" + year + ") · ", permission);
-      if (notice) credit.append(" · " + notice);
+      if (creditNote) credit.append(" · " + creditNote);
       if (data.cover === i + 1) credit.append(" · Cover");
       images.append(credit);
     }
@@ -1096,6 +1096,7 @@ const aliases = {
   KR:["South Korea","Republic of Korea"], MM:["Myanmar","Burma"], MO:["Macao","Macau","澳门","澳門"],
   NZ:["New Zealand","Aotearoa"], PS:["Palestine","Palestinian territories"], PG:["Papua New Guinea","PNG"],
   RU:["Russia","Russian Federation","Россия","Российская Федерация"], TR:["Turkey","Türkiye"],
+  ST:["São Tomé and Príncipe","São Tomé & Príncipe"],
   TW:["Taiwan","臺灣","台灣"], US:["USA","United States","United States of America"],
   VA:["Vatican City","Holy See"], VN:["Vietnam","Viet Nam"]
 };

@@ -4,7 +4,9 @@
 
 ### 2026-12-20
 
-- Cinema now has 1,500 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
+- Cinema now has 2,537 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
+- Pretoria’s Church Square once filled with ox wagons and tents when farming families came for communion. A photograph published in 1900 shows the camp around the church.
+- The St Mary’s film now appears in searches for “Wellington 1860” and “Reginald Mantell”. Older players can find the revised films and credits at their original catalogue addresses.
 - An 1860 view from Sydney Street opens the film about Wellington’s timber St Mary’s Cathedral. The Kingston and Makawao films now show a 1907 postcard and the architect’s 1916 drawings. Their links stay the same.
 - The credits for Bucharest, Philae, Kaupanger and Brazzaville now distinguish the photographs and scans from the works they show. Each links to the terms for the image used in the film.
 - In Matera, people take home pieces of a festival float. In Granada, the Charterhouse church survived the demolition of the monks’ cells.

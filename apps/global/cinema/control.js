@@ -180,7 +180,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261220hb8";
+  const player = "./player.js?v=20261220hc";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -241,7 +241,7 @@ body.world-map #cinema-start {
   // A saved link opens the notes without requesting a film.
   let requestedPlace;
   connectPlaces((key, current) => {
-    if (key || requestedPlace) {
+    if (key || requestedPlace || loading) {
       requestedPlace = key ? { key, current } : null;
       superseded = !key;
       if (key) button.click();
@@ -284,7 +284,7 @@ export function identify(key, film) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "20261220hb8";
+  button.dataset.placeLinks = "20261220hc";
 
   function readLink() {
     const key = savedPlace();

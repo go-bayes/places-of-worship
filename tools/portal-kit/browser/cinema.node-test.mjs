@@ -351,7 +351,7 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.equal(await page.locator("[data-film]").count(), 48);
     // Navigating away during a delayed import must cancel the pending destination.
     const key = [...ids][0];
-    for (const action of ["card", "replace", "hash"]) {
+    for (const action of ["card", "replace", "hash", "manual"]) {
       let resume;
       const gate = new Promise(resolve => { resume = resolve; });
       await page.route("**/cinema/player.js*", async route => {
@@ -359,9 +359,11 @@ test("cinema waits for a selection and can return from the destination", async (
         await route.continue();
       }, { times: 1 });
       const request = page.waitForRequest("**/cinema/player.js*");
-      await page.goto(SITE + "/apps/global/?" + action + "#cinema=" + key);
+      const target = action === "manual" ? "" : "#cinema=" + key;
+      await page.goto(SITE + "/apps/global/?" + action + target);
+      if (action === "manual") await cinema.click();
       await request;
-      if (action === "card") await page.evaluate(() => {
+      if (action === "card" || action === "manual") await page.evaluate(() => {
         const card = document.createElement("div");
         card.className = "place-card-popup";
         window.map.getContainer().append(card);
@@ -542,6 +544,16 @@ test("the world programme loads only on demand and sends each film to its own no
       assert.ok(byCode.length > 0);
       assert.deepEqual(await allResults(name), byCode);
     }
+    const islands = await allResults("ST-");
+    assert.ok(islands.length);
+    for (const name of ["São Tomé & Príncipe", "Sao Tome and Principe"]) {
+      assert.deepEqual((await allResults(name)).slice(0, islands.length), islands);
+    }
+    for (const value of ["Wellington 1860", "Reginald Mantell"]) {
+      assert.ok((await allResults(value)).includes("NZ-86-01-11429"));
+    }
+    const pretoria = await allResults("Pretoria");
+    assert.ok(pretoria.includes("ZA-15-60-87572"));
     const cabo = await allResults("CV-");
     assert.ok(cabo.length);
     for (const term of ["Cape Verde", "Cabo Verde"]) {
@@ -671,6 +683,15 @@ test("the world programme loads only on demand and sends each film to its own no
       assert.ok((await page.locator("#cinema video").getAttribute("src")).endsWith("20261220-h/" + id + "-small.mp4"));
       await page.click("#cinema-back");
     }
+    await page.goto(SITE + "/apps/global/?square#cinema=ZA-15-60-87572");
+    await page.locator('[data-watch="stories-1001"]').waitFor();
+    assert.match(await page.innerText("#film-area"), /Area only/);
+    assert.equal(await page.locator(".film-record").count(), 0);
+    await page.click("#film-area > .film-history");
+    await page.locator("#film-reader ol").waitFor();
+    assert.match(await page.innerText("#film-reader"), /Hermanus Bosman/);
+    assert.match(await page.innerText("#film-reader"), /H. W. Wilson/);
+    await page.keyboard.press("Escape");
     await page.goto(SITE + "/apps/global/?edition#cinema=NZ-86-01-11429");
     await page.click('[data-watch="wellington-01"]');
     assert.ok((await page.locator("#cinema video").getAttribute("src")).endsWith("/wellington-01-b-small.mp4"));
