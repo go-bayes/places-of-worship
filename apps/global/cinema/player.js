@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220hb";
+const programmePath = "./programme.js?v=20261220hb2";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb2";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -11,7 +11,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 // Fetch the film index only when someone opens Cinema or follows a film link.
 // Longer notes and attributions stay in small files, read on request.
-const library = new URL("./library/20261220hb/", import.meta.url);
+const library = new URL("./library/20261220hb2/", import.meta.url);
 const recent = filmsRoot + "20261220-h/";
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 const localOnly = policy && !policy.split(";").some(rule =>
@@ -875,7 +875,7 @@ async function libraryNotes(place, box, notice) {
       images.append(credit);
     }
     section.append(element("h3", "Images in order of appearance"),
-      element("p", "The dates refer to the images. We cropped and reframed the originals."), images,
+      element("p", "We cropped and reframed the original images. Some dates on screen refer to a scan or upload. The credits below give the dates we could verify."), images,
       element("p", "Simulated flight with ", reference("NASA Blue Marble",
         "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/"),
         " and clouds adapted from ", reference("Solar System Scope", "https://www.solarsystemscope.com/textures/"),
@@ -883,7 +883,9 @@ async function libraryNotes(place, box, notice) {
       element("p", "Film and cover © Places of Worship project, ", rights, ". Original instrumental music."));
     box.replaceChildren(section);
     notice.setAttribute("data-ready", "");
-    notice.textContent = "History and sources loaded.";
+    requestAnimationFrame(() => {
+      if (reader.open && reader.contains(notice)) notice.textContent = "History and sources loaded.";
+    });
   } catch {
     const retry = element("button", "Try again");
     retry.type = "button";
@@ -904,7 +906,6 @@ function readHistory(place, name) {
     const notice = element("div");
     notice.setAttribute("role", "status");
     reader.append(notice, box);
-    libraryNotes(place, box, notice);
   }
   reader.querySelector("h2").textContent = name;
   reader.querySelector("button").onclick = () => reader.close();
@@ -914,6 +915,7 @@ function readHistory(place, name) {
   }
   reader.showModal();
   reader.scrollTop = 0;
+  if (place.scenes) libraryNotes(place, reader.lastElementChild, reader.querySelector('[role="status"]'));
 }
 function showPlace(id, place, name) {
   if (matchMedia("(max-width:700px), (max-height:480px)").matches) {
@@ -1079,6 +1081,7 @@ async function arrive(id, fromMap = false) {
 // Index text once. Keep the results grid small on phones and on slow connections.
 const query = document.getElementById("cinema-query");
 const normal = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "");
+const words = value => value.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const aliases = {
   AE:["UAE"], CD:["DR Congo","DRC","Democratic Republic of the Congo"], CG:["Republic of the Congo"],
   CI:["Ivory Coast","Côte d’Ivoire"], CN:["PRC","Mainland China","People’s Republic of China","中国","中國"],
@@ -1112,7 +1115,7 @@ for (const choice of grid.querySelectorAll("[data-film]")) {
     return {key, target, name: place, narrative};
   });
   const text = normal([choice.textContent, ...options.map(o => o.narrative)].join(" "));
-  cards.set(id, {options, text, card: makeCard(choice)});
+  cards.set(id, {options, text, phrases:" " + words(text) + " ", card: makeCard(choice)});
 }
 const order = Array.from(cards.keys());
 for (const key of ["linwood", "knox", "belur", "mexico", "bangkok"].reverse()) {
@@ -1122,7 +1125,7 @@ for (const key of ["linwood", "knox", "belur", "mexico", "bangkok"].reverse()) {
 for (const f of additions.values()) {
   const text = normal([f.key, f.place, f.label, f.title, f.theme, f.lead,
     names.get(f.key.slice(0,2)), ...f.scenes.flat()].join(" "));
-  cards.set(f.id, {options: [{key:f.key, target:f.id, name:f.place}], text});
+  cards.set(f.id, {options: [{key:f.key, target:f.id, name:f.place}], text, phrases:" " + words(text) + " "});
 }
 // Preserve the opening sequence and interleave older titles with the new films.
 const fresh = Array.from(additions.keys());
@@ -1180,7 +1183,9 @@ function displayPage(page, focus = false) {
   }
   if (focus) {
     dialog.scrollTop = 0;
-    grid.querySelector("[data-film]")?.focus({preventScroll:true});
+    const first = grid.querySelector("[data-film]");
+    first?.focus({preventScroll:true});
+    first?.querySelector(".watch")?.scrollIntoView({block:"nearest"});
   }
 }
 function reveal(id) {
@@ -1197,12 +1202,15 @@ function filterFilms() {
   const value = normal(query.value.trim());
   const prefix = /^[a-z]{2}-$/.test(value);
   const country = prefix ? value.slice(0,2).toUpperCase() : countryIndex.get(value);
+  const phrase = " " + words(value) + " ";
   const related = [];
   const terms = value.split(/\s+/);
   results = sequence.filter(id => {
-    const {card, options, text} = cards.get(id);
+    const {card, options, text, phrases} = cards.get(id);
     const inCountry = country && options.some(o => o.key.startsWith(country + "-"));
-    if (!inCountry && (prefix || !terms.every(word => text.includes(word)))) return false;
+    if (country) {
+      if (!inCountry && (prefix || !phrases.includes(phrase))) return false;
+    } else if (!terms.every(word => text.includes(word))) return false;
     if (options.length > 1) {
       // One film can visit two sites. Keep the selected number and destination together.
       const match = options.find(o => terms.includes(normal(o.key))) ||
@@ -1223,10 +1231,17 @@ function filterFilms() {
     }
     return true;
   });
+  const domestic = results.length;
   results.push(...related);
   displayPage(0);
   const count = results.length;
-  query.nextElementSibling.textContent = !value ? "" : count ? count + (count === 1 ? " film" : " films") : "No films found. Try another name.";
+  let summary = count ? count + (count === 1 ? " film" : " films") : "No films found. Try another name.";
+  if (related.length) {
+    const countryName = regions?.of(country) || query.value.trim();
+    summary = domestic + (domestic === 1 ? " film in " : " films in ") + countryName +
+      " · " + related.length + (related.length === 1 ? " other mention" : " other mentions");
+  }
+  query.nextElementSibling.textContent = value ? summary : "";
 }
 query.addEventListener("input", filterFilms);
 filterFilms();

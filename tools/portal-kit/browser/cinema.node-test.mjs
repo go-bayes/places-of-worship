@@ -494,7 +494,14 @@ test("the world programme loads only on demand and sends each film to its own no
     await query.focus();
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.textContent), "Next");
+    const viewport = page.viewportSize();
+    await page.setViewportSize({width:320,height:362});
     await page.keyboard.press("Enter");
+    assert.ok(await page.evaluate(() => {
+      const watch = document.activeElement.querySelector(".watch")?.getBoundingClientRect();
+      return watch && watch.top >= 0 && watch.bottom <= innerHeight + 1;
+    }));
+    await page.setViewportSize(viewport);
     for (const pager of await pagers.all()) assert.match(await pager.innerText(), /49–96/);
     await pagers.last().getByText("Previous").click();
     assert.match(await pagers.first().innerText(), /1–48/);
@@ -504,6 +511,31 @@ test("the world programme loads only on demand and sends each film to its own no
       const keys = await page.locator(".film").evaluateAll(rows => rows.map(r => r.dataset.placeId));
       assert.ok(keys.length > 10 && keys.every(k => k.startsWith(country + "-")));
     }
+    // Check all pages. For example, an Oman search must not match "woman" or "Ottoman".
+    const allResults = async value => {
+      await query.fill(value);
+      return page.evaluate(() => {
+        const found = [];
+        const next = document.querySelector(".film-pages button:last-child");
+        for (;;) {
+          found.push(...Array.from(document.querySelectorAll(".film"), row => row.dataset.placeId));
+          if (next.disabled) return found;
+          if (found.length > 5000) throw new Error("Results did not end");
+          next.click();
+        }
+      });
+    };
+    for (const [name, prefix] of [["Oman","OM-"],["USA","US-"]]) {
+      const byCode = await allResults(prefix);
+      assert.ok(byCode.length > 0);
+      assert.deepEqual(await allResults(name), byCode);
+    }
+    const domestic = await allResults("GE-");
+    const allGeorgia = await allResults("Georgia");
+    assert.ok(domestic.length && allGeorgia.length > domestic.length);
+    assert.deepEqual(allGeorgia.slice(0, domestic.length), domestic);
+    assert.ok(allGeorgia.includes("US-90-55-45510"));
+    assert.match(await page.innerText(".catalogue-search output"), /other mention/);
     await query.fill("Thorndike");
     await page.click('[data-explore="pacific-95"]');
     await page.locator('.film-pin.area[data-place-id="US-49-56-59528"]').waitFor({state:"attached"});
@@ -515,7 +547,7 @@ test("the world programme loads only on demand and sends each film to its own no
     await page.locator("#film-reader ol").waitFor();
     assert.equal(await page.locator("#film-reader ol li").count(), 4);
     assert.equal(await page.locator('#film-reader [aria-busy]').getAttribute("aria-busy"), "false");
-    assert.equal(await page.innerText('#film-reader [role="status"]'), "History and sources loaded.");
+    await page.waitForFunction(() => document.querySelector('#film-reader [role="status"]')?.textContent === "History and sources loaded.");
     assert.equal(await page.locator('#film-reader [role="status"] ol').count(), 0);
     assert.ok(await page.locator("#film-reader > button").evaluate(b => document.activeElement === b));
     assert.match(await page.innerText("#film-reader"), /neighbourhood/);
