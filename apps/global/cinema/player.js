@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220hb4";
+const programmePath = "./programme.js?v=20261220hb5";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb4";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb5";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -11,7 +11,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 // Fetch the film index only when someone opens Cinema or follows a film link.
 // Longer notes and attributions stay in small files, read on request.
-const library = new URL("./library/20261220hb4/", import.meta.url);
+const library = new URL("./library/20261220hb5/", import.meta.url);
 const recent = filmsRoot + "20261220-h/";
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 const localOnly = policy && !policy.split(";").some(rule =>
@@ -1091,6 +1091,8 @@ const aliases = {
   AE:["UAE"], CD:["DR Congo","DRC","Democratic Republic of the Congo"], CG:["Republic of the Congo"],
   CI:["Ivory Coast","Côte d’Ivoire"], CN:["PRC","Mainland China","People’s Republic of China","中国","中國"],
   CV:["Cape Verde","Cabo Verde"], CZ:["Czech Republic"], GB:["Britain","Great Britain","UK","United Kingdom"], HK:["Hong Kong","香港"],
+  KN:["Saint Kitts and Nevis","St Kitts and Nevis"], LC:["Saint Lucia","St Lucia"],
+  VC:["Saint Vincent and the Grenadines","St Vincent and the Grenadines"],
   KR:["South Korea","Republic of Korea"], MM:["Myanmar","Burma"], MO:["Macao","Macau","澳门","澳門"],
   NZ:["New Zealand","Aotearoa"], PS:["Palestine","Palestinian territories"], PG:["Papua New Guinea","PNG"],
   RU:["Russia","Russian Federation","Россия","Российская Федерация"], TR:["Turkey","Türkiye"],
@@ -1116,11 +1118,11 @@ for (const choice of grid.querySelectorAll("[data-film]")) {
     const story = document.createElement("template");
     story.innerHTML = destination.history.split("<h3>Sources</h3>")[0];
     const narrative = normal([place, destination.label, destination.theme, destination.lead, story.content.textContent].join(" "));
-    const search = normal([key, narrative, names.get(key.slice(0,2))].join(" "));
+    const search = normal([key, choice.textContent, narrative, names.get(key.slice(0,2))].join(" "));
     return {key, target, name: place, narrative, search};
   });
   const visible = normal([choice.textContent, ...options.map(o => o.narrative)].join(" "));
-  const text = normal([choice.textContent, ...options.map(o => o.search)].join(" "));
+  const text = options.map(o => o.search).join(" ");
   cards.set(id, {options, text, phrases:" " + words(visible) + " ", card: makeCard(choice)});
 }
 const order = Array.from(cards.keys());
@@ -1220,9 +1222,13 @@ function filterFilms() {
     } else if (!terms.every(word => text.includes(word))) return false;
     if (options.length > 1) {
       // One film can visit two sites. Keep the selected number and destination together.
+      const fragments = terms.filter(term => /\d/.test(term) && options.some(o => normal(o.key).includes(term)));
+      const byId = fragments.length ? options.filter(o => fragments.every(term => normal(o.key).includes(term))) : [];
+      const byText = options.filter(o => terms.every(term => o.search.includes(term)));
       const match = options.find(o => terms.includes(normal(o.key))) ||
+        (byId.length === 1 && byId[0]) ||
         options.find(o => value.includes(normal(o.name))) ||
-        options.find(o => terms.every(word => o.search.includes(word))) || options[0];
+        byText[0] || options[0];
       card.dataset.destination = match.target;
       card.dataset.placeId = match.key;
       card.querySelector(".film-id").textContent = "Cinema ID · " + match.key;

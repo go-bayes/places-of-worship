@@ -134,9 +134,14 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.match(await page.locator('[data-film="world-02"] img').getAttribute("src"), /20261218-d\/world-02-cover\.jpg$/);
     await search.fill("AQ-13-53-81217");
     assert.ok(await page.locator('[data-film="world-02"]').isVisible());
-    for (const term of ["Sagrario", "91895", "MX-21-26-9189", "MX- Sagrario"]) {
+    for (const term of ["Sagrario", "91895", "MX-21-26-9189", "MX- Sagrario", "Mexico City Sagrario",
+      "Mexico City 91895", "Mexico City MX-21-26-9189", "Mexico City Metropolitan Cathedral", "MX-21-26-9189 Mexico"]) {
       await search.fill(term);
       assert.equal(await page.locator('[data-film="mexico"]').evaluate(el => el.closest(".film").dataset.placeId), "MX-21-26-91895");
+    }
+    for (const term of ["Mexico City 57092", "Mexico City Templo Mayor", "MX-01-58-5709 Mexico City"]) {
+      await search.fill(term);
+      assert.equal(await page.locator('[data-film="mexico"]').evaluate(el => el.closest(".film").dataset.placeId), "MX-01-58-57092");
     }
     await search.fill("MX-01-58-57092");
     assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-01-58-57092");
