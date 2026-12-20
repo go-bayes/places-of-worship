@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220hb2";
+const programmePath = "./programme.js?v=20261220hb3";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb2";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb3";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -11,7 +11,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 // Fetch the film index only when someone opens Cinema or follows a film link.
 // Longer notes and attributions stay in small files, read on request.
-const library = new URL("./library/20261220hb2/", import.meta.url);
+const library = new URL("./library/20261220hb3/", import.meta.url);
 const recent = filmsRoot + "20261220-h/";
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 const localOnly = policy && !policy.split(";").some(rule =>
@@ -869,7 +869,12 @@ async function libraryNotes(place, box, notice) {
     const rights = reference("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/");
     const images = element("ol");
     for (const [i, [page, name, year, licence, url, notice]] of data.images.entries()) {
-      const credit = element("li", reference(name, page), " (" + year + ") · ", reference(licence, url));
+      const image = reference(name, page);
+      const permission = reference(licence, url);
+      const scene = " · Image " + (i + 1) + ", " + place.scenes[i][0];
+      image.setAttribute("aria-label", name + scene);
+      permission.setAttribute("aria-label", licence + scene);
+      const credit = element("li", image, " (" + year + ") · ", permission);
       if (notice) credit.append(" · " + notice);
       if (data.cover === i + 1) credit.append(" · Cover");
       images.append(credit);
@@ -1110,12 +1115,12 @@ for (const choice of grid.querySelectorAll("[data-film]")) {
     const destination = destinations[target];
     const story = document.createElement("template");
     story.innerHTML = destination.history.split("<h3>Sources</h3>")[0];
-    const narrative = normal([key, place, destination.label, destination.theme,
-      destination.lead, story.content.textContent, names.get(key.slice(0,2))].join(" "));
+    const narrative = normal([place, destination.label, destination.theme, destination.lead, story.content.textContent].join(" "));
     return {key, target, name: place, narrative};
   });
-  const text = normal([choice.textContent, ...options.map(o => o.narrative)].join(" "));
-  cards.set(id, {options, text, phrases:" " + words(text) + " ", card: makeCard(choice)});
+  const visible = normal([choice.textContent, ...options.map(o => o.narrative)].join(" "));
+  const text = normal([visible, ...options.flatMap(o => [o.key, names.get(o.key.slice(0,2))])].join(" "));
+  cards.set(id, {options, text, phrases:" " + words(visible) + " ", card: makeCard(choice)});
 }
 const order = Array.from(cards.keys());
 for (const key of ["linwood", "knox", "belur", "mexico", "bangkok"].reverse()) {
@@ -1123,9 +1128,10 @@ for (const key of ["linwood", "knox", "belur", "mexico", "bangkok"].reverse()) {
   if (i > 6) order.splice(7,0,...order.splice(i,1));
 }
 for (const f of additions.values()) {
-  const text = normal([f.key, f.place, f.label, f.title, f.theme, f.lead,
-    names.get(f.key.slice(0,2)), ...f.scenes.flat()].join(" "));
-  cards.set(f.id, {options: [{key:f.key, target:f.id, name:f.place}], text, phrases:" " + words(text) + " "});
+  // Additional mentions of a country must appear in the film, outside the search aliases.
+  const visible = normal([f.place, f.label, f.title, f.theme, f.lead, ...f.scenes.flat()].join(" "));
+  const text = normal([f.key, visible, names.get(f.key.slice(0,2))].join(" "));
+  cards.set(f.id, {options: [{key:f.key, target:f.id, name:f.place}], text, phrases:" " + words(visible) + " "});
 }
 // Preserve the opening sequence and interleave older titles with the new films.
 const fresh = Array.from(additions.keys());

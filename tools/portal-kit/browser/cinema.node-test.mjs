@@ -525,7 +525,7 @@ test("the world programme loads only on demand and sends each film to its own no
         }
       });
     };
-    for (const [name, prefix] of [["Oman","OM-"],["USA","US-"]]) {
+    for (const [name, prefix] of [["Oman","OM-"],["USA","US-"],["Republic of the Congo","CG-"]]) {
       const byCode = await allResults(prefix);
       assert.ok(byCode.length > 0);
       assert.deepEqual(await allResults(name), byCode);
@@ -546,6 +546,8 @@ test("the world programme loads only on demand and sends each film to its own no
     await page.getByRole("button", {name:"Try again", exact:true}).click();
     await page.locator("#film-reader ol").waitFor();
     assert.equal(await page.locator("#film-reader ol li").count(), 4);
+    const credits = await page.locator("#film-reader ol li a:first-child").evaluateAll(links => links.map(a => a.getAttribute("aria-label")));
+    for (const [i, label] of credits.entries()) assert.match(label, new RegExp("Image " + (i + 1) + ", .+"));
     assert.equal(await page.locator('#film-reader [aria-busy]').getAttribute("aria-busy"), "false");
     await page.waitForFunction(() => document.querySelector('#film-reader [role="status"]')?.textContent === "History and sources loaded.");
     assert.equal(await page.locator('#film-reader [role="status"] ol').count(), 0);
