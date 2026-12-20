@@ -497,9 +497,24 @@ test("the world programme loads only on demand and sends each film to its own no
     await page.goto(SITE + "/apps/global/");
     await open.waitFor();
     assert.deepEqual(library(), []);
+    const catalogue = page.waitForResponse(r => /\/cinema\/library\/[^/]+\/index\.json$/.test(new URL(r.url()).pathname));
     await open.click();
     await query.waitFor();
     assert.equal(library().length, 1);
+    const rows = new Map((await (await catalogue).json()).map(row => [row.key, row]));
+    // large temple groups can have separate sites kilometres apart.
+    for (const [id, lon, lat] of [
+      ["MN-10-52-28884", 106.9206, 47.92753],
+      ["IN-04-22-47628", 85.44453, 25.00452],
+      ["CN-26-18-94896", 105.794066, 29.75437]
+    ]) {
+      const { center, precision } = rows.get(id);
+      assert.equal(precision, "place");
+      assert.ok(Math.abs(center[0] - lon) < .001 && Math.abs(center[1] - lat) < .001);
+    }
+    for (const id of ["ER-67-92-82902", "PW-44-33-79380", "PS-25-48-26097"]) {
+      assert.equal(rows.get(id).precision, "area");
+    }
     assert.ok(library()[0].url.endsWith("/index.json"));
     assert.ok(Number((await page.innerText("#cinema-title small")).replace(/\D/g,"")) > 900);
     assert.equal(await page.locator(".film").count(), 48);

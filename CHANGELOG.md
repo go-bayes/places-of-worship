@@ -4,7 +4,8 @@
 
 ### 2026-12-20
 
-- Cinema now has 2,537 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
+- Cinema now has 2,539 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
+- In Palau, church choirs met at the Capitol for a day of prayer. In Asmara, travellers could spend the night in a church porch. In Kuwait City, volunteers took first aid kits to Ramadan night prayers.
 - Pretoria’s Church Square once filled with ox wagons and tents when farming families came for communion. A photograph published in 1900 shows the camp around the church.
 - The St Mary’s film now appears in searches for “Wellington 1860” and “Reginald Mantell”. Older players can find the revised films and credits at their original catalogue addresses.
 - An 1860 view from Sydney Street opens the film about Wellington’s timber St Mary’s Cathedral. The Kingston and Makawao films now show a 1907 postcard and the architect’s 1916 drawings. Their links stay the same.
