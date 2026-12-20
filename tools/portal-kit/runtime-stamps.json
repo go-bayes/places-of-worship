@@ -1,21 +1,21 @@
 {
-  "sw_version": "20261220hb3",
+  "sw_version": "20261220hb4",
   "files": {
     "apps/global/cinema/control.js": {
       "stamps": [
-        "20261220hb3"
+        "20261220hb4"
       ],
-      "sha256": "3dcd4f2634a492e3fa9a63c24569195bd7e7f15a06c1cc13c188a619b587d89c"
+      "sha256": "1d3b3ec6f0b27ce74d4885e5087741bd2a041f4a34db30d5a1d59e573bbcda53"
     },
     "apps/global/cinema/player.js": {
       "stamps": [
-        "20261220hb3"
+        "20261220hb4"
       ],
-      "sha256": "43144950b5d2e44767294b4c022de1c710da56cd895e47ecfedd94652dddc859"
+      "sha256": "cf81597e00d4579d0550ec5df4f50ac296326e20b1692523b0777393e2b3d978"
     },
     "apps/global/cinema/programme.js": {
       "stamps": [
-        "20261220hb3"
+        "20261220hb4"
       ],
       "sha256": "6dbb072e03cfdd6abe9207788c72f9c7e48fafd1764351bae4a693145fbe3820"
     },

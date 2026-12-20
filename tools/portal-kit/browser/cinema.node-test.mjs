@@ -134,8 +134,10 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.match(await page.locator('[data-film="world-02"] img').getAttribute("src"), /20261218-d\/world-02-cover\.jpg$/);
     await search.fill("AQ-13-53-81217");
     assert.ok(await page.locator('[data-film="world-02"]').isVisible());
-    await search.fill("Sagrario");
-    assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-21-26-91895");
+    for (const term of ["Sagrario", "91895", "MX-21-26-9189", "MX- Sagrario"]) {
+      await search.fill(term);
+      assert.equal(await page.locator('[data-film="mexico"]').evaluate(el => el.closest(".film").dataset.placeId), "MX-21-26-91895");
+    }
     await search.fill("MX-01-58-57092");
     assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-01-58-57092");
     await search.fill("MX-21-26-91895");
@@ -530,6 +532,11 @@ test("the world programme loads only on demand and sends each film to its own no
       assert.ok(byCode.length > 0);
       assert.deepEqual(await allResults(name), byCode);
     }
+    const cabo = await allResults("CV-");
+    assert.ok(cabo.length);
+    for (const term of ["Cape Verde", "Cabo Verde"]) {
+      assert.deepEqual((await allResults(term)).slice(0, cabo.length), cabo);
+    }
     const domestic = await allResults("GE-");
     const allGeorgia = await allResults("Georgia");
     assert.ok(domestic.length && allGeorgia.length > domestic.length);
@@ -558,6 +565,12 @@ test("the world programme loads only on demand and sends each film to its own no
     await page.keyboard.press("Escape");
     await page.click("#cinema-undo");
     await open.click();
+    await query.fill("Granada Charterhouse");
+    await page.locator('.film:has([data-film="pacific-1144"]) .read-history').click();
+    await page.locator("#film-reader ol").waitFor();
+    assert.match(await page.innerText("#film-reader"), /Carthusian monks/);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#film-reader", {state:"hidden"});
     await query.fill("NZ-86-01-11429");
     assert.equal(await page.locator(".film").count(), 2);
     const reader = page.locator('.film:has([data-film="wellington-01"]) .read-history');
