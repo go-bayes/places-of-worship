@@ -308,16 +308,37 @@ test("cinema waits for a selection and can return from the destination", async (
     const belurPin = page.locator('.film-pin[data-place-id="IN-71-39-44297"]');
     await belurPin.waitFor({ state: "attached" });
     await page.locator("#film-area").waitFor();
+    const belurDraft = page.locator("#film-evidence textarea:not([readonly])");
+    await page.click("#film-area > button:last-child");
+    await belurDraft.fill("Belur evidence");
     await page.goBack();
     await page.locator("#film-area").waitFor({ state: "hidden", timeout: 4000 });
     assert.equal(await page.locator(".film-pin").count(), 0);
     assert.equal(await page.locator("#film-nav").isVisible(), false);
     assert.equal(await page.locator("#cinema-return").getAttribute("hidden"), "");
     assert.ok(!new URLSearchParams(new URL(page.url()).hash.slice(1)).has("cinema"));
+    assert.equal(await belurDraft.isVisible(), false);
     await page.goForward();
     await belurPin.waitFor({ state: "attached" });
     await page.locator("#film-area").waitFor();
-    await page.click("#cinema-undo");
+    await page.click("#film-area > button:last-child");
+    assert.equal(await belurDraft.inputValue(), "Belur evidence");
+    await page.keyboard.press("Escape");
+    // going back during playback must also cancel an ending already in the event queue.
+    await page.click('[data-watch="belur"]');
+    const playing = page.locator("#cinema video");
+    assert.ok(await playing.getAttribute("src"));
+    await page.goBack();
+    await page.locator("#film-area").waitFor({ state: "hidden", timeout: 4000 });
+    assert.equal(await playing.getAttribute("src"), null);
+    assert.equal(await dialog.isVisible(), false);
+    await playing.evaluate(el => {
+      Object.defineProperty(el, "ended", { configurable: true, value: true });
+      el.dispatchEvent(new Event("ended"));
+      delete el.ended;
+    });
+    assert.equal(await page.locator(".film-pin").count(), 0);
+    assert.ok(!page.url().includes("cinema="));
     // Back or a competing card during the wait for tiles must win over the film.
     for (const action of ["back", "card"]) {
       await cinema.click();
