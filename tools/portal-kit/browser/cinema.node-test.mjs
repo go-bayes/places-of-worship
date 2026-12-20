@@ -318,6 +318,7 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.equal(await page.locator("#cinema-return").getAttribute("hidden"), "");
     assert.ok(!new URLSearchParams(new URL(page.url()).hash.slice(1)).has("cinema"));
     assert.equal(await belurDraft.isVisible(), false);
+    assert.ok(await page.evaluate(() => document.activeElement !== document.body), "focus fell out of the map");
     await page.goForward();
     await belurPin.waitFor({ state: "attached" });
     await page.locator("#film-area").waitFor();
@@ -328,7 +329,16 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.click('[data-watch="belur"]');
     const playing = page.locator("#cinema video");
     assert.ok(await playing.getAttribute("src"));
+    await playing.evaluate(el => {
+      window.addEventListener("popstate", () => {
+        Object.defineProperty(el, "ended", { configurable: true, value: true });
+        el.dispatchEvent(new Event("ended"));
+        delete el.ended;
+        window.endedBeforeChange = location.hash;
+      }, { once: true });
+    });
     await page.goBack();
+    assert.ok(await page.evaluate(() => typeof window.endedBeforeChange === "string" && !window.endedBeforeChange.includes("cinema=")));
     await page.locator("#film-area").waitFor({ state: "hidden", timeout: 4000 });
     assert.equal(await playing.getAttribute("src"), null);
     assert.equal(await dialog.isVisible(), false);
@@ -339,7 +349,52 @@ test("cinema waits for a selection and can return from the destination", async (
     });
     assert.equal(await page.locator(".film-pin").count(), 0);
     assert.ok(!page.url().includes("cinema="));
-    // Back or a competing card during the wait for tiles must win over the film.
+    // a delayed map callback from the old film must leave a reopened player alone.
+    await page.goForward();
+    await belurPin.waitFor({ state: "attached" });
+    await page.click('[data-watch="belur"]');
+    await page.evaluate(() => {
+      const map = window.map;
+      const { loaded, on } = map;
+      map.loaded = () => false;
+      map.on = function (event, ...args) {
+        if (event !== "idle") return on.call(this, event, ...args);
+        window.releaseArrival = args[0];
+        return this;
+      };
+      try {
+        document.getElementById("cinema-skip").click();
+      } finally {
+        map.loaded = loaded;
+        map.on = on;
+      }
+    });
+    assert.equal(await page.evaluate(() => typeof window.releaseArrival), "function");
+    await page.goBack();
+    await dialog.waitFor({ state: "hidden", timeout: 4000 });
+    await cinema.click();
+    await page.click('[data-film="knox"]');
+    const reopened = await playing.getAttribute("src");
+    assert.ok(reopened);
+    await page.evaluate(() => {
+      window.releaseArrival();
+      delete window.releaseArrival;
+    });
+    assert.ok(await dialog.isVisible(), "late map readiness closed the next film");
+    assert.equal(await playing.getAttribute("src"), reopened);
+    assert.equal(await page.locator(".film-pin").count(), 0);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    // a map control can replace the address without dispatching a hashchange.
+    await page.goForward();
+    await belurPin.waitFor({ state: "attached" });
+    await page.click('[data-watch="belur"]');
+    await page.evaluate(() => history.replaceState(history.state, "", "#map=7/13/75"));
+    await page.click("#cinema-skip");
+    await dialog.waitFor({ state: "hidden", timeout: 4500 });
+    await belurPin.waitFor({ state: "attached" });
+    await page.click("#cinema-undo");
+    // back or a competing card during the wait for tiles must win over the film.
     for (const action of ["back", "card"]) {
       await cinema.click();
       await page.click('[data-film="knox"]');

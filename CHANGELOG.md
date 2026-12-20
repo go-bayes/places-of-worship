@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+### 2026-12-21
+
+- Cinema now has 2,752 films. In Samoa, Piula students helped build their chapel by day and went to class at night. In Papua New Guinea, villagers planted extra gardens to feed visitors to Dogura Cathedral.
+- In Dakar, a Catholic school opened its courtyard for Friday prayers. In Colombo, a Muslim family helped pay for a Buddhist meeting hall.
+- The closing credits of twenty films now show photographers’ names in full. The opening of the Six Dome Synagogue film restores the spelling of Qırmızı Qəsəbə.
+- In Tainan, the film about the State Temple of the Martial God now lands inside its own grounds, across the wall from the Grand Matsu Temple.
+- Using Back while a film ends now cancels the pending map move. Reopening Cinema keeps the new selection in place.
+
 ### 2026-12-20
 
-- Cinema now has 2,539 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
+- Cinema grew to 2,539 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
 - In Palau, church choirs met at the Capitol for a day of prayer. In Asmara, travellers could spend the night in a church porch. In Kuwait City, volunteers took first aid kits to Ramadan night prayers.
 - Pretoria’s Church Square once filled with ox wagons and tents when farming families came for communion. A photograph published in 1900 shows the camp around the church.
 - The St Mary’s film now appears in searches for “Wellington 1860” and “Reginald Mantell”. Older players can find the revised films and credits at their original catalogue addresses.

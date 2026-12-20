@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220hc5";
+const programmePath = "./programme.js?v=20261221hd";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hc5";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261221hd";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -11,7 +11,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 // Fetch the film index only when someone opens Cinema or follows a film link.
 // Longer notes and attributions stay in small files, read on request.
-const library = new URL("./library/20261220hc/", import.meta.url);
+const library = new URL("./library/20261221hd/", import.meta.url);
 const recent = filmsRoot + "20261220-h/";
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 const localOnly = policy && !policy.split(";").some(rule =>
@@ -502,7 +502,8 @@ const status = screen.querySelector('[role="status"]');
 const video = screen.querySelector("video");
 let selected = null;
 let playbackDestination;
-let leaving = false;
+let playbackPlace;
+let leaving = null;
 function stop() {
   video.controls = true;
   screen.querySelector("header").style.visibility = "";
@@ -820,12 +821,17 @@ window.addEventListener("hashchange", event => {
   if (!event.oldURL || savedPlace()) return;
   const from = new URLSearchParams(new URL(event.oldURL).hash.slice(1));
   if (!from.has("cinema")) return;
+  // detach pending map work before another film can open.
+  leaving?.abort();
+  leaving = null;
+  nextRoute = null;
   // clear the selection before close fires so a late video event cannot return to the film.
   if (selected) stop();
   if (dialog.open) dialog.close();
   dismissNotes();
   previous = null;
   restore.hidden = undo.hidden = true;
+  if (document.activeElement === document.body) map.getCanvas().focus({preventScroll:true});
   document.getElementById("cinema-arrived").textContent = "";
 });
 function returnToMap() {
@@ -1025,6 +1031,7 @@ function makeCard(choice) {
   explore.onclick = () => arrive(card.dataset.destination || id);
   choice.onclick = () => {
     selected = choice;
+    playbackPlace = savedPlace();
     playbackDestination = card.dataset.destination || id;
     list.hidden = true;
     screen.hidden = false;
@@ -1047,7 +1054,9 @@ function makeCard(choice) {
 }
 async function arrive(id, fromMap = false) {
   if (leaving || (!fromMap && !dialog.open)) return;
-  leaving = true;
+  const arrival = new AbortController();
+  leaving = arrival;
+  const { signal } = arrival;
   try {
     const place = destinations[id];
     const name = byDestination.get(id).place;
@@ -1070,34 +1079,42 @@ async function arrive(id, fromMap = false) {
       function ready() {
         clearTimeout(timer);
         map.off("idle",ready);
+        signal.removeEventListener("abort",ready);
         resolve();
       }
       const timer = setTimeout(ready,1800);
+      signal.addEventListener("abort", ready, {once:true});
       map.on("idle",ready);
     });
+    if (signal.aborted) return;
     if (playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const fade = dialog.animate([{opacity:1},{opacity:0}],{duration:550,fill:"forwards"});
+      signal.addEventListener("abort", () => fade.cancel(), {once:true});
       await fade.finished.catch(()=>{});
+      if (signal.aborted) return;
       dialog.close();
       fade.cancel();
     } else if (dialog.open) dialog.close();
-    // A different map link or card can take over while the film fades.
+    // a different map link or card can take over while the film fades.
     if (savedPlace() !== place.key || nextRoute) return;
     pinPlace(id, place);
     showPlace(id, place, name);
     document.getElementById("cinema-arrived").textContent = place.label + ". Return to previous map view is available.";
   } catch {
+    if (signal.aborted) return;
     if (dialog.open) dialog.close();
     removePin();
     area.hidden = true;
     if (savedPlace() === destinations[id]?.key) identify(null);
     document.getElementById("cinema-arrived").textContent = "Could not open the film notes. Reopen Cinema to try again.";
   } finally {
-    leaving = false;
-    undo.hidden = !previous;
-    const resume = nextRoute;
-    nextRoute = null;
-    resume?.();
+    if (leaving === arrival) {
+      leaving = null;
+      undo.hidden = !previous;
+      const resume = nextRoute;
+      nextRoute = null;
+      resume?.();
+    }
   }
 }
 // Index text once. Keep the results grid small on phones and on slow connections.
@@ -1284,7 +1301,10 @@ function finish() {
   if (selected) arrive(playbackDestination);
 }
 skip.onclick = finish;
-video.addEventListener("ended", () => { if (video.ended) finish(); });
+video.addEventListener("ended", () => {
+  // back can change the address before the browser delivers its hashchange event.
+  if (video.ended && savedPlace() === playbackPlace) finish();
+});
 video.addEventListener("error", failed);
 video.addEventListener("playing", () => { status.textContent = ""; });
 back.addEventListener("click", () => {
