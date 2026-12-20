@@ -645,6 +645,18 @@ test("the world programme loads only on demand and sends each film to its own no
     // The previous launcher looked up the entire value as a place key.
     assert.notEqual(new URLSearchParams(shared.split("#")[1]).get("cinema"), "NZ-33-64-58611");
     await page.keyboard.press("Escape");
+    // Older shared links should open the revised cut, without starting a download.
+    for (const [number, film, place] of [
+      ["JM-56-94-62052", "pacific-357", "Kingston Parish Church"],
+      ["US-95-12-04868", "pacific-1005", "Makawao Union Church"],
+      ["NZ-86-01-11429", "wellington-01", "St Mary’s Cathedral"],
+      ["RO-57-86-14251", "pacific-115", "Stavropoleos Monastery"]
+    ]) {
+      await page.goto(SITE + "/apps/global/?saved=" + number + "#cinema=" + number);
+      await page.locator('[data-watch="' + film + '"]').waitFor();
+      assert.equal(await page.innerText("#film-area-title"), place);
+      assert.deepEqual(films(), []);
+    }
     await page.goto(SITE + "/apps/global/?new#cinema=RU-05-64-43038");
     await page.locator('[data-watch="stories-28"]').waitFor();
     assert.deepEqual(films(), []);
@@ -659,6 +671,9 @@ test("the world programme loads only on demand and sends each film to its own no
       assert.ok((await page.locator("#cinema video").getAttribute("src")).endsWith("20261220-h/" + id + "-small.mp4"));
       await page.click("#cinema-back");
     }
+    await page.goto(SITE + "/apps/global/?edition#cinema=NZ-86-01-11429");
+    await page.click('[data-watch="wellington-01"]');
+    assert.ok((await page.locator("#cinema video").getAttribute("src")).endsWith("/wellington-01-b-small.mp4"));
     assert.deepEqual(record.liveAttempts, []);
     assert.deepEqual(record.errors.filter(e => e.kind === "page"), []);
   } finally {

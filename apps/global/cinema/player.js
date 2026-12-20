@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220hb7";
+const programmePath = "./programme.js?v=20261220hb8";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb7";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb8";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -11,7 +11,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 // Fetch the film index only when someone opens Cinema or follows a film link.
 // Longer notes and attributions stay in small files, read on request.
-const library = new URL("./library/20261220hb7/", import.meta.url);
+const library = new URL("./library/20261220hb8/", import.meta.url);
 const recent = filmsRoot + "20261220-h/";
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 const localOnly = policy && !policy.split(";").some(rule =>

@@ -6,6 +6,7 @@
 
 - Cinema now has 1,500 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
 - An 1860 view from Sydney Street opens the film about Wellington’s timber St Mary’s Cathedral. The Kingston and Makawao films now show a 1907 postcard and the architect’s 1916 drawings. Their links stay the same.
+- The credits for Bucharest, Philae, Kaupanger and Brazzaville now distinguish the photographs and scans from the works they show. Each links to the terms for the image used in the film.
 - In Matera, people take home pieces of a festival float. In Granada, the Charterhouse church survived the demolition of the monks’ cells.
 - In Chicago, neighbours could join students for daily services at Thorndike Hilton Chapel. In Wellington, four films trace the fortunes of the city’s cathedrals. The new programme also visits China, Russia and the Pacific islands.
 - Sarah Rowlands photographed men at prayer at Masjid Al Noor and Linwood in Christchurch. The Al Noor film asks how Ruby Jones’s drawing beside the door turns a welcome into a lament.
