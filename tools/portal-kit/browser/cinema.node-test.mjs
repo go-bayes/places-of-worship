@@ -550,7 +550,8 @@ test("the world programme loads only on demand and sends each film to its own no
       assert.deepEqual((await allResults(name)).slice(0, islands.length), islands);
     }
     for (const value of ["Wellington 1860", "Reginald Mantell"]) {
-      assert.ok((await allResults(value)).includes("NZ-86-01-11429"));
+      await query.fill(value);
+      assert.equal(await page.locator('.film[data-place-id="NZ-86-01-11429"] [data-film="wellington-01"]').count(), 1);
     }
     const pretoria = await allResults("Pretoria");
     assert.ok(pretoria.includes("ZA-15-60-87572"));
