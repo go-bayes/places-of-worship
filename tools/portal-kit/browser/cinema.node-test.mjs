@@ -139,6 +139,10 @@ test("cinema waits for a selection and can return from the destination", async (
     await search.fill("MX-01-58-57092");
     assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-01-58-57092");
     await search.fill("MX-21-26-91895");
+    const sagrario = page.locator('.film[data-place-id="MX-21-26-91895"]');
+    const detail = await sagrario.locator('[data-film] > small').first().textContent();
+    assert.ok((await sagrario.locator(".read-history").getAttribute("aria-label")).endsWith(detail));
+    assert.ok((await sagrario.locator(".explore").getAttribute("aria-label")).endsWith(detail));
     assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "MX-21-26-91895");
     await page.click('[data-explore="mexico"]');
     assert.match(page.url(), /cinema=MX-21-26-91895/);
@@ -148,6 +152,10 @@ test("cinema waits for a selection and can return from the destination", async (
     for (const id of ["city-04","wellington-01","wellington-02","wellington-03","wellington-04"]) {
       assert.ok(await page.locator('[data-film="' + id + '"]').isVisible());
     }
+    await search.fill("Georgia");
+    assert.ok(await page.locator('[data-film="pacific-560"]').isVisible());
+    await search.fill("GE-");
+    assert.equal(await page.locator('[data-film="pacific-560"]').count(), 0);
     await search.fill("Paraparaumu");
     assert.equal(await page.locator(".film:visible").count(), 1);
     await page.click('[data-explore="city-04"]');
@@ -506,7 +514,9 @@ test("the world programme loads only on demand and sends each film to its own no
     await page.getByRole("button", {name:"Try again", exact:true}).click();
     await page.locator("#film-reader ol").waitFor();
     assert.equal(await page.locator("#film-reader ol li").count(), 4);
-    assert.equal(await page.locator('#film-reader [aria-live="polite"]').getAttribute("aria-busy"), "false");
+    assert.equal(await page.locator('#film-reader [aria-busy]').getAttribute("aria-busy"), "false");
+    assert.equal(await page.innerText('#film-reader [role="status"]'), "History and sources loaded.");
+    assert.equal(await page.locator('#film-reader [role="status"] ol').count(), 0);
     assert.ok(await page.locator("#film-reader > button").evaluate(b => document.activeElement === b));
     assert.match(await page.innerText("#film-reader"), /neighbourhood/);
     assert.ok(await page.locator("#film-reader a").evaluateAll(links => links.every(a =>

@@ -180,7 +180,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261220ha3";
+  const player = "./player.js?v=20261220hb";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -196,6 +196,8 @@ body.world-map #cinema-start {
     loading = true;
     superseded = false;
     button.setAttribute("aria-busy", "true");
+    button.textContent = "Loading…";
+    button.setAttribute("aria-label", "Loading Cinema");
     try {
       // Chromium remembers failed module URLs for the life of the page.
       if (!cinema) cinema = await import(attempt ? player + "&retry=" + attempt : player);
@@ -282,7 +284,7 @@ export function identify(key, film) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "20261220ha3";
+  button.dataset.placeLinks = "20261220hb";
 
   function readLink() {
     const key = savedPlace();

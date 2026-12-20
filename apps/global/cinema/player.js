@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220ha3";
+const programmePath = "./programme.js?v=20261220hb";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220ha3";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -11,7 +11,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 // Fetch the film index only when someone opens Cinema or follows a film link.
 // Longer notes and attributions stay in small files, read on request.
-const library = new URL("./library/20261220ha/", import.meta.url);
+const library = new URL("./library/20261220hb/", import.meta.url);
 const recent = filmsRoot + "20261220-h/";
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 const localOnly = policy && !policy.split(";").some(rule =>
@@ -82,17 +82,18 @@ style.textContent = `
   color: #f6f3eb; background: #070808; border: 0;
   overscroll-behavior: contain; font: 16px/1.5 var(--font);
 }
-#cinema .film { position:relative; display:flex; flex-direction:column; min-width:0; }
+#cinema .film { --action-height:max(44px,3.15em); position:relative; display:flex; flex-direction:column; min-width:0; }
 #cinema .film > button[data-film] { width:100%; flex:1; display:flex; flex-direction:column; }
 #cinema .film span { width:100%; }
 #cinema .film .watch, #cinema .film .explore {
-  display:flex; align-items:center; justify-content:center; width:49%; min-height:44px;
-  font:600 14px var(--font); border-radius:6px; box-sizing:border-box;
+  display:flex; align-items:center; justify-content:center; width:49%;
+  font:600 14px/1.2 var(--font); border-radius:6px; box-sizing:border-box;
+  min-height:var(--action-height); text-align:center; overflow-wrap:anywhere;
 }
 #cinema .film .watch { margin: 0; background:#f5f2e9; color:#151616; gap:8px; }
 #cinema .watch::before { content:""; border-block:5px solid transparent; border-left:8px solid currentColor; }
 #cinema .film button > small { padding-bottom:0; }
-#cinema .film .explore { margin:-44px 0 0 auto; border:1px solid #86744f; color:#ffdb92; position:relative; }
+#cinema .film .explore { margin:calc(-1 * var(--action-height)) 0 0 auto; border:1px solid #86744f; color:#ffdb92; position:relative; }
 @media (hover: hover) {
 #cinema .film .explore:hover { background:#312a1c; }
 #cinema .film button[data-film]:hover .watch { background:#ffda92; }
@@ -100,7 +101,8 @@ style.textContent = `
 #cinema .film button[data-film]:focus-visible { outline:none; }
 #cinema .film button[data-film]:focus-visible .watch { outline:2px solid white; outline-offset:2px; }
 #cinema .film .read-history {
-  position:absolute; right:0; bottom:44px; min-height:44px; padding:0; font:13px var(--font);
+  position:absolute; right:0; bottom:var(--action-height); min-height:44px; padding:0;
+  max-width:39%; font:14px/1.2 var(--font); text-align:right; overflow-wrap:anywhere;
   color:#ffdb92; text-decoration:underline; text-underline-offset:3px;
 }
 #cinema .film button[data-film]:hover { text-decoration:none; }
@@ -126,6 +128,7 @@ style.textContent = `
 #film-reader > button:first-child { float:right; }
 #film-reader button { min-height:44px; font:inherit; padding:0 12px; color:white; background:#121413; border:none; border-radius:8px; cursor:pointer; }
 #film-reader a { color:inherit; }
+#film-reader [role="status"][data-ready] { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 #film-reader p { margin:12px 0; }
 
 #film-nav:not([hidden]) {
@@ -210,7 +213,7 @@ body.world-map .film-actions a { display:inline-flex; align-items:center; min-he
   font:600 14px var(--font); min-height:44px; padding:0 11px; background:#ffdb92; color:#101111;
   border:none; border-radius:6px; cursor:pointer;
 }
-#cinema .film button .film-id { color:#b1b5b4; font:13px/1.45 var(--font); margin:auto 0 0; display:flex; align-items:center; min-height:44px; box-sizing:border-box; padding:0 94px 0 0; }
+#cinema .film button .film-id { color:#b1b5b4; font:13px/1.45 var(--font); margin:auto 0 0; display:flex; align-items:center; min-height:44px; box-sizing:border-box; max-width:60%; padding:0; overflow-wrap:anywhere; }
 @media(max-width:700px) {
   body.world-map .film-actions a { font-size:12px; }
   #film-area .film-actions button[data-watch] { padding:0 7px; font-size:13px; }
@@ -228,7 +231,7 @@ body.world-map .film-actions a { display:inline-flex; align-items:center; min-he
 #cinema-list { width: min(92%, 1170px); padding: max(22px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom)); }
 #cinema h2 { font: 400 clamp(32px, 4.2vw, 62px)/1.1 Georgia, serif; margin: 0; }
 #cinema .film-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-top:16px; }
-#cinema .film-pages:not([hidden]) { display:flex; gap:10px; align-items:center; justify-content:center; }
+#cinema .film-pages:not([hidden]) { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; }
 #cinema .films + .film-pages { padding-bottom:18px; }
 @media (max-width:580px) {
   #cinema .film-tools .film-pages { width:100%; justify-content:space-between; }
@@ -241,10 +244,10 @@ body.world-map .film-actions a { display:inline-flex; align-items:center; min-he
 #cinema .catalogue-search input { font:inherit; color:inherit; background:#161919; border:1px solid #777; border-radius:6px; padding:10px 12px; min-height:44px; width:min(100%,30em); }
 #cinema .catalogue-search input::placeholder { color:#c4c6c4; }
 #cinema .catalogue-search output { color:#ffdb92; }
-#cinema .film > button[data-film] > span:first-of-type { gap:8px; overflow-wrap:anywhere; }
+#cinema .film > button[data-film] > span:first-of-type { flex-wrap:wrap; gap:8px; overflow-wrap:anywhere; }
 #film-reader, #cinema details { overflow-wrap:anywhere; }
 #cinema .films { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 22px; margin: 28px 0; }
-#cinema .films button { text-align: left; padding: 0; align-self: start; }
+#cinema .films button { text-align: left; padding: 0; align-self: start; overflow-wrap:anywhere; }
 #cinema img { display: block; width: 100%; aspect-ratio: 20/9; height: auto; object-fit: cover; background: #181a1a; }
 #cinema .films span { display: flex; justify-content: space-between; align-items: center; font: 400 clamp(22px, 2.1vw, 30px) Georgia, serif; margin: 9px 0 2px; gap: 6px; }
 #cinema small { font: 15px/1.45 var(--font); color: #c4c6c4; }
@@ -367,7 +370,7 @@ document.body.insertAdjacentHTML("beforeend", `
       <p id="cinema-filter" hidden>Your filters will still apply when the map opens.</p>
       <details>
         <summary>Film descriptions and credits</summary>
-        <p>The photographers gave permission for the photographs in Kohekohe Church, Masjid Al Noor and Linwood Islamic Centre and on their covers. Please contact the respective rights holders about reuse. The open licence below excludes these three films and covers.</p>
+        <p>The project uses the Kohekohe Church photographs and footage and Sarah Rowlands’s photographs of Masjid Al Noor and Linwood Islamic Centre by permission. This includes the covers. Please contact the respective rights holders about reuse. The open licence below excludes these three films and covers.</p>
         <p>Belur, Port Vila and Knox Church films and cover frames © Places of Worship project, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
         <p><b>Belur.</b> Carved elephants line the wall of Chennakesava Temple in Karnataka, India. The view widens across the courtyard and rises through clouds. Lights appear on a globe.</p>
         <p><b>Port Vila.</b> The view descends across the Pacific to Efate, then down to the streets of Port Vila. Photographs of the Cathédrale du Sacré-Cœur show the exterior in February 2011 and the interior in July 2013.</p>
@@ -850,9 +853,11 @@ function reference(name, url) {
   a.rel = "noopener noreferrer";
   return a;
 }
-async function libraryNotes(place, box) {
+async function libraryNotes(place, box, notice) {
   box.setAttribute("aria-busy", "true");
-  box.textContent = "Loading history and sources…";
+  notice.removeAttribute("data-ready");
+  notice.textContent = "Loading history and sources…";
+  box.replaceChildren();
   try {
     const data = (await creditsFor(place.page))[place.id];
     const section = document.createDocumentFragment();
@@ -877,14 +882,17 @@ async function libraryNotes(place, box) {
         " (", reference("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), ")."),
       element("p", "Film and cover © Places of Worship project, ", rights, ". Original instrumental music."));
     box.replaceChildren(section);
+    notice.setAttribute("data-ready", "");
+    notice.textContent = "History and sources loaded.";
   } catch {
     const retry = element("button", "Try again");
     retry.type = "button";
     retry.onclick = () => {
       reader.querySelector("button").focus();
-      libraryNotes(place, box);
+      libraryNotes(place, box, notice);
     };
-    box.replaceChildren(element("p", "Could not load the sources. Check your connection."), retry);
+    notice.textContent = "Could not load the sources. Check your connection.";
+    box.replaceChildren(retry);
   } finally {
     box.setAttribute("aria-busy", "false");
   }
@@ -893,9 +901,10 @@ function readHistory(place, name) {
   reader.innerHTML = '<button type="button">Close</button><h2 id="film-reader-title"></h2>' + (place.history || "");
   if (place.scenes) {
     const box = element("div");
-    box.setAttribute("aria-live", "polite");
-    reader.append(box);
-    libraryNotes(place, box);
+    const notice = element("div");
+    notice.setAttribute("role", "status");
+    reader.append(notice, box);
+    libraryNotes(place, box, notice);
   }
   reader.querySelector("h2").textContent = name;
   reader.querySelector("button").onclick = () => reader.close();
@@ -1186,11 +1195,14 @@ function reveal(id) {
 }
 function filterFilms() {
   const value = normal(query.value.trim());
-  const country = countryIndex.get(value) || (/^[a-z]{2}-$/.test(value) && value.slice(0,2).toUpperCase());
+  const prefix = /^[a-z]{2}-$/.test(value);
+  const country = prefix ? value.slice(0,2).toUpperCase() : countryIndex.get(value);
+  const related = [];
   const terms = value.split(/\s+/);
   results = sequence.filter(id => {
     const {card, options, text} = cards.get(id);
-    if (country ? !options.some(o => o.key.startsWith(country + "-")) : !terms.every(word => text.includes(word))) return false;
+    const inCountry = country && options.some(o => o.key.startsWith(country + "-"));
+    if (!inCountry && (prefix || !terms.every(word => text.includes(word)))) return false;
     if (options.length > 1) {
       // One film can visit two sites. Keep the selected number and destination together.
       const match = options.find(o => terms.includes(normal(o.key))) ||
@@ -1200,11 +1212,18 @@ function filterFilms() {
       card.dataset.placeId = match.key;
       card.querySelector(".film-id").textContent = "Cinema ID · " + match.key;
       const explore = card.querySelector(".explore");
-      explore.setAttribute("aria-label", explore.textContent + " · " + match.name);
-      card.querySelector(".read-history").setAttribute("aria-label", "Read history and sources · " + match.name);
+      const description = match.name + " · " + card.querySelector("[data-film] > small").textContent;
+      explore.setAttribute("aria-label", explore.textContent + " · " + description);
+      card.querySelector(".read-history").setAttribute("aria-label", "Read history and sources · " + description);
+    }
+    // A place name may also occur elsewhere, as in Savannah, Georgia.
+    if (country && !inCountry) {
+      related.push(id);
+      return false;
     }
     return true;
   });
+  results.push(...related);
   displayPage(0);
   const count = results.length;
   query.nextElementSibling.textContent = !value ? "" : count ? count + (count === 1 ? " film" : " films") : "No films found. Try another name.";

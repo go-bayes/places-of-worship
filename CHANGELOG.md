@@ -4,7 +4,8 @@
 
 ### 2026-12-20
 
-- Cinema now has 1,005 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
+- Cinema now has 1,486 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
+- In Matera, people take home pieces of a festival float. In Granada, the Charterhouse church survived the demolition of the monks’ cells.
 - In Chicago, neighbours could join students for daily services at Thorndike Hilton Chapel. In Wellington, four films trace the fortunes of the city’s cathedrals. The new programme also visits China, Russia and the Pacific islands.
 - Sarah Rowlands photographed men at prayer at Masjid Al Noor and Linwood in Christchurch. The Al Noor film asks how Ruby Jones’s drawing beside the door turns a welcome into a lament.
 
