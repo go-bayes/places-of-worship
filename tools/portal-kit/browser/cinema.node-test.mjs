@@ -135,11 +135,12 @@ test("cinema waits for a selection and can return from the destination", async (
     await search.fill("AQ-13-53-81217");
     assert.ok(await page.locator('[data-film="world-02"]').isVisible());
     for (const term of ["Sagrario", "91895", "MX-21-26-9189", "MX- Sagrario", "Mexico City Sagrario",
-      "Mexico City 91895", "Mexico City MX-21-26-9189", "Mexico City Metropolitan Cathedral", "MX-21-26-9189 Mexico"]) {
+      "Mexico City Metropolitan", "Mexico City Cathedral", "Mexico Metropolitan", "Mexico Metropolitan Cath",
+      "Mexico City Cath", "Mexico City 91895", "Mexico City MX-21-26-9189", "Mexico City Metropolitan Cathedral", "MX-21-26-9189 Mexico"]) {
       await search.fill(term);
       assert.equal(await page.locator('[data-film="mexico"]').evaluate(el => el.closest(".film").dataset.placeId), "MX-21-26-91895");
     }
-    for (const term of ["Mexico City 57092", "Mexico City Templo Mayor", "MX-01-58-5709 Mexico City"]) {
+    for (const term of ["Mexico City Mayor", "Mexico City Templo", "Mexico City 57092", "Mexico City Templo Mayor", "MX-01-58-5709 Mexico City"]) {
       await search.fill(term);
       assert.equal(await page.locator('[data-film="mexico"]').evaluate(el => el.closest(".film").dataset.placeId), "MX-01-58-57092");
     }
