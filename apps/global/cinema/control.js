@@ -180,7 +180,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261221hd";
+  const player = "./player.js?v=20261221hd3";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -284,7 +284,7 @@ export function identify(key, film) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "20261221hd";
+  button.dataset.placeLinks = "20261221hd3";
 
   function readLink() {
     const key = savedPlace();

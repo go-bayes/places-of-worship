@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261221hd";
+const programmePath = "./programme.js?v=20261221hd3";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261221hd";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261221hd3";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -503,6 +503,7 @@ const video = screen.querySelector("video");
 let selected = null;
 let playbackDestination;
 let playbackPlace;
+let playbackFilm;
 let leaving = null;
 function stop() {
   video.controls = true;
@@ -1032,6 +1033,7 @@ function makeCard(choice) {
   choice.onclick = () => {
     selected = choice;
     playbackPlace = savedPlace();
+    playbackFilm = savedFilm(playbackPlace);
     playbackDestination = card.dataset.destination || id;
     list.hidden = true;
     screen.hidden = false;
@@ -1168,7 +1170,8 @@ for (const key of ["linwood", "knox", "belur", "mexico", "bangkok"].reverse()) {
 for (const f of additions.values()) {
   // Additional mentions of a country must appear in the film, outside the search aliases.
   const visible = normal([f.place, f.label, f.title, f.theme, f.lead, ...f.scenes.flat()].join(" "));
-  const text = normal([f.key, visible, names.get(f.key.slice(0,2))].join(" "));
+  // the visible text and country aliases have already been normalised.
+  const text = [f.key.toLowerCase(), visible, names.get(f.key.slice(0,2))].join(" ");
   cards.set(f.id, {options: [{key:f.key, target:f.id, name:f.place}], text, phrases:" " + words(visible) + " "});
 }
 // Preserve the opening sequence and interleave older titles with the new films.
@@ -1301,10 +1304,17 @@ function finish() {
   if (selected) arrive(playbackDestination);
 }
 skip.onclick = finish;
-video.addEventListener("ended", () => {
-  // back can change the address before the browser delivers its hashchange event.
-  if (video.ended && savedPlace() === playbackPlace) finish();
-});
+// back can deliver an ended event before hashchange. cancel playback on traversal,
+// including between histories at one address. map controls also use replaceState
+// to update the camera without navigating away from the film.
+window.addEventListener("popstate", () => {
+  if (!selected || leaving) return;
+  const key = savedPlace();
+  if (key === playbackPlace && savedFilm(key) === playbackFilm) return;
+  stop();
+  if (dialog.open) dialog.close();
+}, { capture: true });
+video.addEventListener("ended", () => { if (video.ended) finish(); });
 video.addEventListener("error", failed);
 video.addEventListener("playing", () => { status.textContent = ""; });
 back.addEventListener("click", () => {

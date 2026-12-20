@@ -4,6 +4,21 @@ import test from "node:test";
 import { guardedContext, launch, PHONE, SITE } from "../lib/browser.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
 
+// deliver the final media event either during playback or between popstate and hashchange.
+function endVideo(video, onBack) {
+  function end() {
+    Object.defineProperty(video, "ended", { configurable: true, value: true });
+    try {
+      video.dispatchEvent(new Event("ended"));
+    } finally {
+      delete video.ended;
+    }
+    if (onBack) window.endedBeforeChange = location.hash;
+  }
+  if (onBack) window.addEventListener("popstate", end, { once: true });
+  else end();
+}
+
 test("cinema waits for a selection and can return from the destination", async () => {
   assertLocalBackend(SITE);
   const browser = await launch();
@@ -329,24 +344,13 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.click('[data-watch="belur"]');
     const playing = page.locator("#cinema video");
     assert.ok(await playing.getAttribute("src"));
-    await playing.evaluate(el => {
-      window.addEventListener("popstate", () => {
-        Object.defineProperty(el, "ended", { configurable: true, value: true });
-        el.dispatchEvent(new Event("ended"));
-        delete el.ended;
-        window.endedBeforeChange = location.hash;
-      }, { once: true });
-    });
+    await playing.evaluate(endVideo, true);
     await page.goBack();
     assert.ok(await page.evaluate(() => typeof window.endedBeforeChange === "string" && !window.endedBeforeChange.includes("cinema=")));
     await page.locator("#film-area").waitFor({ state: "hidden", timeout: 4000 });
     assert.equal(await playing.getAttribute("src"), null);
     assert.equal(await dialog.isVisible(), false);
-    await playing.evaluate(el => {
-      Object.defineProperty(el, "ended", { configurable: true, value: true });
-      el.dispatchEvent(new Event("ended"));
-      delete el.ended;
-    });
+    await playing.evaluate(endVideo);
     assert.equal(await page.locator(".film-pin").count(), 0);
     assert.ok(!page.url().includes("cinema="));
     // a delayed map callback from the old film must leave a reopened player alone.
@@ -356,6 +360,13 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.evaluate(() => {
       const map = window.map;
       const { loaded, on } = map;
+      // hold the matching fallback callback as well, even on slow runners.
+      const schedule = window.setTimeout;
+      window.setTimeout = function (fn, ms, ...args) {
+        if (ms !== 1800) return schedule(fn, ms, ...args);
+        window.arrivalTimeout = fn;
+        return 0;
+      };
       map.loaded = () => false;
       map.on = function (event, ...args) {
         if (event !== "idle") return on.call(this, event, ...args);
@@ -365,11 +376,13 @@ test("cinema waits for a selection and can return from the destination", async (
       try {
         document.getElementById("cinema-skip").click();
       } finally {
+        window.setTimeout = schedule;
         map.loaded = loaded;
         map.on = on;
       }
     });
     assert.equal(await page.evaluate(() => typeof window.releaseArrival), "function");
+    assert.ok(await page.evaluate(() => window.releaseArrival === window.arrivalTimeout));
     await page.goBack();
     await dialog.waitFor({ state: "hidden", timeout: 4000 });
     await cinema.click();
@@ -379,20 +392,52 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.evaluate(() => {
       window.releaseArrival();
       delete window.releaseArrival;
+      delete window.arrivalTimeout;
     });
     assert.ok(await dialog.isVisible(), "late map readiness closed the next film");
     assert.equal(await playing.getAttribute("src"), reopened);
     assert.equal(await page.locator(".film-pin").count(), 0);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
+    // pause the real fade to exercise back while the animation is still running.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goForward();
+    await belurPin.waitFor({ state: "attached" });
+    await page.click('[data-watch="belur"]');
+    await dialog.evaluate(el => {
+      const { map } = window;
+      const loaded = map.loaded;
+      map.loaded = () => true;
+      try {
+        document.getElementById("cinema-skip").click();
+        window.arrivalFade = el.getAnimations().find(a => a.effect.getKeyframes().some(k => k.opacity === "0"));
+        window.arrivalFade.pause();
+      } finally {
+        map.loaded = loaded;
+      }
+    });
+    await page.goBack();
+    await dialog.waitFor({ state: "hidden", timeout: 4000 });
+    assert.equal(await page.evaluate(() => {
+      const state = window.arrivalFade.playState;
+      delete window.arrivalFade;
+      return state;
+    }), "idle");
+    assert.equal(await page.locator(".film-pin").count(), 0);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     // a map control can replace the address without dispatching a hashchange.
     await page.goForward();
     await belurPin.waitFor({ state: "attached" });
     await page.click('[data-watch="belur"]');
-    await page.evaluate(() => history.replaceState(history.state, "", "#map=7/13/75"));
-    await page.click("#cinema-skip");
-    await dialog.waitFor({ state: "hidden", timeout: 4500 });
-    await belurPin.waitFor({ state: "attached" });
+    for (const action of ["ended", "skip"]) {
+      await page.evaluate(() => history.replaceState(history.state, "", "#map=7/13/75"));
+      if (action === "ended") await playing.evaluate(endVideo);
+      else await page.click("#cinema-skip");
+      await dialog.waitFor({ state: "hidden", timeout: 4500 });
+      await belurPin.waitFor({ state: "attached" });
+      assert.ok(page.url().includes("cinema="));
+      if (action === "ended") await page.click('[data-watch="belur"]');
+    }
     await page.click("#cinema-undo");
     // back or a competing card during the wait for tiles must win over the film.
     for (const action of ["back", "card"]) {
@@ -595,6 +640,15 @@ test("the world programme loads only on demand and sends each film to its own no
     await query.waitFor();
     assert.equal(library().length, 1);
     const rows = new Map((await (await catalogue).json()).map(row => [row.key, row]));
+    // this temple shares a wall with the next one. rounding would select the wrong site.
+    const martial = rows.get("TW-44-98-58530");
+    assert.equal(martial.asset, "pacific-2239-b");
+    assert.deepEqual(martial.center, [120.20209, 22.99674]);
+    // the first photograph can show a previous address.
+    for (const [key, address] of [
+      ["TW-04-86-77871", "Jianjun Road"], ["TW-24-47-35305", "Dadun South Road"],
+      ["WS-64-23-05716", "Tiʻapapata"], ["US-27-27-97879", "Ford Road"]
+    ]) assert.ok(rows.get(key).lead.includes(address), key);
     // a rounded area can cover an entire neighbourhood.
     for (const { id, precision, center } of rows.values()) {
       if (precision === "place") assert.ok(center.some(x => x !== Number(x.toFixed(2))), id);
@@ -615,8 +669,8 @@ test("the world programme loads only on demand and sends each film to its own no
     for (const id of ["ER-67-92-82902", "PW-44-33-79380", "PS-25-48-26097"]) {
       assert.equal(rows.get(id).precision, "area");
     }
-    assert.ok(library()[0].url.endsWith("/index.json"));
-    assert.ok(Number((await page.innerText("#cinema-title small")).replace(/\D/g,"")) > 900);
+    assert.equal(new URL(library()[0].url).pathname, "/apps/global/cinema/library/20261221hd/index.json");
+    assert.equal(Number((await page.innerText("#cinema-title small")).replace(/\D/g,"")), 2752);
     assert.equal(await page.locator(".film").count(), 48);
     const pagers = page.locator(".film-pages");
     assert.equal(await pagers.count(), 2);
@@ -809,6 +863,19 @@ test("the world programme loads only on demand and sends each film to its own no
     assert.match(await page.innerText("#film-reader"), /H. W. Wilson/);
     await page.keyboard.press("Escape");
     await page.goto(SITE + "/apps/global/?edition#cinema=NZ-86-01-11429");
+    // both cathedrals share a site. the earlier film must win on back.
+    const mary = page.getByRole("heading", { name: "St Mary’s Cathedral", exact: true });
+    await mary.waitFor();
+    await page.evaluate(() => { location.hash = "cinema=NZ-86-01-11429~wellington-02"; });
+    await page.getByRole("heading", { name: /Sacred Heart/ }).waitFor();
+    await page.click('[data-watch="wellington-02"]');
+    await page.locator("#cinema video").evaluate(endVideo, true);
+    await page.goBack();
+    const duringBack = await page.evaluate(() => window.endedBeforeChange);
+    assert.equal(new URLSearchParams(duringBack.slice(1)).get("cinema"), "NZ-86-01-11429");
+    await mary.waitFor({ timeout: 4500 });
+    await page.locator("#cinema").waitFor({ state: "hidden" });
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("cinema"), "NZ-86-01-11429");
     await page.click('[data-watch="wellington-01"]');
     assert.ok((await page.locator("#cinema video").getAttribute("src")).endsWith("/wellington-01-b-small.mp4"));
     assert.deepEqual(record.liveAttempts, []);
