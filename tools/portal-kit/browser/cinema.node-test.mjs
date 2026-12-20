@@ -140,7 +140,7 @@ test("cinema waits for a selection and can return from the destination", async (
       await search.fill(term);
       assert.equal(await page.locator('[data-film="mexico"]').evaluate(el => el.closest(".film").dataset.placeId), "MX-21-26-91895");
     }
-    for (const term of ["Mexico City Mayor", "Mexico City Templo", "Mexico City 57092", "Mexico City Templo Mayor", "MX-01-58-5709 Mexico City"]) {
+    for (const term of ["the causeways", "festivals in the sacred precinct", "Mexico City Mayor", "Mexico City Templo", "Mexico City 57092", "Mexico City Templo Mayor", "MX-01-58-5709 Mexico City"]) {
       await search.fill(term);
       assert.equal(await page.locator('[data-film="mexico"]').evaluate(el => el.closest(".film").dataset.placeId), "MX-01-58-57092");
     }
@@ -156,6 +156,10 @@ test("cinema waits for a selection and can return from the destination", async (
     assert.match(page.url(), /cinema=MX-21-26-91895/);
     await page.click("#cinema-undo");
     await cinema.click();
+    for (const [number, film] of [["JM-56-94-62052", "pacific-357"], ["US-95-12-04868", "pacific-1005"]]) {
+      await search.fill(number);
+      assert.ok(await page.locator('[data-film="' + film + '"]').isVisible());
+    }
     await search.fill("Wellington");
     for (const id of ["city-04","wellington-01","wellington-02","wellington-03","wellington-04"]) {
       assert.ok(await page.locator('[data-film="' + id + '"]').isVisible());
@@ -583,6 +587,9 @@ test("the world programme loads only on demand and sends each film to its own no
     await reader.click();
     await page.locator("#film-reader ol").waitFor();
     assert.match(await page.innerText("#film-reader"), /Walter Mantell/);
+    assert.match(await page.innerText("#film-reader"), /Wellington City Council Archives, 00138-12060/);
+    assert.match(await page.innerText("#film-reader"), /No known copyright/);
+    assert.ok(await page.locator('#film-reader a[href="https://archivesonline.wcc.govt.nz/nodes/view/14089"]').count() > 0);
     await page.keyboard.press("Escape");
     await page.waitForSelector("#film-reader", {state:"hidden"});
     assert.equal(await query.inputValue(), "NZ-86-01-11429");

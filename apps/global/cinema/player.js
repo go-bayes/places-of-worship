@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220hb6";
+const programmePath = "./programme.js?v=20261220hb7";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb6";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hb7";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -11,7 +11,7 @@ const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
 // Fetch the film index only when someone opens Cinema or follows a film link.
 // Longer notes and attributions stay in small files, read on request.
-const library = new URL("./library/20261220hb6/", import.meta.url);
+const library = new URL("./library/20261220hb7/", import.meta.url);
 const recent = filmsRoot + "20261220-h/";
 const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
 const localOnly = policy && !policy.split(";").some(rule =>
@@ -1225,11 +1225,13 @@ function filterFilms() {
       const fragments = terms.filter(term => /\d/.test(term) && options.some(o => normal(o.key).includes(term)));
       const byId = fragments.length ? options.filter(o => fragments.every(term => normal(o.key).includes(term))) : [];
       // A shared synopsis can mention both sites. Prefer words from a single site's name.
-      const named = options.filter(o => terms.some(term => term.length > 1 && normal(o.name).includes(term)));
+      const named = options.filter(o => normal(o.name).split(" ").some(word =>
+        terms.some(term => term.length >= 3 && word.startsWith(term))));
       const byText = options.filter(o => terms.every(term => o.search.includes(term)));
       const match = options.find(o => terms.includes(normal(o.key))) ||
         (byId.length === 1 && byId[0]) ||
         options.find(o => value.includes(normal(o.name))) ||
+        (byText.length === 1 && byText[0]) ||
         (named.length === 1 && named[0]) || byText[0] || options[0];
       card.dataset.destination = match.target;
       card.dataset.placeId = match.key;
