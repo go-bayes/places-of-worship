@@ -180,7 +180,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261220ha2";
+  const player = "./player.js?v=20261220ha3";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -249,9 +249,21 @@ body.world-map #cinema-start {
 
 export function savedPlace() {
   const params = new URLSearchParams(location.hash.slice(1));
-  const key = params.get("cinema");
+  const key = params.get("cinema")?.split("~", 1)[0];
   // Later film locations live in the on-demand index. The player verifies membership.
   return !params.has("place") && key && /^[A-Z]{2}-\d{2}-\d{2}-\d{5}$/.test(key) ? key : null;
+}
+
+// A single value keeps the site and film together. Older maps must ignore
+// an unfamiliar film link rather than silently opening another history there.
+export function cinemaValue(key, film) {
+  return places[key]?.films.slice(1).includes(film) ? key + "~" + film : key;
+}
+export function savedFilm(key) {
+  if (!key || savedPlace() !== key) return null;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const value = params.get("cinema");
+  return value === key ? params.get("film") : value.slice(key.length + 1);
 }
 
 // Preserve the map's own encoding of filters and camera coordinates.
@@ -260,8 +272,7 @@ export function identify(key, film) {
     const [name] = new URLSearchParams(part).keys();
     return part && name !== "cinema" && name !== "film" && !(key && name === "place");
   });
-  if (key) parts.push("cinema=" + key);
-  if (key && film && places[key]?.films.slice(1).includes(film)) parts.push("film=" + film);
+  if (key) parts.push("cinema=" + cinemaValue(key, film));
   const hash = parts.length ? "#" + parts.join("&") : "";
   if (hash !== location.hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
 }
@@ -271,13 +282,12 @@ export function identify(key, film) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "20261220ha2";
+  button.dataset.placeLinks = "20261220ha3";
 
   function readLink() {
     const key = savedPlace();
-    const film = () => new URLSearchParams(location.hash.slice(1)).get("film");
-    const requested = film();
-    requestPlace(key, () => savedPlace() === key && film() === requested);
+    const requested = savedFilm(key);
+    requestPlace(key, () => savedPlace() === key && savedFilm(key) === requested);
   }
   window.addEventListener("hashchange", readLink);
 

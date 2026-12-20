@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220ha2";
+const programmePath = "./programme.js?v=20261220ha3";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261220ha2";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220ha3";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -17,9 +17,15 @@ const policy = document.querySelector('meta[http-equiv="Content-Security-Policy"
 const localOnly = policy && !policy.split(";").some(rule =>
   rule.trim().startsWith("media-src ") && rule.includes(filmsRoot));
 async function readPage(name) {
-  const response = await fetch(new URL(name, library));
-  if (!response.ok) throw new Error("Cinema catalogue unavailable");
-  return response.json();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetch(new URL(name, library), {signal: controller.signal});
+    if (!response.ok) throw new Error("Cinema catalogue unavailable");
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 // Let the two independent requests travel together. Handle a failed index
 // immediately, even if the other module has yet to return.
@@ -530,7 +536,7 @@ function removePin() {
   marker = null;
 }
 function placeUrl(key, id) {
-  return location.pathname + "#cinema=" + key + (places[key].films.slice(1).includes(id) ? "&film=" + id : "");
+  return location.pathname + "#cinema=" + cinemaValue(key, id);
 }
 function placeActions(id, container) {
   const {key, place, films} = byDestination.get(id);
@@ -607,16 +613,17 @@ export function explorePlace(key, current = () => true) {
     nextRoute = () => { if (current()) explorePlace(key, current); };
     return;
   }
-  const selectedFilm = new URLSearchParams(location.hash.slice(1)).get("film");
+  const selectedFilm = savedFilm(key);
   const place = Object.hasOwn(places, key) ? places[key] : null;
   // A saved link can distinguish two histories at the same site. Keep it intact
   // when a partial or older catalogue cannot resolve the requested film.
   if (!place || (selectedFilm !== null && !place.films.includes(selectedFilm))) {
-    if (unavailable || localOnly || selectedFilm !== null) {
-      clearCards();
-      if (dialog.open) dialog.close();
-      readHistory({history: "<p>We could not find this film. Check your connection and reload the map to try the same link again.</p>"}, "Film unavailable");
-    }
+    clearCards();
+    if (dialog.open) dialog.close();
+    const problem = unavailable || localOnly
+      ? "Check your connection and reload the map to try the same link again."
+      : "This link does not match a film in the programme. Open Cinema to search by name.";
+    readHistory({history: "<p>" + problem + "</p>"}, "Film unavailable");
     return;
   }
   return arrive(place.destination || selectedFilm || place.films[0], true);
@@ -919,6 +926,7 @@ function showPlace(id, place, name) {
   const history = area.querySelector(".film-history");
   if (id === "belur" || id === "al-noor" || id === "port-vila") history.textContent = "About the photographs";
   if (place.scenes) history.textContent = "History, sources and image credits";
+  if (id === "al-noor") history.textContent = "The drawing and the photographs";
   history.onclick = () => readHistory(place, name);
   const actions = document.createElement("div");
   history.after(actions);
@@ -969,12 +977,13 @@ function makeCard(choice) {
   explore.dataset.explore = id;
   explore.className = "explore";
   explore.textContent = places[place.key].precision === "area" ? "Explore area" : "Explore place";
-  explore.setAttribute("aria-label", explore.textContent + " · " + name);
+  const description = name + " · " + choice.querySelector(":scope > small").textContent;
+  explore.setAttribute("aria-label", explore.textContent + " · " + description);
   const read = element("button", "Read history");
   read.type = "button";
   read.className = "read-history";
   read.setAttribute("aria-haspopup", "dialog");
-  read.setAttribute("aria-label", "Read history and sources · " + name);
+  read.setAttribute("aria-label", "Read history and sources · " + description);
   read.onclick = () => {
     const target = card.dataset.destination || id;
     readHistory(destinations[target], byDestination.get(target).place);
@@ -1249,7 +1258,8 @@ if (legacy || older || cityLauncher || firstWorld) {
     const unhandled = item && (firstWorld ? additions.has(item.films[0]) :
       cityLauncher ? item.films[0].startsWith("world-") || additions.has(item.films[0]) :
       item.collection === "cities" || (legacy && item.collection === "world"));
-    if (unhandled) routeLink(key, () => savedPlace() === key);
+    const film = savedFilm(key);
+    if (unhandled || (key && (!item || film !== null))) routeLink(key, () => savedPlace() === key && savedFilm(key) === film);
     else clearTimeout(pending);
   };
   window.addEventListener("hashchange", read);
