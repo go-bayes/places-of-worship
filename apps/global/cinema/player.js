@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220hc";
+const programmePath = "./programme.js?v=20261220hc4";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hc";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261220hc4";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -811,6 +811,19 @@ function clearCards() {
   area.hidden = true;
   area.replaceChildren();
 }
+// browser history has already chosen a new map view. clear only cinema’s overlays.
+window.addEventListener("hashchange", event => {
+  if (!event.oldURL || savedPlace()) return;
+  const from = new URLSearchParams(new URL(event.oldURL).hash.slice(1));
+  if (!from.has("cinema")) return;
+  if (!dialog.open) reader.close();
+  removePin();
+  area.hidden = true;
+  area.replaceChildren();
+  previous = null;
+  restore.hidden = undo.hidden = true;
+  document.getElementById("cinema-arrived").textContent = "";
+});
 function returnToMap() {
   if (!previous || leaving) return;
   clearCards();

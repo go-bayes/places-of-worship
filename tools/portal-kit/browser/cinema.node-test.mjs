@@ -301,6 +301,23 @@ test("cinema waits for a selection and can return from the destination", async (
       assert.equal(await page.locator(".cinema-from-dot").count(), ref === "way/632074828" ? 1 : 0);
       await page.locator(".place-card-popup").evaluate(el => el.remove());
     }
+    // back after the notes have opened must also dismiss the completed arrival.
+    const start = page.url();
+    assert.ok(!start.includes("cinema="));
+    await page.evaluate(() => { location.hash = "cinema=IN-71-39-44297"; });
+    const belurPin = page.locator('.film-pin[data-place-id="IN-71-39-44297"]');
+    await belurPin.waitFor({ state: "attached" });
+    await page.locator("#film-area").waitFor();
+    await page.goBack();
+    await page.locator("#film-area").waitFor({ state: "hidden", timeout: 4000 });
+    assert.equal(await page.locator(".film-pin").count(), 0);
+    assert.equal(await page.locator("#film-nav").isVisible(), false);
+    assert.equal(await page.locator("#cinema-return").getAttribute("hidden"), "");
+    assert.ok(!new URLSearchParams(new URL(page.url()).hash.slice(1)).has("cinema"));
+    await page.goForward();
+    await belurPin.waitFor({ state: "attached" });
+    await page.locator("#film-area").waitFor();
+    await page.click("#cinema-undo");
     // Back or a competing card during the wait for tiles must win over the film.
     for (const action of ["back", "card"]) {
       await cinema.click();
@@ -502,11 +519,18 @@ test("the world programme loads only on demand and sends each film to its own no
     await query.waitFor();
     assert.equal(library().length, 1);
     const rows = new Map((await (await catalogue).json()).map(row => [row.key, row]));
+    // a rounded area can cover an entire neighbourhood.
+    for (const { id, precision, center } of rows.values()) {
+      if (precision === "place") assert.ok(center.some(x => x !== Number(x.toFixed(2))), id);
+    }
     // large temple groups can have separate sites kilometres apart.
     for (const [id, lon, lat] of [
       ["MN-10-52-28884", 106.9206, 47.92753],
       ["IN-04-22-47628", 85.44453, 25.00452],
-      ["CN-26-18-94896", 105.794066, 29.75437]
+      ["CN-26-18-94896", 105.794066, 29.75437],
+      ["IN-57-31-23302", 74.867414, 31.627224],
+      ["BR-93-42-93514", -48.504773, -1.456096],
+      ["UA-40-15-23663", 24.034657, 49.841457]
     ]) {
       const { center, precision } = rows.get(id);
       assert.equal(precision, "place");
