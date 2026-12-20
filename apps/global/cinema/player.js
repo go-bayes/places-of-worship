@@ -1,8 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261221hd3";
+const programmePath = "./programme.js?v=20261221hd4";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261221hd3";
+import { places, connectPlaces, identify, savedPlace, savedFilm, cinemaValue } from "./control.js?v=20261221hd4";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -502,8 +502,6 @@ const status = screen.querySelector('[role="status"]');
 const video = screen.querySelector("video");
 let selected = null;
 let playbackDestination;
-let playbackPlace;
-let playbackFilm;
 let leaving = null;
 function stop() {
   video.controls = true;
@@ -817,11 +815,7 @@ function clearCards() {
   dismissNotes();
   document.querySelector(".place-card-popup .maplibregl-popup-close-button")?.click();
 }
-// browser history has already chosen a new map view. clear only cinema’s overlays.
-window.addEventListener("hashchange", event => {
-  if (!event.oldURL || savedPlace()) return;
-  const from = new URLSearchParams(new URL(event.oldURL).hash.slice(1));
-  if (!from.has("cinema")) return;
+function cancelPlayback() {
   // detach pending map work before another film can open.
   leaving?.abort();
   leaving = null;
@@ -829,6 +823,18 @@ window.addEventListener("hashchange", event => {
   // clear the selection before close fires so a late video event cannot return to the film.
   if (selected) stop();
   if (dialog.open) dialog.close();
+}
+// back can precede the film's final event even when neither address names a film.
+// a camera update with replaceState does not dispatch popstate.
+window.addEventListener("popstate", () => {
+  if (selected) cancelPlayback();
+}, { capture: true });
+// browser history has already chosen a new map view. clear only cinema’s overlays.
+window.addEventListener("hashchange", event => {
+  if (!event.oldURL || savedPlace()) return;
+  const from = new URLSearchParams(new URL(event.oldURL).hash.slice(1));
+  if (!from.has("cinema")) return;
+  cancelPlayback();
   dismissNotes();
   previous = null;
   restore.hidden = undo.hidden = true;
@@ -1032,8 +1038,6 @@ function makeCard(choice) {
   explore.onclick = () => arrive(card.dataset.destination || id);
   choice.onclick = () => {
     selected = choice;
-    playbackPlace = savedPlace();
-    playbackFilm = savedFilm(playbackPlace);
     playbackDestination = card.dataset.destination || id;
     list.hidden = true;
     screen.hidden = false;
@@ -1121,7 +1125,7 @@ async function arrive(id, fromMap = false) {
 }
 // Index text once. Keep the results grid small on phones and on slow connections.
 const query = document.getElementById("cinema-query");
-const normal = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "");
+const normal = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’ʻ']/g, "");
 const words = value => value.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const aliases = {
   AE:["UAE"], CD:["DR Congo","DRC","Democratic Republic of the Congo"], CG:["Republic of the Congo"],
@@ -1304,16 +1308,6 @@ function finish() {
   if (selected) arrive(playbackDestination);
 }
 skip.onclick = finish;
-// back can deliver an ended event before hashchange. cancel playback on traversal,
-// including between histories at one address. map controls also use replaceState
-// to update the camera without navigating away from the film.
-window.addEventListener("popstate", () => {
-  if (!selected || leaving) return;
-  const key = savedPlace();
-  if (key === playbackPlace && savedFilm(key) === playbackFilm) return;
-  stop();
-  if (dialog.open) dialog.close();
-}, { capture: true });
 video.addEventListener("ended", () => { if (video.ended) finish(); });
 video.addEventListener("error", failed);
 video.addEventListener("playing", () => { status.textContent = ""; });

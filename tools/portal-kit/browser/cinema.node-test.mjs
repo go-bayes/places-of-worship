@@ -316,6 +316,21 @@ test("cinema waits for a selection and can return from the destination", async (
       assert.equal(await page.locator(".cinema-from-dot").count(), ref === "way/632074828" ? 1 : 0);
       await page.locator(".place-card-popup").evaluate(el => el.remove());
     }
+    // neither history entry has a cinema link. traversal must still beat a stale ending.
+    await page.evaluate(() => {
+      history.replaceState(history.state, "", "#map=7/13/75");
+      history.pushState(history.state, "", "#map=8/14/76");
+    });
+    await cinema.click();
+    await page.click('[data-film="belur"]');
+    await page.locator("#cinema video").evaluate(endVideo, true);
+    await page.goBack();
+    const earlierMap = await page.evaluate(() => window.endedBeforeChange);
+    assert.equal(new URLSearchParams(earlierMap.slice(1)).get("map"), "7/13/75");
+    assert.ok(!earlierMap.includes("cinema="));
+    await dialog.waitFor({ state: "hidden", timeout: 4000 });
+    assert.equal(await page.locator("#cinema video").getAttribute("src"), null);
+    assert.equal(await page.locator(".film-pin").count(), 0);
     // back after the notes have opened must also dismiss the completed arrival.
     const start = page.url();
     assert.ok(!start.includes("cinema="));
@@ -649,6 +664,11 @@ test("the world programme loads only on demand and sends each film to its own no
       ["TW-04-86-77871", "Jianjun Road"], ["TW-24-47-35305", "Dadun South Road"],
       ["WS-64-23-05716", "Tiʻapapata"], ["US-27-27-97879", "Ford Road"]
     ]) assert.ok(rows.get(key).lead.includes(address), key);
+    for (const key of ["TW-04-86-77871", "TW-24-47-35305"]) {
+      assert.doesNotMatch(rows.get(key).scenes[0][1], /this address/);
+    }
+    assert.match(rows.get("TW-12-02-27336").lead, /Kobe.*Taomi/);
+    assert.match(rows.get("DE-09-06-44878").lead, /1968.*2017/);
     // a rounded area can cover an entire neighbourhood.
     for (const { id, precision, center } of rows.values()) {
       if (precision === "place") assert.ok(center.some(x => x !== Number(x.toFixed(2))), id);
@@ -712,6 +732,14 @@ test("the world programme loads only on demand and sends each film to its own no
       const byCode = await allResults(prefix);
       assert.ok(byCode.length > 0);
       assert.deepEqual(await allResults(name), byCode);
+    }
+    // keep the glottal stop on screen and accept an ordinary keyboard spelling.
+    for (const [term, place] of [["Tiapapata","WS-64-23-05716"], ["Matuu","AS-17-81-03334"]]) {
+      const variants = term === "Tiapapata" ? ["Tiʻapapata","Ti'apapata","Ti’apapata"] : ["Matuʻu"];
+      const plain = await allResults(term);
+      assert.ok(plain.includes(place));
+      for (const alternative of variants) assert.deepEqual(await allResults(alternative), plain);
+      assert.ok(rows.get(place).label.includes(variants[0]));
     }
     const islands = await allResults("ST-");
     assert.ok(islands.length);
