@@ -1,9 +1,8 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261220ha";
+const programmePath = "./programme.js?v=20261220ha2";
 const retry = new URL(import.meta.url).searchParams.get("retry");
-const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261220ha";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261220ha2";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
@@ -22,11 +21,15 @@ async function readPage(name) {
   if (!response.ok) throw new Error("Cinema catalogue unavailable");
   return response.json();
 }
+// Let the two independent requests travel together. Handle a failed index
+// immediately, even if the other module has yet to return.
+const indexLoad = localOnly ? null : readPage("index.json").catch(() => null);
+const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
 const additions = new Map();
 let unavailable = false;
 if (!localOnly) {
   try {
-    const index = await readPage("index.json");
+    const index = await indexLoad;
     const ids = new Set();
     for (const item of index) {
       if (!/^(?:pacific|stories|wellington)-\d{2,4}$/.test(item.id) || ids.has(item.id) ||
@@ -114,7 +117,8 @@ style.textContent = `
 #film-reader { width:min(540px,92vw); max-height:90dvh; padding:20px; box-sizing:border-box; color:#1d2221; background:#fffefa; font:16px/1.5 var(--font); border:none; border-radius:12px; }
 #film-reader::backdrop { background:#0008; }
 #film-reader h2 { font:normal 24px/1.2 Georgia,serif; margin:0 68px 14px 0; }
-#film-reader button { float:right; min-height:44px; font:inherit; padding:0 12px; color:white; background:#121413; border:none; border-radius:8px; cursor:pointer; }
+#film-reader > button:first-child { float:right; }
+#film-reader button { min-height:44px; font:inherit; padding:0 12px; color:white; background:#121413; border:none; border-radius:8px; cursor:pointer; }
 #film-reader a { color:inherit; }
 #film-reader p { margin:12px 0; }
 
@@ -346,7 +350,7 @@ document.body.insertAdjacentHTML("beforeend", `
         <button type="button" data-film="al-noor">
           <img alt="" width="720" height="324" loading="lazy" src="${recent}al-noor-cover.jpg">
           <span>Masjid Al Noor <small>1:01</small></span>
-          <small>Christchurch · Beside the door</small>
+          <small>Christchurch · How a welcome becomes a lament</small>
         </button>
         <button type="button" data-film="linwood">
           <img alt="" width="720" height="324" loading="lazy" src="${recent}linwood-cover.jpg">
@@ -357,7 +361,7 @@ document.body.insertAdjacentHTML("beforeend", `
       <p id="cinema-filter" hidden>Your filters will still apply when the map opens.</p>
       <details>
         <summary>Film descriptions and credits</summary>
-        <p>Kohekohe Church, Masjid Al Noor and Linwood Islamic Centre, including their cover images, are shown by permission. Please contact the respective rights holders about reuse. The open licence below excludes these three films and covers.</p>
+        <p>The photographers gave permission for the photographs in Kohekohe Church, Masjid Al Noor and Linwood Islamic Centre and on their covers. Please contact the respective rights holders about reuse. The open licence below excludes these three films and covers.</p>
         <p>Belur, Port Vila and Knox Church films and cover frames © Places of Worship project, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
         <p><b>Belur.</b> Carved elephants line the wall of Chennakesava Temple in Karnataka, India. The view widens across the courtyard and rises through clouds. Lights appear on a globe.</p>
         <p><b>Port Vila.</b> The view descends across the Pacific to Efate, then down to the streets of Port Vila. Photographs of the Cathédrale du Sacré-Cœur show the exterior in February 2011 and the interior in July 2013.</p>
@@ -365,7 +369,7 @@ document.body.insertAdjacentHTML("beforeend", `
         <p>Belur photographs by <a href="https://commons.wikimedia.org/wiki/File:A_Close_up_of_decorative_moulding_frieze_on_outer_wall_of_mandapa,_Chennakeshava_Temple,_Belur,_Karnataka.jpg">Shashank Mehendale</a> and <a href="https://commons.wikimedia.org/wiki/File:Channakeshava_Temple,_Belur_2026.jpg">Basavaraj M</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Port Vila photographs by <a href="https://commons.wikimedia.org/wiki/File:Port-Vila_cath_Sacre_Coeur.JPG">Gérard Janot</a> and <a href="https://commons.wikimedia.org/wiki/File:PortVilaCathedral.jpg">Torbenbrinker</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). We cropped and colour graded the photographs from Wikimedia Commons.</p>
         <p><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/">NASA Blue Marble</a> with simulated lighting and animated clouds adapted from <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</p>
         <p><b>Kohekohe Church.</b> The plaque dates Presbyterian worship to 1886–1976. The former owner recalls local Christians gathering at Easter years later. Photographs from a separate gathering in February 2019 show a paper map and handwritten flags. The group lost access in 2021. The building later became a home. The closing view predates the sale. Photographs and footage from the former owner’s collection, used by permission.</p>
-        <p><b>Knox Church.</b> Three gables mark the building before the 2011 earthquake. The roof survived the collapse of the wall behind the organ. Photographs show the rebuilding, copper cladding and restored interior. Kohekohe Church and Knox Church have original instrumental scores. All five New Zealand films have no speech.</p>
+        <p><b>Knox Church.</b> Three gables mark the building before the 2011 earthquake. The roof survived the collapse of the wall behind the organ. Photographs show the rebuilding, copper cladding and restored interior. Kohekohe Church and Knox Church have original instrumental scores. Neither film has speech.</p>
         <p>Knox photographs from Wikimedia Commons, cropped, aligned, colour graded and sequenced. The cover uses Bernard Spragg’s September 2014 photograph (CC0). The project licence covers the adaptation. Each source retains its licence.</p>
         <ul>
           <li>Juan-Carlos Fernandez, <a href="https://commons.wikimedia.org/wiki/File:Dark_Night_-_Knox_Church_2008.jpg">June 2008</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></li>
@@ -375,7 +379,7 @@ document.body.insertAdjacentHTML("beforeend", `
           <li>Bernard Spragg, <a href="https://commons.wikimedia.org/wiki/File:Copper_coated._Knox_Church._Christchurch._(15285609332).jpg">September 2014</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></li>
           <li>GButtersnaps, <a href="https://commons.wikimedia.org/wiki/File:Knox_Church_Christchurch_02.jpg">organ</a> and <a href="https://commons.wikimedia.org/wiki/File:Knox_Church_Christchurch_01.jpg">window</a>, May 2026 · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
         </ul>
-        <p><b>Masjid Al Noor.</b> A gold dome appears through cloud. Beside the door are Ruby Jones’s drawing of two women embracing and her words, “This is your home and you should have been safe here.” Light falls through a patterned window. Men stand shoulder to shoulder in the prayer hall. In the next photograph most have prostrated themselves. Two are seated.</p>
+        <p><b>Masjid Al Noor.</b> A gold dome appears through cloud. At the door, Ruby Jones’s words “This is your home” welcome the reader. With “should have been safe here,” the welcome becomes a lament. In her drawing each woman holds the other. Who is comforting whom? Light falls through a patterned window. Men stand shoulder to shoulder in the prayer hall. In the next photograph most have prostrated themselves. Two are seated.</p>
         <p><b>Linwood Islamic Centre.</b> Cloud clears above the white walls of Linwood Islamic Centre. Red curtains frame a window. Daylight filters through a sheer curtain. A prayer rug lies on the patterned carpet. The view widens to show the hall. Two photographs show men standing and then prostrate in prayer. The hall came down in 2023.</p>
 
         <p>Photographs of both mosques © <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands Photography, Places of Faith</a>, used with permission. Words and illustration beside the door at Al Noor © <a href="https://www.rubyalicerose.com/about">Ruby Jones</a>. Both films use cropped photographs and synthesised sound.</p>
@@ -603,13 +607,19 @@ export function explorePlace(key, current = () => true) {
     nextRoute = () => { if (current()) explorePlace(key, current); };
     return;
   }
-  if (!Object.hasOwn(places,key)) {
-    if (unavailable) document.getElementById("cinema-arrived").textContent = "Reload the map online to find this film.";
+  const selectedFilm = new URLSearchParams(location.hash.slice(1)).get("film");
+  const place = Object.hasOwn(places, key) ? places[key] : null;
+  // A saved link can distinguish two histories at the same site. Keep it intact
+  // when a partial or older catalogue cannot resolve the requested film.
+  if (!place || (selectedFilm !== null && !place.films.includes(selectedFilm))) {
+    if (unavailable || localOnly || selectedFilm !== null) {
+      clearCards();
+      if (dialog.open) dialog.close();
+      readHistory({history: "<p>We could not find this film. Check your connection and reload the map to try the same link again.</p>"}, "Film unavailable");
+    }
     return;
   }
-  const {films} = places[key];
-  const selectedFilm = new URLSearchParams(location.hash.slice(1)).get("film");
-  return arrive(places[key].destination || (films.includes(selectedFilm) ? selectedFilm : films[0]), true);
+  return arrive(place.destination || selectedFilm || place.films[0], true);
 }
 // Only the map reference travels to the contribution page.
 function mapUrl(place) {
@@ -649,7 +659,8 @@ draft.querySelector('[type="button"]').onclick = async () => {
   const copy = draft.querySelector(".about").textContent + "\n" + entry.value;
   try {
     await navigator.clipboard.writeText(copy);
-    message.textContent = " Copied";
+    if (draft.open && copy === draft.querySelector(".about").textContent + "\n" + entry.value)
+      message.textContent = " Copied";
   } catch {
     if (!draft.open || copy !== draft.querySelector(".about").textContent + "\n" + entry.value) return;
     manual.hidden = false;
@@ -659,12 +670,15 @@ draft.querySelector('[type="button"]').onclick = async () => {
     message.textContent = " Select Copy on your device.";
   }
 };
-function evidence(place, name, exact) {
+function evidence(id, place, name, exact) {
   message.textContent = "";
   manual.hidden = true;
-  draft.querySelector(".about").textContent = name + " · " + place.key + " · Private draft";
-  entry.value = notes.get(place.key) || "";
-  entry.oninput = () => { manual.hidden = true; notes.set(place.key,entry.value); message.textContent = ""; };
+  const draftKey = place.key + "/" + id;
+  const film = places[place.key].films.length > 1 ? " · " + place.title : "";
+  draft.querySelector(".about").textContent = name + film + " · " + place.key + " · Private draft";
+  entry.value = notes.get(draftKey) || "";
+  manual.value = "";
+  entry.oninput = () => { manual.hidden = true; notes.set(draftKey,entry.value); message.textContent = ""; };
   const link = draft.querySelector("a");
   link.href = mapUrl(place);
   draft.querySelector(".route").textContent = exact
@@ -740,7 +754,7 @@ const destinations = {
       <p>The former owner recalls annual Easter services in later years. Photographs show a separate gathering in February 2019. The group lost access in 2021. The date of the last service remains unknown.</p>`
   },
   "al-noor": {
-    ...city, lead: "Sarah Rowlands photographed the entrance to Masjid Al Noor and, from the back of the hall, the men at prayer. The map shows Christchurch.",
+    ...city, lead: "At the door of Masjid Al Noor, Ruby Jones turns a welcome into a lament. Sarah Rowlands photographed the entrance and the men at prayer. The map shows Christchurch.",
     history: `<p>Beside the door, two women hold each other. <a href="https://www.rubyalicerose.com/about">Ruby Jones</a> drew them after the attacks on the two Christchurch mosques on 15 March 2019.</p><p>The opening words, “This is your home,” read as a welcome at the door of a mosque. With “should have been safe here,” the picture becomes a lament. Both women have their arms around the other. Which one is offering comfort?</p><p>In <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands’ photographs</a> the men face away from the camera. At the next cut, most have lowered their foreheads to the carpet. Two pray from chairs.</p><p>Photographs © Sarah Rowlands Photography, Places of Faith. Words and illustration beside the door © Ruby Jones. The film uses these photographs with permission. The soundtrack is synthesised.</p>`
   },
   "linwood": {
@@ -830,6 +844,7 @@ function reference(name, url) {
   return a;
 }
 async function libraryNotes(place, box) {
+  box.setAttribute("aria-busy", "true");
   box.textContent = "Loading history and sources…";
   try {
     const data = (await creditsFor(place.page))[place.id];
@@ -858,14 +873,20 @@ async function libraryNotes(place, box) {
   } catch {
     const retry = element("button", "Try again");
     retry.type = "button";
-    retry.onclick = () => libraryNotes(place, box);
+    retry.onclick = () => {
+      reader.querySelector("button").focus();
+      libraryNotes(place, box);
+    };
     box.replaceChildren(element("p", "Could not load the sources. Check your connection."), retry);
+  } finally {
+    box.setAttribute("aria-busy", "false");
   }
 }
 function readHistory(place, name) {
   reader.innerHTML = '<button type="button">Close</button><h2 id="film-reader-title"></h2>' + (place.history || "");
   if (place.scenes) {
     const box = element("div");
+    box.setAttribute("aria-live", "polite");
     reader.append(box);
     libraryNotes(place, box);
   }
@@ -916,7 +937,7 @@ function showPlace(id, place, name) {
     area.hidden = true;
     map.getCanvas().focus();
   };
-  area.lastElementChild.onclick = () => evidence(place, name, Boolean(place.way));
+  area.lastElementChild.onclick = () => evidence(id, place, name, Boolean(place.way));
   area.hidden = false;
   area.scrollTop = 0;
   title.focus({preventScroll:true});

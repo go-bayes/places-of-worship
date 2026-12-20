@@ -180,7 +180,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261220ha";
+  const player = "./player.js?v=20261220ha2";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -271,12 +271,13 @@ export function identify(key, film) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "20261220ha";
+  button.dataset.placeLinks = "20261220ha2";
 
   function readLink() {
     const key = savedPlace();
-    const hash = location.hash;
-    requestPlace(key, () => savedPlace() === key && location.hash === hash);
+    const film = () => new URLSearchParams(location.hash.slice(1)).get("film");
+    const requested = film();
+    requestPlace(key, () => savedPlace() === key && film() === requested);
   }
   window.addEventListener("hashchange", readLink);
 

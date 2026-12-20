@@ -413,6 +413,15 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.locator("#film-area").waitFor();
     assert.equal(await page.locator("#cinema-start").count(), 1);
     assert.equal(await page.locator(".film-pin").getAttribute("data-place-id"), key);
+    // A December launcher cannot recognise the new IDs until the visitor opens Cinema.
+    await page.goto(SITE + "/apps/global/?world#cinema=US-49-56-59528");
+    await page.evaluate(async () => {
+      document.getElementById("cinema-start").dataset.placeLinks = "20261218ga";
+      const player = await import("./cinema/player.js?v=20261218ga");
+      player.openCinema();
+    });
+    await page.locator('.film-pin[data-place-id="US-49-56-59528"]').waitFor({state:"attached"});
+    assert.equal(await dialog.isVisible(), false);
     // The previous launcher already claimed the old links.
     await page.addInitScript(() => {
       window.addEventListener("DOMContentLoaded", () => {
@@ -444,9 +453,12 @@ test("the world programme loads only on demand and sends each film to its own no
     });
     const page = await context.newPage();
     let retry = true;
+    let failCatalogue = false;
     await page.route(/^https?:/, route => {
       const url = new URL(route.request().url());
       if (url.origin !== new URL(SITE).origin || url.pathname.endsWith(".mp4")) return route.abort();
+      if (failCatalogue && url.pathname.endsWith("/index.json") && url.pathname.includes("/cinema/library/"))
+        return route.fulfill({status:503, body:"Unavailable"});
       if (retry && /\/library\/[^/]+\/credits-\d+\.json$/.test(url.pathname)) {
         retry = false;
         return route.fulfill({status:503, body:"Unavailable"});
@@ -491,6 +503,8 @@ test("the world programme loads only on demand and sends each film to its own no
     await page.getByRole("button", {name:"Try again", exact:true}).click();
     await page.locator("#film-reader ol").waitFor();
     assert.equal(await page.locator("#film-reader ol li").count(), 4);
+    assert.equal(await page.locator('#film-reader [aria-live="polite"]').getAttribute("aria-busy"), "false");
+    assert.ok(await page.locator("#film-reader > button").evaluate(b => document.activeElement === b));
     assert.match(await page.innerText("#film-reader"), /neighbourhood/);
     assert.ok(await page.locator("#film-reader a").evaluateAll(links => links.every(a =>
       a.href.startsWith("https://") && a.rel.includes("noopener"))));
@@ -513,14 +527,40 @@ test("the world programme loads only on demand and sends each film to its own no
     await page.locator("#film-area").waitFor();
     assert.match(await page.innerText("#film-area-title"), /Sacred Heart/);
     assert.equal(await page.locator("[data-watch]").count(), 2);
+    // Two churches occupied the same site. A private draft belongs to just one history.
+    const input = page.locator("#film-evidence textarea:not([readonly])");
+    const editNote = async (name, prior, note) => {
+      await page.click("#film-area > button:last-child");
+      assert.match(await page.innerText("#film-evidence .about"), name);
+      assert.equal(await input.inputValue(), prior);
+      await input.fill(note);
+      await page.keyboard.press("Escape");
+      await page.locator("#film-evidence").waitFor({state:"hidden"});
+    };
+    await editNote(/Sacred Heart/, "", "1901");
     await page.click(".film-actions .film-history");
+    await editNote(/St Mary/, "", "1851");
+    await page.click(".film-actions .film-history");
+    await editNote(/Sacred Heart/, "1901", "1901");
+    await page.click(".film-actions .film-history");
+    await editNote(/St Mary/, "1851", "1851");
     await page.getByRole("heading",{name:"St Mary’s Cathedral",exact:true}).waitFor();
     await page.click("#film-area > .film-history");
     await page.locator("#film-reader ol").waitFor();
     assert.match(await page.innerText("#film-reader"), /Walter Mantell/);
     assert.ok(!page.url().includes("&film="));
     await page.keyboard.press("Escape");
-    await page.goto(SITE + "/apps/global/?shared#cinema=NZ-33-64-58611&film=wellington-03");
+    failCatalogue = true;
+    for (const link of ["NZ-86-01-11429&film=wellington-02", "NZ-33-64-58611&film=wellington-03"]) {
+      await page.goto(SITE + "/apps/global/?shared=" + link.slice(0,5) + "#cinema=" + link);
+      await page.getByRole("heading", {name:"Film unavailable"}).waitFor();
+      assert.match(await page.innerText("#film-reader"), /reload the map/);
+      assert.equal(new URL(page.url()).hash, "#cinema=" + link);
+      assert.equal(await page.isVisible("#film-area"), false);
+      assert.deepEqual(films(), []);
+    }
+    failCatalogue = false;
+    await page.reload();
     await page.locator("#film-area").waitFor();
     await page.click("#film-area > .film-history");
     await page.locator("#film-reader ol").waitFor();

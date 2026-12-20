@@ -5,7 +5,7 @@
 ### 2026-12-20
 
 - Cinema now has 1,005 films. Search by town, country, story or Cinema ID. Each film has a direct link to its history and sources.
-- In Chicago, neighbours joined students for daily services at Thorndike Hilton Chapel. In Wellington, four films trace the fortunes of the city’s cathedrals. The new programme also visits China, Russia and the Pacific islands.
+- In Chicago, neighbours could join students for daily services at Thorndike Hilton Chapel. In Wellington, four films trace the fortunes of the city’s cathedrals. The new programme also visits China, Russia and the Pacific islands.
 - Sarah Rowlands photographed men at prayer at Masjid Al Noor and Linwood in Christchurch. At Al Noor, the film opens on the dome and takes you to the drawing beside the door.
 
 ### 2026-12-18
