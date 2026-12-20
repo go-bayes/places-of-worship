@@ -30,6 +30,6 @@ d0f998e4c18dcf126afaf2692980d64093ba524e docs/archive/reviews/2026-09-04/img/nz-
 938c6938d65b2dcfaed01901ba30bfb0ec12d5ba docs/archive/reviews/2026-09-04/img/portal-add-place-options.jpg
 1286ad6517bd353f95e9947fb6e2ee31c095fa08 docs/archive/reviews/2026-09-04/img/portal-periods.jpg
 9123501ad98fd76f2c62df5265c4309e4f48efb2 apps/global/cinema/belur-cover.jpg
-de229b96b4d023abad77e7a03e4961e531f2f526 apps/global/cinema/port-vila-cover.jpg
+5949782883f2f941d7388182cd82c3caedbcd12f apps/global/cinema/port-vila-cover.jpg
 79b3b1acafc7d9e02315163db742921610b87bca apps/global/cinema/belur.mp4
-8dd2700d62edc668498c8d175af51d862f86c936 apps/global/cinema/port-vila.mp4
+f4041057fb6914715362243cdc362938947292db apps/global/cinema/port-vila.mp4

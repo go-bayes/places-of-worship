@@ -180,7 +180,7 @@ body.world-map #cinema-start {
   let superseded = false;
   let cinema;
   let attempt = 0;
-  const player = "./player.js?v=20261218ga";
+  const player = "./player.js?v=20261220ha";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -250,16 +250,18 @@ body.world-map #cinema-start {
 export function savedPlace() {
   const params = new URLSearchParams(location.hash.slice(1));
   const key = params.get("cinema");
-  return !params.has("place") && key && Object.hasOwn(places, key) ? key : null;
+  // Later film locations live in the on-demand index. The player verifies membership.
+  return !params.has("place") && key && /^[A-Z]{2}-\d{2}-\d{2}-\d{5}$/.test(key) ? key : null;
 }
 
 // Preserve the map's own encoding of filters and camera coordinates.
-export function identify(key) {
+export function identify(key, film) {
   const parts = location.hash.slice(1).split("&").filter(part => {
     const [name] = new URLSearchParams(part).keys();
-    return part && name !== "cinema" && !(key && name === "place");
+    return part && name !== "cinema" && name !== "film" && !(key && name === "place");
   });
   if (key) parts.push("cinema=" + key);
+  if (key && film && places[key]?.films.slice(1).includes(film)) parts.push("film=" + film);
   const hash = parts.length ? "#" + parts.join("&") : "";
   if (hash !== location.hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
 }
@@ -269,15 +271,18 @@ export function identify(key) {
 export function connectPlaces(requestPlace) {
   const button = document.getElementById("cinema-start");
   if (!button || button.dataset.placeLinks) return;
-  button.dataset.placeLinks = "20261218ga";
+  button.dataset.placeLinks = "20261220ha";
 
   function readLink() {
     const key = savedPlace();
-    requestPlace(key, () => savedPlace() === key);
+    const hash = location.hash;
+    requestPlace(key, () => savedPlace() === key && location.hash === hash);
   }
   window.addEventListener("hashchange", readLink);
 
   // Match the exact typed feature on the map card, never a name or nearest dot.
+  const features = new Map(Object.entries(places).filter(([,p]) => p.way)
+    .map(([key,p]) => ["way/" + p.way, key]));
   function connectCard(card) {
     if (!card.matches?.(".place-card-popup")) return;
     const notes = document.getElementById("film-area");
@@ -285,7 +290,7 @@ export function connectPlaces(requestPlace) {
     requestPlace(null);
     identify(null);
     const ref = card.querySelector("[data-share-place]")?.dataset.sharePlace;
-    const key = Object.keys(places).find(k => places[k].way && ref === "way/" + places[k].way);
+    const key = features.get(ref);
     if (!key || card.querySelector(".cinema-from-dot")) return;
     const link = document.createElement("button");
     link.type = "button";

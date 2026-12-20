@@ -33,9 +33,9 @@ test("cinema waits for a selection and can return from the destination", async (
     const dialog = page.locator("#cinema");
     await dialog.waitFor();
     const before = await camera();
-    assert.equal(await page.locator("[data-film]").count(), 102);
+    assert.equal(await page.locator("[data-film]").count(), 48);
     const order = await page.locator("[data-film]").evaluateAll(els => els.map(el => el.dataset.film));
-    assert.equal(new Set(order).size, 102);
+    assert.equal(new Set(order).size, 48);
     assert.deepEqual(order.slice(0, 7), ["world-01", "city-04", "al-noor", "kohekohe", "port-vila", "world-25", "world-02"]);
     assert.equal(await page.locator("#cinema-screen").isVisible(), false);
     await page.click("#cinema-credits");
@@ -128,6 +128,7 @@ test("cinema waits for a selection and can return from the destination", async (
     const search = page.locator("#cinema-query");
     await search.fill("Ronchamp");
     assert.equal(await page.locator(".film:visible").getAttribute("data-place-id"), "FR-94-28-30341");
+    await search.fill("");
     assert.match(await page.locator('[data-film="world-01"] img').getAttribute("src"), /20261218-e\/world-01-cover\.jpg$/);
     assert.match(await page.locator('[data-film="world-25"] img').getAttribute("src"), /20261218-g\/world-25-cover\.jpg$/);
     assert.match(await page.locator('[data-film="world-02"] img').getAttribute("src"), /20261218-d\/world-02-cover\.jpg$/);
@@ -144,7 +145,9 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.click("#cinema-undo");
     await cinema.click();
     await search.fill("Wellington");
-    assert.equal(await page.locator(".film:visible").count(), 1);
+    for (const id of ["city-04","wellington-01","wellington-02","wellington-03","wellington-04"]) {
+      assert.ok(await page.locator('[data-film="' + id + '"]').isVisible());
+    }
     await search.fill("Paraparaumu");
     assert.equal(await page.locator(".film:visible").count(), 1);
     await page.click('[data-explore="city-04"]');
@@ -237,6 +240,7 @@ test("cinema waits for a selection and can return from the destination", async (
       ["salvador", "BR-66-76-47161", "area"]
     ]) {
       await cinema.click();
+      await search.fill(key);
       await page.click('[data-explore="' + film + '"]');
       await page.waitForSelector('.film-pin.' + precision + '[data-place-id="' + key + '"]');
       assert.equal(await page.locator(".film-record").count(), 0);
@@ -248,6 +252,7 @@ test("cinema waits for a selection and can return from the destination", async (
     }
     assert.equal(videos(), beforeExplore);
     await cinema.click();
+    await search.fill("");
     await page.click('[data-explore="mexico"]');
     await page.click(".film-actions .film-history");
     const cathedral = '.film-pin[data-place-id="MX-21-26-91895"]';
@@ -323,7 +328,7 @@ test("cinema waits for a selection and can return from the destination", async (
     await page.reload();
     await cinema.click();
     await dialog.waitFor();
-    assert.equal(await page.locator("[data-film]").count(), 102);
+    assert.equal(await page.locator("[data-film]").count(), 48);
     // Navigating away during a delayed import must cancel the pending destination.
     const key = [...ids][0];
     for (const action of ["card", "replace", "hash"]) {
@@ -372,6 +377,7 @@ test("cinema waits for a selection and can return from the destination", async (
       const response = await route.fetch();
       const source = await response.text();
       const previous = source.split("\n").filter(line => !line.includes('"films": ["world-')).join("\n")
+        .replace(/return !params\.has\("place"\) && key && .+/, 'return !params.has("place") && key && Object.hasOwn(places, key) ? key : null;')
         .replace(/player\.js\?v=\w+/, "player.js?v=20261217cc")
         .replace(/button\.dataset\.placeLinks = "\w+"/, 'button.dataset.placeLinks = "20261217cc"');
       assert.ok(!previous.includes("FR-94-28-30341"));
@@ -422,6 +428,118 @@ test("cinema waits for a selection and can return from the destination", async (
       player.openCinema();
     });
     await page.waitForSelector(cathedral);
+    assert.deepEqual(record.liveAttempts, []);
+    assert.deepEqual(record.errors.filter(e => e.kind === "page"), []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the world programme loads only on demand and sends each film to its own notes", async () => {
+  assertLocalBackend(SITE);
+  const browser = await launch();
+  try {
+    const { context, record } = await guardedContext(browser, {
+      ...PHONE, serviceWorkers: "block", reducedMotion: "reduce"
+    });
+    const page = await context.newPage();
+    let retry = true;
+    await page.route(/^https?:/, route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== new URL(SITE).origin || url.pathname.endsWith(".mp4")) return route.abort();
+      if (retry && /\/library\/[^/]+\/credits-\d+\.json$/.test(url.pathname)) {
+        retry = false;
+        return route.fulfill({status:503, body:"Unavailable"});
+      }
+      return route.continue();
+    });
+    const films = () => record.requests.filter(r => r.url.endsWith(".mp4"));
+    const library = () => record.requests.filter(r => r.url.includes("/cinema/library/"));
+    const open = page.locator("#cinema-start");
+    const query = page.locator("#cinema-query");
+    await page.goto(SITE + "/apps/global/");
+    await open.waitFor();
+    assert.deepEqual(library(), []);
+    await open.click();
+    await query.waitFor();
+    assert.equal(library().length, 1);
+    assert.ok(library()[0].url.endsWith("/index.json"));
+    assert.ok(Number((await page.innerText("#cinema-title small")).replace(/\D/g,"")) > 900);
+    assert.equal(await page.locator(".film").count(), 48);
+    const pagers = page.locator(".film-pages");
+    assert.equal(await pagers.count(), 2);
+    await query.focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Next");
+    await page.keyboard.press("Enter");
+    for (const pager of await pagers.all()) assert.match(await pager.innerText(), /49–96/);
+    await pagers.last().getByText("Previous").click();
+    assert.match(await pagers.first().innerText(), /1–48/);
+    assert.equal(await page.locator(".film").count(), 48);
+    for (const [term, country] of [["China","CN"],["中国","CN"],["RU-","RU"],["Россия","RU"]]) {
+      await query.fill(term);
+      const keys = await page.locator(".film").evaluateAll(rows => rows.map(r => r.dataset.placeId));
+      assert.ok(keys.length > 10 && keys.every(k => k.startsWith(country + "-")));
+    }
+    await query.fill("Thorndike");
+    await page.click('[data-explore="pacific-95"]');
+    await page.locator('.film-pin.area[data-place-id="US-49-56-59528"]').waitFor({state:"attached"});
+    assert.match(await page.innerText("#film-area"), /Area only/);
+    assert.equal(await page.locator(".film-record").count(), 0);
+    assert.equal(library().length, 1);
+    await page.click("#film-area > .film-history");
+    await page.getByRole("button", {name:"Try again", exact:true}).click();
+    await page.locator("#film-reader ol").waitFor();
+    assert.equal(await page.locator("#film-reader ol li").count(), 4);
+    assert.match(await page.innerText("#film-reader"), /neighbourhood/);
+    assert.ok(await page.locator("#film-reader a").evaluateAll(links => links.every(a =>
+      a.href.startsWith("https://") && a.rel.includes("noopener"))));
+    await page.keyboard.press("Escape");
+    await page.click("#cinema-undo");
+    await open.click();
+    await query.fill("NZ-86-01-11429");
+    assert.equal(await page.locator(".film").count(), 2);
+    const reader = page.locator('.film:has([data-film="wellington-01"]) .read-history');
+    await reader.click();
+    await page.locator("#film-reader ol").waitFor();
+    assert.match(await page.innerText("#film-reader"), /Walter Mantell/);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#film-reader", {state:"hidden"});
+    assert.equal(await query.inputValue(), "NZ-86-01-11429");
+    assert.equal(films().length, 0);
+    await page.click('[data-explore="wellington-02"]');
+    assert.match(page.url(), /cinema=NZ-86-01-11429&film=wellington-02/);
+    await page.reload();
+    await page.locator("#film-area").waitFor();
+    assert.match(await page.innerText("#film-area-title"), /Sacred Heart/);
+    assert.equal(await page.locator("[data-watch]").count(), 2);
+    await page.click(".film-actions .film-history");
+    await page.getByRole("heading",{name:"St Mary’s Cathedral",exact:true}).waitFor();
+    await page.click("#film-area > .film-history");
+    await page.locator("#film-reader ol").waitFor();
+    assert.match(await page.innerText("#film-reader"), /Walter Mantell/);
+    assert.ok(!page.url().includes("&film="));
+    await page.keyboard.press("Escape");
+    await page.goto(SITE + "/apps/global/?shared#cinema=NZ-33-64-58611&film=wellington-03");
+    await page.locator("#film-area").waitFor();
+    await page.click("#film-area > .film-history");
+    await page.locator("#film-reader ol").waitFor();
+    assert.match(await page.innerText("#film-reader"), /Levin/);
+    await page.keyboard.press("Escape");
+    await page.goto(SITE + "/apps/global/?new#cinema=RU-05-64-43038");
+    await page.locator('[data-watch="stories-28"]').waitFor();
+    assert.deepEqual(films(), []);
+    await page.click('[data-watch="stories-28"]');
+    assert.match(await page.locator("#cinema video").getAttribute("src"), /stories-28-b-small\.mp4$/);
+    await page.click("#cinema-back");
+    await query.fill("Christchurch");
+    for (const id of ["al-noor","linwood"]) {
+      const button = page.locator('[data-film="' + id + '"]');
+      assert.ok((await button.locator("img").getAttribute("src")).endsWith("20261220-h/" + id + "-cover.jpg"));
+      await button.click();
+      assert.ok((await page.locator("#cinema video").getAttribute("src")).endsWith("20261220-h/" + id + "-small.mp4"));
+      await page.click("#cinema-back");
+    }
     assert.deepEqual(record.liveAttempts, []);
     assert.deepEqual(record.errors.filter(e => e.kind === "page"), []);
   } finally {

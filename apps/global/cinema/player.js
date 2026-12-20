@@ -1,20 +1,67 @@
 // Keep the catalogue and image credits off the initial map load.
 // Retry the dependency too. Browsers cache unsuccessful module loads by URL.
-const programmePath = "./programme.js?v=20261218ga";
+const programmePath = "./programme.js?v=20261220ha";
 const retry = new URL(import.meta.url).searchParams.get("retry");
 const { programme } = await import(retry ? programmePath + "&retry=" + encodeURIComponent(retry) : programmePath);
-import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261218ga";
+import { places, connectPlaces, identify, savedPlace } from "./control.js?v=20261220ha";
 const map = window.map;
 const filmsNZ = "https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev/cinema/20261216-a/";
 const filmsWorld = new URL("../20261216-b/", filmsNZ).href;
 const filmsCities = new URL("../20261217-c/", filmsNZ).href;
 const filmsContinents = new URL("../20261218-d/", filmsNZ).href;
 const filmsRoot = new URL("../", filmsNZ).href;
+// Fetch the film index only when someone opens Cinema or follows a film link.
+// Longer notes and attributions stay in small files, read on request.
+const library = new URL("./library/20261220ha/", import.meta.url);
+const recent = filmsRoot + "20261220-h/";
+const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
+const localOnly = policy && !policy.split(";").some(rule =>
+  rule.trim().startsWith("media-src ") && rule.includes(filmsRoot));
+async function readPage(name) {
+  const response = await fetch(new URL(name, library));
+  if (!response.ok) throw new Error("Cinema catalogue unavailable");
+  return response.json();
+}
+const additions = new Map();
+let unavailable = false;
+if (!localOnly) {
+  try {
+    const index = await readPage("index.json");
+    const ids = new Set();
+    for (const item of index) {
+      if (!/^(?:pacific|stories|wellington)-\d{2,4}$/.test(item.id) || ids.has(item.id) ||
+          !/^[A-Z]{2}-\d{2}-\d{2}-\d{5}$/.test(item.key) ||
+          (item.asset && item.asset !== item.id + "-b") ||
+          !Number.isSafeInteger(item.page) || item.page < 0 ||
+          !Array.isArray(item.scenes) || item.scenes.length !== 4 ||
+          !Array.isArray(item.center) || item.center.length !== 2 || !item.center.every(Number.isFinite) ||
+          !["place","area"].includes(item.precision)) throw new Error("Invalid film");
+      ids.add(item.id);
+    }
+    for (const item of index) {
+      const { key, id, place, precision, scenes } = item;
+      places[key] ??= {place, precision, films: [], collection: "cities"};
+      if (!places[key].films.includes(id)) places[key].films.push(id);
+      additions.set(id, {...item, lead: item.lead || scenes[0][1], zoom: precision === "area" ? 12 : 16});
+    }
+  } catch {
+    unavailable = true;
+  }
+}
+function titleFor(id, place) {
+  return additions.get(id)?.place || place.place;
+}
+function assetFor(id) {
+  return additions.get(id)?.asset || id;
+}
 const revisedFilms = new Map([
+  ["al-noor", recent],
+  ["linwood", recent],
   ["world-01", filmsRoot + "20261218-e/"],
   ["world-25", filmsRoot + "20261218-g/"]
 ]);
 function programmeFolder(id) {
+  if (additions.has(id)) return recent;
   if (revisedFilms.has(id)) return revisedFilms.get(id);
   return id.startsWith("world-") ? filmsContinents : filmsCities;
 }
@@ -26,20 +73,27 @@ style.textContent = `
   color: #f6f3eb; background: #070808; border: 0;
   overscroll-behavior: contain; font: 16px/1.5 var(--font);
 }
-#cinema .film { display:flex; flex-direction:column; min-width:0; }
+#cinema .film { position:relative; display:flex; flex-direction:column; min-width:0; }
 #cinema .film > button[data-film] { width:100%; flex:1; display:flex; flex-direction:column; }
 #cinema .film span { width:100%; }
 #cinema .film .watch, #cinema .film .explore {
   display:flex; align-items:center; justify-content:center; width:49%; min-height:44px;
   font:600 14px var(--font); border-radius:6px; box-sizing:border-box;
 }
-#cinema .film .watch { margin: auto 0 0; background:#f5f2e9; color:#151616; gap:8px; }
+#cinema .film .watch { margin: 0; background:#f5f2e9; color:#151616; gap:8px; }
 #cinema .watch::before { content:""; border-block:5px solid transparent; border-left:8px solid currentColor; }
-#cinema .film button > small { padding-bottom:14px; }
+#cinema .film button > small { padding-bottom:0; }
 #cinema .film .explore { margin:-44px 0 0 auto; border:1px solid #86744f; color:#ffdb92; position:relative; }
+@media (hover: hover) {
 #cinema .film .explore:hover { background:#312a1c; }
 #cinema .film button[data-film]:hover .watch { background:#ffda92; }
-#cinema .film button[data-film]:focus-visible { outline-offset:4px; }
+}
+#cinema .film button[data-film]:focus-visible { outline:none; }
+#cinema .film button[data-film]:focus-visible .watch { outline:2px solid white; outline-offset:2px; }
+#cinema .film .read-history {
+  position:absolute; right:0; bottom:44px; min-height:44px; padding:0; font:13px var(--font);
+  color:#ffdb92; text-decoration:underline; text-underline-offset:3px;
+}
 #cinema .film button[data-film]:hover { text-decoration:none; }
 #cinema .film button[data-film] > span:first-of-type { font-size:clamp(21px,2vw,28px); }
 #film-area {
@@ -146,7 +200,7 @@ body.world-map .film-actions a { display:inline-flex; align-items:center; min-he
   font:600 14px var(--font); min-height:44px; padding:0 11px; background:#ffdb92; color:#101111;
   border:none; border-radius:6px; cursor:pointer;
 }
-#cinema .film button .film-id { color:#b1b5b4; font:13px/1.45 var(--font); margin:-9px 0 12px; padding:0; }
+#cinema .film button .film-id { color:#b1b5b4; font:13px/1.45 var(--font); margin:auto 0 0; display:flex; align-items:center; min-height:44px; box-sizing:border-box; padding:0 94px 0 0; }
 @media(max-width:700px) {
   body.world-map .film-actions a { font-size:12px; }
   #film-area .film-actions button[data-watch] { padding:0 7px; font-size:13px; }
@@ -163,7 +217,17 @@ body.world-map .film-actions a { display:inline-flex; align-items:center; min-he
 #cinema header { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 #cinema-list { width: min(92%, 1170px); padding: max(22px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom)); }
 #cinema h2 { font: 400 clamp(32px, 4.2vw, 62px)/1.1 Georgia, serif; margin: 0; }
-#cinema .catalogue-search { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:16px; }
+#cinema .film-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-top:16px; }
+#cinema .film-pages:not([hidden]) { display:flex; gap:10px; align-items:center; justify-content:center; }
+#cinema .films + .film-pages { padding-bottom:18px; }
+@media (max-width:580px) {
+  #cinema .film-tools .film-pages { width:100%; justify-content:space-between; }
+  #cinema .film-pages button { padding:0 9px; }
+}
+#cinema .film-pages button { color:#ffdb92; border:1px solid #86744f; border-radius:8px; }
+#cinema .film-pages button:disabled { opacity:0.45; cursor:default; }
+#cinema .film-pages span { font-size:14px; text-align:center; font-variant-numeric:tabular-nums; }
+#cinema .catalogue-search { display:flex; gap:12px; align-items:center; flex-wrap:wrap; width:min(100%, 38em); }
 #cinema .catalogue-search input { font:inherit; color:inherit; background:#161919; border:1px solid #777; border-radius:6px; padding:10px 12px; min-height:44px; width:min(100%,30em); }
 #cinema .catalogue-search input::placeholder { color:#c4c6c4; }
 #cinema .catalogue-search output { color:#ffdb92; }
@@ -224,13 +288,13 @@ document.body.insertAdjacentHTML("beforeend", `
   <dialog id="cinema" aria-labelledby="cinema-title">
     <section id="cinema-list">
       <header>
-        <h2 id="cinema-title">Cinema <small>102 films</small></h2>
+        <h2 id="cinema-title">Cinema <small>Films</small></h2>
         <button type="button" id="cinema-credits" aria-label="Film descriptions and credits">Credits</button>
         <button type="button" data-close autofocus>Close</button>
       </header>
       <button type="button" id="cinema-return" hidden>Return to previous map view</button>
       <div class="catalogue-search" role="search">
-        <input id="cinema-query" type="search" aria-label="Search films" placeholder="City, place, story or ID">
+        <input id="cinema-query" type="search" aria-label="Search films" placeholder="Country, city, place, story or ID">
         <output for="cinema-query" aria-live="polite"></output>
       </div>
       <div class="films">
@@ -280,14 +344,14 @@ document.body.insertAdjacentHTML("beforeend", `
           <small>Christchurch · Rebuilding after the earthquake</small>
         </button>
         <button type="button" data-film="al-noor">
-          <img alt="" width="720" height="324" loading="lazy" src="${filmsNZ}al-noor-cover.jpg">
+          <img alt="" width="720" height="324" loading="lazy" src="${recent}al-noor-cover.jpg">
           <span>Masjid Al Noor <small>1:01</small></span>
-          <small>Christchurch · Two sides of a window</small>
+          <small>Christchurch · Beside the door</small>
         </button>
         <button type="button" data-film="linwood">
-          <img alt="" width="720" height="324" loading="lazy" src="${filmsNZ}linwood-cover.jpg">
+          <img alt="" width="720" height="324" loading="lazy" src="${recent}linwood-cover.jpg">
           <span>Linwood Islamic Centre <small>0:57</small></span>
-          <small>Christchurch · The former prayer hall</small>
+          <small>Christchurch · The prayer hall at Linwood</small>
         </button>
       </div>
       <p id="cinema-filter" hidden>Your filters will still apply when the map opens.</p>
@@ -311,9 +375,10 @@ document.body.insertAdjacentHTML("beforeend", `
           <li>Bernard Spragg, <a href="https://commons.wikimedia.org/wiki/File:Copper_coated._Knox_Church._Christchurch._(15285609332).jpg">September 2014</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></li>
           <li>GButtersnaps, <a href="https://commons.wikimedia.org/wiki/File:Knox_Church_Christchurch_02.jpg">organ</a> and <a href="https://commons.wikimedia.org/wiki/File:Knox_Church_Christchurch_01.jpg">window</a>, May 2026 · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></li>
         </ul>
-        <p><b>Masjid Al Noor.</b> A crescent rises above a gold dome. Daylight passes through the patterned glass between the courtyard and the prayer hall.</p>
-        <p><b>Linwood Islamic Centre.</b> Light filters through curtains onto the carpet in the former prayer hall. The building in the photographs was demolished in 2023.</p>
-        <p>Photographs of both mosques © <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands Photography, Places of Faith</a>. The films use cropped photographs and synthesised ambient sound. All five New Zealand films begin with a simulated flight.</p>
+        <p><b>Masjid Al Noor.</b> A gold dome appears through cloud. Beside the door are Ruby Jones’s drawing of two women embracing and her words, “This is your home and you should have been safe here.” Light falls through a patterned window. Men stand shoulder to shoulder in the prayer hall. In the next photograph most have prostrated themselves. Two are seated.</p>
+        <p><b>Linwood Islamic Centre.</b> Cloud clears above the white walls of Linwood Islamic Centre. Red curtains frame a window. Daylight filters through a sheer curtain. A prayer rug lies on the patterned carpet. The view widens to show the hall. Two photographs show men standing and then prostrate in prayer. The hall came down in 2023.</p>
+
+        <p>Photographs of both mosques © <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands Photography, Places of Faith</a>, used with permission. Words and illustration beside the door at Al Noor © <a href="https://www.rubyalicerose.com/about">Ruby Jones</a>. Both films use cropped photographs and synthesised sound.</p>
         <p>The next five films and covers are adaptations by the Places of Worship project under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Each begins with a simulated descent through clouds. We cropped the photographs from Wikimedia Commons, added camera movement and captions, and composed instrumental music. The first photograph listed for each film supplies the cover. The original photographs retain their licences.</p>
         <p><b>Mexico City.</b> Look beyond the stones of the Templo Mayor. The cathedral towers rise behind them. On festival days, the Mexica gathered in the sacred precinct around the Templo Mayor. The Spanish destroyed the temple. Catholics built a cathedral beside its ruins. To pray for rain, Catholics carried an image of Our Lady of Remedies in procession to the cathedral.</p>
         <ul>
@@ -377,9 +442,9 @@ const grid = list.querySelector(".films");
 const newCards = document.createDocumentFragment();
 const cities = new Map();
 for (const [key, place] of Object.entries(places)) {
-  if (place.collection === "cities") cities.set(place.films[0], { key, place });
+  if (place.collection === "cities") for (const id of place.films) cities.set(id, { key, place });
 }
-for (const entry of programme) {
+function filmButton(entry) {
   const { place } = cities.get(entry.id);
   const button = document.createElement("button");
   button.type = "button";
@@ -389,24 +454,22 @@ for (const entry of programme) {
   image.width = 720;
   image.height = 324;
   image.loading = "lazy";
-  image.src = programmeFolder(entry.id) + entry.id + "-cover.jpg";
+  image.dataset.src = programmeFolder(entry.id) + assetFor(entry.id) + "-cover.jpg";
   const heading = document.createElement("span");
   const duration = document.createElement("small");
   duration.textContent = "0:45";
-  heading.append(place.place + " ", duration);
+  heading.append(titleFor(entry.id, place) + " ", duration);
   const detail = document.createElement("small");
   detail.textContent = entry.label + " · " + entry.title;
   button.append(image, heading, detail);
-  newCards.append(button);
+  return button;
 }
+for (const entry of programme) newCards.append(filmButton(entry));
 grid.prepend(newCards);
-const policy = document.querySelector('meta[http-equiv="Content-Security-Policy" i]')?.content;
-if (policy && !policy.split(";").some(rule =>
-  rule.trim().startsWith("media-src ") && rule.includes(filmsRoot))) {
+if (localOnly) {
   for (const img of list.querySelectorAll(".films img")) {
-    if (img.src.startsWith(filmsRoot)) img.closest("button").remove();
+    if ((img.dataset.src || img.src).startsWith(filmsRoot)) img.closest("button").remove();
   }
-  list.querySelector("#cinema-title small").textContent = "2 films";
   const notice = document.createElement("p");
   notice.textContent = "Reload the map while online to see the other films.";
   credits.before(notice);
@@ -445,8 +508,14 @@ function failed() {
 }
 // Place identity is independent of the film slug, map feature and camera.
 const byDestination = new Map();
+const targets = new Map();
 for (const [key, place] of Object.entries(places)) {
-  for (const film of place.films) byDestination.set(place.destination || film, {key,...place});
+  for (const film of place.films) {
+    const target = place.destination || film;
+    byDestination.set(target, {key, ...place, place:titleFor(film, place)});
+    if (!targets.has(film)) targets.set(film, []);
+    targets.get(film).push(target);
+  }
 }
 let marker;
 let checkZoom;
@@ -456,48 +525,48 @@ function removePin() {
   marker?.remove();
   marker = null;
 }
-function placeUrl(key) {
-  return location.pathname + "#cinema=" + key;
+function placeUrl(key, id) {
+  return location.pathname + "#cinema=" + key + (places[key].films.slice(1).includes(id) ? "&film=" + id : "");
 }
 function placeActions(id, container) {
-  const { key, place, films } = byDestination.get(id);
-  const actions = document.createElement("div");
+  const {key, place, films} = byDestination.get(id);
+  const actions = element("div");
   actions.className = "film-actions";
-  const link = document.createElement("a");
-  link.href = placeUrl(key);
-  link.textContent = "Cinema ID · " + key;
+  const link = element("a", "Cinema ID · " + key);
+  link.href = placeUrl(key, id);
   link.setAttribute("aria-label", place + " · " + link.textContent + " · Open in a new tab");
   link.target = "_blank";
   link.rel = "noopener";
   actions.append(link);
+  const related = new Set();
   for (const film of films) {
-    const choice = list.querySelector('[data-film="'+film+'"]');
-    if (!choice) {
-      const notice = document.createElement("span");
-      notice.textContent = "Reload the map while online to watch this film.";
-      actions.append(notice);
+    const target = places[key].destination || film;
+    if (!cards.has(film)) {
+      actions.append(element("span", "Reload the map while online to watch this film."));
       continue;
     }
-    const watch = document.createElement("button");
+    const label = films.length === 1 ? "Watch film" : "Watch " + destinations[film].title;
+    const watch = element("button", "▶ " + label);
     watch.type = "button";
-    watch.textContent = "▶ Watch film";
     watch.dataset.watch = film;
-    watch.setAttribute("aria-label", "Watch film · " + place);
+    watch.setAttribute("aria-label", label + " · " + byDestination.get(target).place);
     watch.onclick = () => {
       openCinema();
-      choice.click();
-      playbackDestination = id;
+      reveal(film);
+      cardFor(film).querySelector("[data-film]").click();
+      playbackDestination = target;
     };
     actions.append(watch);
+    for (const other of targets.get(film)) if (other !== id) related.add(other);
   }
-  for (const [other, entry] of byDestination) {
-    if (other === id || !entry.films.some(film => films.includes(film))) continue;
-    const related = document.createElement("button");
-    related.type = "button";
-    related.className = "film-history";
-    related.textContent = "Explore " + entry.place;
-    related.onclick = () => explorePlace(entry.key);
-    actions.append(related);
+  for (const other of related) {
+    const entry = byDestination.get(other);
+    const label = entry.key === key ? destinations[other].title : entry.place;
+    const button = element("button", "Explore " + label);
+    button.type = "button";
+    button.className = "film-history";
+    button.onclick = () => arrive(other, true);
+    actions.append(button);
   }
   container.append(actions);
 }
@@ -523,7 +592,7 @@ function pinPlace(id, destination) {
   }
   button.onclick = e => {
     e.stopPropagation();
-    explorePlace(key);
+    arrive(id, true);
   };
   marker = new maplibregl.Marker({element:button,anchor:precision==="area"?"center":"bottom",
     offset:precision==="area"?[0,-40]:[0,-12]}).setLngLat(destination.center).addTo(map);
@@ -534,9 +603,13 @@ export function explorePlace(key, current = () => true) {
     nextRoute = () => { if (current()) explorePlace(key, current); };
     return;
   }
-  if (!Object.hasOwn(places,key)) return;
+  if (!Object.hasOwn(places,key)) {
+    if (unavailable) document.getElementById("cinema-arrived").textContent = "Reload the map online to find this film.";
+    return;
+  }
   const {films} = places[key];
-  return arrive(places[key].destination || films[0], true);
+  const selectedFilm = new URLSearchParams(location.hash.slice(1)).get("film");
+  return arrive(places[key].destination || (films.includes(selectedFilm) ? selectedFilm : films[0]), true);
 }
 // Only the map reference travels to the contribution page.
 function mapUrl(place) {
@@ -656,7 +729,9 @@ const destinations = {
   "port-vila": {
     lead: "Two photographers recorded the same cathedral two years apart, first outside and then inside.",
     label: "Port Vila", center: [168.315158,-17.734645], zoom: 16,
-    history: "<p><b>9 February 2011</b> · Gérard Janot photographed the exterior.</p><p><b>9 July 2013</b> · Torbenbrinker photographed the interior. The two views leave the dates of services open.</p>"
+    history: `<p><b>9 February 2011</b> · <a href="https://commons.wikimedia.org/wiki/File:Port-Vila_cath_Sacre_Coeur.JPG">Gérard Janot</a> photographed the exterior.</p>
+      <p><b>9 July 2013</b> · <a href="https://commons.wikimedia.org/wiki/File:PortVilaCathedral.jpg">Torbenbrinker</a> photographed the interior. The two views leave the dates of services open.</p>
+      <p>Both photographs are available under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</p>`
   },
   kohekohe: {
     label: "Āwhitu Peninsula", center: [174.63,-37.13], zoom: 9,
@@ -665,12 +740,12 @@ const destinations = {
       <p>The former owner recalls annual Easter services in later years. Photographs show a separate gathering in February 2019. The group lost access in 2021. The date of the last service remains unknown.</p>`
   },
   "al-noor": {
-    ...city, lead: "A window connects two views of the mosque, from the courtyard and the prayer hall. The map shows Christchurch.",
-    history: "Sarah Rowlands photographed the window from the courtyard and the prayer hall. The film gives no date for the photographs or for services."
+    ...city, lead: "Sarah Rowlands photographed the entrance to Masjid Al Noor and, from the back of the hall, the men at prayer. The map shows Christchurch.",
+    history: `<p>Beside the door, two women hold each other. <a href="https://www.rubyalicerose.com/about">Ruby Jones</a> drew them after the attacks on the two Christchurch mosques on 15 March 2019.</p><p>The opening words, “This is your home,” read as a welcome at the door of a mosque. With “should have been safe here,” the picture becomes a lament. Both women have their arms around the other. Which one is offering comfort?</p><p>In <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands’ photographs</a> the men face away from the camera. At the next cut, most have lowered their foreheads to the carpet. Two pray from chairs.</p><p>Photographs © Sarah Rowlands Photography, Places of Faith. Words and illustration beside the door © Ruby Jones. The film uses these photographs with permission. The soundtrack is synthesised.</p>`
   },
-  linwood: {
-    ...city, lead: "The prayer hall in the film came down in 2023. The map shows Christchurch.",
-    history: `<p><b>20 November 2023</b> · <a href="https://www.1news.co.nz/2023/11/20/christchurchs-linwood-mosque-demolished-after-2019-attacks/">1News reported the demolition</a> of the hall. The date of the last service there and where the congregation met afterwards remain open.</p>`
+  "linwood": {
+    ...city, lead: "Sarah Rowlands photographed men at prayer in a hall that came down in 2023. The map shows Christchurch.",
+    history: `<p>A white curtain hangs inside a red one. The light coming through the cloth falls on the carpet. From the back of the room, <a href="https://www.sarahrowlands.co.nz/places-of-faith">Sarah Rowlands</a> photographed the men at prayer.</p><p>On 20 November 2023, <a href="https://www.1news.co.nz/2023/11/20/christchurchs-linwood-mosque-demolished-after-2019-attacks/">1News reported the demolition of the building</a>.</p><p>Photographs © Sarah Rowlands Photography, Places of Faith. The film uses these photographs with permission. The soundtrack is synthesised.</p>`
   }
 };
 const collectionCredits = document.createElement("section");
@@ -695,6 +770,7 @@ for (const entry of programme) {
   collectionCredits.append(details);
 }
 credits.append(collectionCredits);
+for (const [id, film] of additions) destinations[id] = film;
 for (const [id, destination] of Object.entries(destinations)) {
   const {key,way} = byDestination.get(id);
   Object.assign(destination,{key,way});
@@ -729,8 +805,70 @@ reader.setAttribute("aria-labelledby", "film-reader-title");
 document.body.append(reader);
 reader.addEventListener("keydown", event => event.stopPropagation());
 reader.addEventListener("click", event => event.stopPropagation());
+const pages = new Map();
+function creditsFor(page) {
+  if (!pages.has(page)) {
+    pages.set(page, readPage("credits-" + page + ".json").catch(error => {
+      pages.delete(page);
+      throw error;
+    }));
+  }
+  return pages.get(page);
+}
+function element(tag, ...children) {
+  const node = document.createElement(tag);
+  node.append(...children);
+  return node;
+}
+function reference(name, url) {
+  const target = new URL(url);
+  if (target.protocol !== "https:" || target.username || target.password) throw new Error("Unexpected link");
+  const a = element("a", name);
+  a.href = target.href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+async function libraryNotes(place, box) {
+  box.textContent = "Loading history and sources…";
+  try {
+    const data = (await creditsFor(place.page))[place.id];
+    const section = document.createDocumentFragment();
+    if (place.precision === "area") section.append(element("p", "The map shows the surrounding area."));
+    for (const text of data.story || []) section.append(element("p", text));
+    if (data.story) section.append(element("h3", "In the film"));
+    for (const [heading, line] of place.scenes) section.append(element("p", element("b", heading), " · ", line));
+    section.append(element("h3", "Sources"), element("ul", ...data.sources.map(pair => element("li", reference(...pair)))));
+    const rights = reference("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/");
+    const images = element("ol");
+    for (const [i, [page, name, year, licence, url, notice]] of data.images.entries()) {
+      const credit = element("li", reference(name, page), " (" + year + ") · ", reference(licence, url));
+      if (notice) credit.append(" · " + notice);
+      if (data.cover === i + 1) credit.append(" · Cover");
+      images.append(credit);
+    }
+    section.append(element("h3", "Images in order of appearance"),
+      element("p", "The dates refer to the images. We cropped and reframed the originals."), images,
+      element("p", "Simulated flight with ", reference("NASA Blue Marble",
+        "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/"),
+        " and clouds adapted from ", reference("Solar System Scope", "https://www.solarsystemscope.com/textures/"),
+        " (", reference("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"), ")."),
+      element("p", "Film and cover © Places of Worship project, ", rights, ". Original instrumental music."));
+    box.replaceChildren(section);
+  } catch {
+    const retry = element("button", "Try again");
+    retry.type = "button";
+    retry.onclick = () => libraryNotes(place, box);
+    box.replaceChildren(element("p", "Could not load the sources. Check your connection."), retry);
+  }
+}
 function readHistory(place, name) {
-  reader.innerHTML = '<button type="button">Close</button><h2 id="film-reader-title"></h2>' + place.history;
+  reader.innerHTML = '<button type="button">Close</button><h2 id="film-reader-title"></h2>' + (place.history || "");
+  if (place.scenes) {
+    const box = element("div");
+    reader.append(box);
+    libraryNotes(place, box);
+  }
   reader.querySelector("h2").textContent = name;
   reader.querySelector("button").onclick = () => reader.close();
   for (const link of reader.querySelectorAll("a")) {
@@ -759,6 +897,7 @@ function showPlace(id, place, name) {
   context.append(place.lead);
   const history = area.querySelector(".film-history");
   if (id === "belur" || id === "al-noor" || id === "port-vila") history.textContent = "About the photographs";
+  if (place.scenes) history.textContent = "History, sources and image credits";
   history.onclick = () => readHistory(place, name);
   const actions = document.createElement("div");
   history.after(actions);
@@ -785,7 +924,7 @@ function showPlace(id, place, name) {
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && (area.contains(e.target) || e.target === map.getCanvas() || e.target === document.body) && !area.hidden && !dialog.open && !draft.open && !reader.open) area.firstElementChild.click();
 });
-for (const choice of list.querySelectorAll("[data-film]")) {
+function makeCard(choice) {
   const id = choice.dataset.film;
   const place = destinations[id];
   const name = choice.querySelector("span").firstChild.textContent.trim();
@@ -810,13 +949,18 @@ for (const choice of list.querySelectorAll("[data-film]")) {
   explore.className = "explore";
   explore.textContent = places[place.key].precision === "area" ? "Explore area" : "Explore place";
   explore.setAttribute("aria-label", explore.textContent + " · " + name);
-  card.append(choice, explore);
+  const read = element("button", "Read history");
+  read.type = "button";
+  read.className = "read-history";
+  read.setAttribute("aria-haspopup", "dialog");
+  read.setAttribute("aria-label", "Read history and sources · " + name);
+  read.onclick = () => {
+    const target = card.dataset.destination || id;
+    readHistory(destinations[target], byDestination.get(target).place);
+  };
+  card.append(choice, read, explore);
   explore.onclick = () => arrive(card.dataset.destination || id);
   choice.onclick = () => {
-    if (card.hidden) {
-      query.value = "";
-      filterFilms();
-    }
     selected = choice;
     playbackDestination = card.dataset.destination || id;
     list.hidden = true;
@@ -825,17 +969,18 @@ for (const choice of list.querySelectorAll("[data-film]")) {
     dialog.setAttribute("aria-label",name);
     video.setAttribute("aria-label",name);
     skip.textContent = explore.textContent;
-    const folder = cities.has(id) || id === "kohekohe" ? programmeFolder(id) :
+    const folder = cities.has(id) || revisedFilms.has(id) || id === "kohekohe" ? programmeFolder(id) :
       places[place.key].collection === "world" ? filmsWorld :
       ["belur", "port-vila"].includes(id) ? "cinema/" : filmsNZ;
     const compact = folder !== "cinema/" && (matchMedia("(max-width: 650px)").matches || navigator.connection?.saveData);
-    video.src = folder + id + (compact ? "-small" : "") + ".mp4";
+    video.src = folder + assetFor(id) + (compact ? "-small" : "") + ".mp4";
     video.play().catch(error => {
       if (!["AbortError","NotAllowedError"].includes(error.name) && selected === choice) failed();
     });
     dialog.scrollTop = 0;
     back.focus();
   };
+  return card;
 }
 async function arrive(id, fromMap = false) {
   if (leaving || (!fromMap && !dialog.open)) return;
@@ -857,7 +1002,7 @@ async function arrive(id, fromMap = false) {
     clearCards();
     document.querySelector('#start-menu[aria-expanded="true"]')?.click();
     map.jumpTo({center:place.center,zoom:place.zoom,bearing:0,pitch:0});
-    identify(place.key);
+    identify(place.key, id);
     if (playing && !map.loaded()) await new Promise(resolve => {
       function ready() {
         clearTimeout(timer);
@@ -874,7 +1019,7 @@ async function arrive(id, fromMap = false) {
       fade.cancel();
     } else if (dialog.open) dialog.close();
     // A different map link or card can take over while the film fades.
-    if (savedPlace() !== place.key) return;
+    if (savedPlace() !== place.key || nextRoute) return;
     pinPlace(id, place);
     showPlace(id, place, name);
     document.getElementById("cinema-arrived").textContent = place.label + ". Return to previous map view is available.";
@@ -892,49 +1037,150 @@ async function arrive(id, fromMap = false) {
     resume?.();
   }
 }
+// Index text once. Keep the results grid small on phones and on slow connections.
 const query = document.getElementById("cinema-query");
 const normal = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "");
-const cards = Array.from(grid.querySelectorAll(".film"), card => {
-  const id = card.querySelector("[data-film]").dataset.film;
-  const choice = card.querySelector("[data-film]");
-  const description = choice.querySelector(":scope > small").textContent;
-  const text = [choice.querySelector("span").firstChild.textContent, description];
-  const options = [];
-  for (const [key, place] of Object.entries(places)) {
-    if (!place.films.includes(id)) continue;
-    const target = place.destination || id;
+const aliases = {
+  AE:["UAE"], CD:["DR Congo","DRC","Democratic Republic of the Congo"], CG:["Republic of the Congo"],
+  CI:["Ivory Coast","Côte d’Ivoire"], CN:["PRC","Mainland China","People’s Republic of China","中国","中國"],
+  CZ:["Czech Republic"], GB:["Britain","Great Britain","UK","United Kingdom"], HK:["Hong Kong","香港"],
+  KR:["South Korea","Republic of Korea"], MM:["Myanmar","Burma"], MO:["Macao","Macau","澳门","澳門"],
+  NZ:["New Zealand","Aotearoa"], PS:["Palestine","Palestinian territories"], PG:["Papua New Guinea","PNG"],
+  RU:["Russia","Russian Federation","Россия","Российская Федерация"], TR:["Turkey","Türkiye"],
+  TW:["Taiwan","臺灣","台灣"], US:["USA","United States","United States of America"],
+  VA:["Vatican City","Holy See"], VN:["Vietnam","Viet Nam"]
+};
+const regions = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["en"],{type:"region"}) : null;
+const countryIndex = new Map();
+const names = new Map();
+for (const key of Object.keys(places)) {
+  const code = key.slice(0,2);
+  if (names.has(code) || code === "ZZ") continue;
+  const words = [...(aliases[code] || []), regions?.of(code)].filter(Boolean).map(normal);
+  names.set(code, words.join(" "));
+  for (const word of words) countryIndex.set(word, code);
+}
+const cards = new Map();
+for (const choice of grid.querySelectorAll("[data-film]")) {
+  const id = choice.dataset.film;
+  const options = targets.get(id).map(target => {
+    const {key, place} = byDestination.get(target);
     const destination = destinations[target];
     const story = document.createElement("template");
     story.innerHTML = destination.history.split("<h3>Sources</h3>")[0];
-    const narrative = normal([key, place.place, destination.label, destination.theme,
-      destination.lead, story.content.textContent].join(" "));
-    text.push(narrative);
-    options.push({key, target, name: place.place, narrative});
+    const narrative = normal([key, place, destination.label, destination.theme,
+      destination.lead, story.content.textContent, names.get(key.slice(0,2))].join(" "));
+    return {key, target, name: place, narrative};
+  });
+  const text = normal([choice.textContent, ...options.map(o => o.narrative)].join(" "));
+  cards.set(id, {options, text, card: makeCard(choice)});
+}
+const order = Array.from(cards.keys());
+for (const key of ["linwood", "knox", "belur", "mexico", "bangkok"].reverse()) {
+  const i = order.indexOf(key);
+  if (i > 6) order.splice(7,0,...order.splice(i,1));
+}
+for (const f of additions.values()) {
+  const text = normal([f.key, f.place, f.label, f.title, f.theme, f.lead,
+    names.get(f.key.slice(0,2)), ...f.scenes.flat()].join(" "));
+  cards.set(f.id, {options: [{key:f.key, target:f.id, name:f.place}], text});
+}
+// Preserve the opening sequence and interleave older titles with the new films.
+const fresh = Array.from(additions.keys());
+const sequence = order.slice(0,7);
+let j = 0;
+for (const [index, id] of fresh.entries()) {
+  sequence.push(id);
+  if (index % 5 === 4 && j + 7 < order.length) sequence.push(order[7 + j++]);
+}
+sequence.push(...order.slice(7 + j));
+list.querySelector("#cinema-title small").textContent = cards.size.toLocaleString("en") + " films";
+if (unavailable) grid.before(element("p", "Only the earlier films are available. Reload the map online to see the full programme."));
+const perPage = 48;
+let currentPage = 0;
+let results = sequence;
+function pageControls(position) {
+  const nav = element("nav");
+  nav.className = "film-pages";
+  nav.setAttribute("aria-label", "Film results " + position);
+  const prev = element("button", "Previous");
+  const next = element("button", "Next");
+  const range = element("span");
+  prev.type = next.type = "button";
+  prev.onclick = () => displayPage(currentPage - 1, true);
+  next.onclick = () => displayPage(currentPage + 1, true);
+  nav.append(prev, range, next);
+  return {nav, prev, next, range};
+}
+const topPages = pageControls("above the list");
+const bottomPages = pageControls("below the list");
+const tools = element("div");
+tools.className = "film-tools";
+grid.before(tools);
+tools.append(query.closest(".catalogue-search"), topPages.nav);
+grid.after(bottomPages.nav);
+function cardFor(id) {
+  const item = cards.get(id);
+  if (!item.card) item.card = makeCard(filmButton(additions.get(id)));
+  return item.card;
+}
+function displayPage(page, focus = false) {
+  currentPage = page;
+  const start = currentPage * perPage;
+  const visible = results.slice(start,start + perPage);
+  grid.replaceChildren(...visible.map(cardFor));
+  for (const img of grid.querySelectorAll("img[data-src]")) {
+    img.src = img.dataset.src;
+    delete img.dataset.src;
   }
-  return {card, options, text: normal(text.join(" "))};
-});
+  for (const {nav, prev, next, range} of [topPages, bottomPages]) {
+    nav.hidden = results.length <= perPage;
+    range.textContent = visible.length ? (start + 1) + "–" + (start + visible.length) + " of " + results.length : "";
+    prev.disabled = start === 0;
+    next.disabled = start + visible.length >= results.length;
+  }
+  if (focus) {
+    dialog.scrollTop = 0;
+    grid.querySelector("[data-film]")?.focus({preventScroll:true});
+  }
+}
+function reveal(id) {
+  if (cards.get(id).card?.isConnected) return;
+  let index = results.indexOf(id);
+  if (index < 0) {
+    query.value = "";
+    filterFilms();
+    index = results.indexOf(id);
+  }
+  displayPage(Math.floor(index / perPage));
+}
 function filterFilms() {
-  const terms = normal(query.value.trim()).split(/\s+/);
-  let count = 0;
-  for (const {card, options, text} of cards) {
-    card.hidden = !terms.every(word => text.includes(word));
-    if (card.hidden) continue;
-    count++;
+  const value = normal(query.value.trim());
+  const country = countryIndex.get(value) || (/^[a-z]{2}-$/.test(value) && value.slice(0,2).toUpperCase());
+  const terms = value.split(/\s+/);
+  results = sequence.filter(id => {
+    const {card, options, text} = cards.get(id);
+    if (country ? !options.some(o => o.key.startsWith(country + "-")) : !terms.every(word => text.includes(word))) return false;
     if (options.length > 1) {
-      // A shared film must arrive at the place whose number the viewer entered.
+      // One film can visit two sites. Keep the selected number and destination together.
       const match = options.find(o => terms.includes(normal(o.key))) ||
-        options.find(o => normal(query.value).includes(normal(o.name))) ||
+        options.find(o => value.includes(normal(o.name))) ||
         options.find(o => terms.every(word => o.narrative.includes(word))) || options[0];
       card.dataset.destination = match.target;
       card.dataset.placeId = match.key;
       card.querySelector(".film-id").textContent = "Cinema ID · " + match.key;
       const explore = card.querySelector(".explore");
       explore.setAttribute("aria-label", explore.textContent + " · " + match.name);
+      card.querySelector(".read-history").setAttribute("aria-label", "Read history and sources · " + match.name);
     }
-  }
-  query.nextElementSibling.textContent = !query.value ? "" : count ? count + (count === 1 ? " film" : " films") : "No films found. Try another name.";
+    return true;
+  });
+  displayPage(0);
+  const count = results.length;
+  query.nextElementSibling.textContent = !value ? "" : count ? count + (count === 1 ? " film" : " films") : "No films found. Try another name.";
 }
 query.addEventListener("input", filterFilms);
+filterFilms();
 function finish() {
   if (selected) arrive(playbackDestination);
 }
@@ -974,11 +1220,14 @@ function routeLink(key, current) {
 }
 const older = document.getElementById("cinema-start")?.dataset.placeLinks === "20261216ac";
 const cityLauncher = document.getElementById("cinema-start")?.dataset.placeLinks === "20261217cc";
-if (legacy || older || cityLauncher) {
+const firstWorld = document.getElementById("cinema-start")?.dataset.placeLinks === "20261218ga";
+if (legacy || older || cityLauncher || firstWorld) {
   const read = () => {
     const key = savedPlace();
-    const unhandled = key && (cityLauncher ? places[key].films[0].startsWith("world-") :
-      places[key].collection === "cities" || (legacy && places[key].collection === "world"));
+    const item = places[key];
+    const unhandled = item && (firstWorld ? additions.has(item.films[0]) :
+      cityLauncher ? item.films[0].startsWith("world-") || additions.has(item.films[0]) :
+      item.collection === "cities" || (legacy && item.collection === "world"));
     if (unhandled) routeLink(key, () => savedPlace() === key);
     else clearTimeout(pending);
   };
