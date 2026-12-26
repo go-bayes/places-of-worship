@@ -67,11 +67,13 @@ const toggle = (who, placeKey, on) => call(who, "mutation", "judgements:setJudgi
 const judging = (placeKey) => call("kit-reviewer", "query", "judgements:forPlace", { placeKey });
 const sent = async () => (await (await fetch(`${stub}/log`)).json()).map((e) => e.serial);
 const changeOf = async (placeKey, serial) => (await call("kit-reviewer", "query", "placeChanges:forPlace", { placeKey })).changes.find((c) => c.serial === serial);
+// a reading is on record as "sent" while the model answers, so only one with
+// its answer counts
 async function readingsFor(placeKey, n, ms = 20000) {
   const until = Date.now() + ms;
   for (;;) {
     const j = await judging(placeKey);
-    if (j.readings.length >= n || Date.now() > until) return j;
+    if (j.readings.filter((r) => r.status !== "sent").length >= n || Date.now() > until) return j;
     await new Promise((r) => setTimeout(r, 250));
   }
 }
