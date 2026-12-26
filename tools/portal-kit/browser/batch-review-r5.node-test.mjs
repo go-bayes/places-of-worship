@@ -21,7 +21,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
 import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from "../lib/browser.mjs";
-import { STAND_IN_HEADER, isMaptilerUrl, maptilerStats, servedByStub } from "../lib/maptiler-stub.mjs";
+import { STAND_IN_HEADER, isMaptilerUrl, maptilerStats, servedByStub, standInAnswered } from "../lib/maptiler-stub.mjs";
 import { FIXTURE, HARNESS_HTML, HARNESS_PATH, card, installStub, row } from "../lib/batch-review-stub.mjs";
 
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
@@ -70,7 +70,8 @@ function watchBasemap(ctx) {
       const stub = servedByStub(r) || Boolean(res && res.headers()[STAND_IN_HEADER]);
       // a page's request the site's service worker answered from what the stand-in gave it
       basemapHits.push({ url, stub, fromWorker: Boolean(res && res.fromServiceWorker()) });
-    }).catch(() => { basemapHits.push({ url, stub: false, how: "no response" }); }));
+      // the page closed before its response could be read: the stand-in's own record says whether it answered
+    }).catch(() => { basemapHits.push({ url, stub: servedByStub(r) || standInAnswered(url), how: "no response" }); }));
   });
   // a request the page itself cancelled (a style replaced while it loads) is not one that left
   ctx.on("requestfailed", (r) => { if (isMaptilerUrl(r.url()) && !/ABORTED|cancelled/i.test((r.failure() && r.failure().errorText) || "")) basemapHits.push({ url: r.url().split("?")[0], stub: false, how: "failed " + (r.failure() && r.failure().errorText) }); });
