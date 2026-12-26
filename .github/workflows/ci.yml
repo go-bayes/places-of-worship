@@ -127,10 +127,9 @@ jobs:
         with:
           node-version: 22
       - name: install
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --no-audit --no-fund --prefix tools/portal-kit
-          npx --prefix tools/portal-kit playwright install --with-deps chromium
+        uses: ./.github/actions/setup-portal-kit
+        with:
+          engine: chromium
       - name: fetch the climb's base for the signed-out budget
         # the shallow checkout lacks it; the 2 KB test compares against it, and
         # the committed-configuration test (k3) against the commit that last
@@ -172,10 +171,9 @@ jobs:
         with:
           node-version: 22
       - name: install
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --no-audit --no-fund --prefix tools/portal-kit
-          npx --prefix tools/portal-kit playwright install --with-deps ${{ matrix.engine }}
+        uses: ./.github/actions/setup-portal-kit
+        with:
+          engine: ${{ matrix.engine }}
       - name: preview browser tests in chromium and webkit
         # on a branch preview host the panel never falls back to the portals'
         # key and nothing reaches the live backend (laptop and 375 px, with the
@@ -212,10 +210,9 @@ jobs:
         with:
           node-version: 22
       - name: install
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --no-audit --no-fund --prefix tools/portal-kit
-          npx --prefix tools/portal-kit playwright install --with-deps ${{ matrix.engine }}
+        uses: ./.github/actions/setup-portal-kit
+        with:
+          engine: ${{ matrix.engine }}
       - name: batch-review browser tests in chromium and webkit
         # the batch-review panel's tests (a1 to a16), the batch review's api
         # and count-parity tests, its b6 sign-in tests in both engines and
