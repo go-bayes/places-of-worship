@@ -5,12 +5,20 @@
 // run, so a step that only counted failures would pass on a run that tested
 // nothing; this check fails it instead.
 //
-//   node tools/portal-kit/preview/ci-check.mjs [--suite preview|batch-review] ENGINE=TAPFILE [ENGINE=TAPFILE ...]
+//   node tools/portal-kit/preview/ci-check.mjs [--suite preview|batch-review] [--shard K/N] ENGINE=TAPFILE [ENGINE=TAPFILE ...]
+//
+// with --shard, a pass must hold the required tests of the browser files that
+// shard was dealt (lib/shards.mjs, the same deal run.mjs makes); the shards together hold them all (tests/shards.node-test.mjs)
 //
 // the batch-review suite (round 1 of the batch-review climb, p4): the panel's
 // browser tests, titled by their acceptance criterion (a1 to a7), each run
 // and passed in every engine named, none skipped
 import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { dealItems, kitItems, parseShard, titleOpenings } from "../lib/shards.mjs";
+
+const KIT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // the tests each engine's pass must run: no fallback to the portals' key on a
 // preview host and no attempt on the live backend (q1, a2) at both sizes, the
@@ -63,15 +71,29 @@ export function readTap(text) {
   return tests;
 }
 
+// the browser files a shard of a suite's run was dealt
+export function shardFiles(suite, shard) {
+  const items = kitItems({ kit: KIT, repo: join(KIT, "..", ".."), only: [suite] });
+  return dealItems(items, shard.n)[shard.k - 1].items.filter((i) => i.startsWith("browser/"));
+}
+
+// the required tests that these files hold, read from their own titles
+export function requiredIn(files, engine, suite) {
+  const openings = files.flatMap((f) => titleOpenings(join(KIT, f)));
+  const wanted = requiredTests(engine, suite);
+  if (suite === "batch-review") return wanted.filter((w) => openings.some((o) => criteriaOf(`${o} `).includes(w.trim())));
+  return wanted.filter((w) => openings.some((o) => w.startsWith(o) || o.startsWith(w)));
+}
+
 // the problems with one engine's pass; none means it passes
-export function checkPass(engine, text, suite = "preview") {
+export function checkPass(engine, text, suite = "preview", required = requiredTests(engine, suite)) {
   const tests = readTap(text);
   const problems = [];
   for (const t of tests) {
     if (t.skipped) problems.push(`${engine}: skipped: ${t.name}`);
     else if (!t.ok) problems.push(`${engine}: failed: ${t.name}`);
   }
-  for (const wanted of requiredTests(engine, suite)) {
+  for (const wanted of required) {
     const found = suite === "batch-review" ? tests.filter((t) => criteriaOf(t.name).includes(wanted.trim())) : tests.filter((t) => t.name.startsWith(wanted));
     if (!found.length) problems.push(`${engine}: not run: ${wanted.trim()}`);
   }
@@ -80,19 +102,27 @@ export function checkPass(engine, text, suite = "preview") {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
-  const at = args.indexOf("--suite");
-  const suite = at >= 0 ? args[at + 1] : "preview";
-  const pairs = args.filter((a, i) => at < 0 || (i !== at && i !== at + 1)).map((a) => a.split("="));
-  if (!pairs.length || pairs.some((p) => p.length !== 2) || !["preview", "batch-review"].includes(suite)) {
-    console.error("usage: ci-check.mjs [--suite preview|batch-review] ENGINE=TAPFILE [ENGINE=TAPFILE ...]");
+  const take = (name) => {
+    const at = args.indexOf(name);
+    return at >= 0 ? args.splice(at, 2)[1] || "missing" : undefined;
+  };
+  const suite = take("--suite") ?? "preview";
+  const shard = parseShard(take("--shard"));
+  const pairs = args.map((a) => a.split("="));
+  if (!shard || !pairs.length || pairs.some((p) => p.length !== 2) || !["preview", "batch-review"].includes(suite)) {
+    console.error("usage: ci-check.mjs [--suite preview|batch-review] [--shard K/N] ENGINE=TAPFILE [ENGINE=TAPFILE ...]");
     process.exit(2);
   }
   const problems = [];
+  let checked = 0;
   for (const [engine, path] of pairs) {
+    const required = shard.n === 1 ? requiredTests(engine, suite) : requiredIn(shardFiles(suite, shard), engine, suite);
+    checked += required.length;
     if (!existsSync(path)) problems.push(`${engine}: no tap file at ${path}`);
-    else problems.push(...checkPass(engine, readFileSync(path, "utf8"), suite));
+    else problems.push(...checkPass(engine, readFileSync(path, "utf8"), suite, required));
   }
   for (const p of problems) console.error(`${suite} tests: ${p}`);
   if (problems.length) process.exit(1);
-  console.log(`${suite} tests: every ${suite} test ran and passed in ${pairs.map((p) => p[0]).join(" and ")}, none skipped`);
+  const part = shard.n === 1 ? "" : ` of shard ${shard.k} of ${shard.n}`;
+  console.log(`${suite} tests: every ${suite} test${part} ran and passed in ${pairs.map((p) => p[0]).join(" and ")}, none skipped (${checked} required)`);
 }

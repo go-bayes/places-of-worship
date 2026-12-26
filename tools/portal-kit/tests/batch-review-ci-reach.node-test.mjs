@@ -13,38 +13,58 @@ const repo = new URL("../../../", import.meta.url);
 const ci = readFileSync(new URL(".github/workflows/ci.yml", repo), "utf8");
 const job = ci.slice(ci.indexOf("\n  portal-kit:"), ci.indexOf("\n  rust:"));
 
-// the kit runs of the portal-kit job: each step's run.mjs command, with the
-// words of its POW_KIT_ONLY and its flags
+// the kit runs of the portal-kit jobs: each step's run.mjs command, with the
+// words of its POW_KIT_ONLY and POW_KIT_EXCEPT and its flags; an engine taken
+// from the job's matrix is read as every engine the matrix names
 function kitRuns() {
-  const steps = job.split(/\n      - name: /).slice(1);
+  const steps = job.split(/\n  (?=portal-kit[a-z-]*:\n)/).flatMap((text) => {
+    const matrix = (/^        engine: \[(.*)\]$/m.exec(text) || [, ""])[1].replace(/\s/g, "");
+    return text.split(/\n      - name: /).slice(1).map((step) => step.replaceAll("${{ matrix.engine }}", matrix));
+  });
   const runs = [];
   for (const step of steps) {
     const name = step.split("\n")[0];
+    const except = (/^\s*POW_KIT_EXCEPT: (\S+)$/m.exec(step) || [, ""])[1].split(",").filter(Boolean);
     for (const line of step.split("\n")) {
       const m = /^\s*(?:POW_KIT_ONLY=(\S+)\s+)?node tools\/portal-kit\/run\.mjs\b(.*)$/.exec(line);
       if (!m) continue;
       const only = (m[1] || "").split(",").map((s) => s.trim()).filter(Boolean);
       const engines = (/--engines\s+(\S+)/.exec(m[2]) || [, "chromium"])[1].split(",");
-      runs.push({ name, only, preview: /--preview\b/.test(m[2]), noBackend: /--no-backend\b/.test(m[2]), engines });
+      runs.push({ name, only, except, preview: /--preview\b/.test(m[2]), noBackend: /--no-backend\b/.test(m[2]), engines });
     }
   }
   return runs;
 }
 
-// run.mjs: an integration file runs in a step with no POW_KIT_ONLY, or in one
-// whose words name it (matched on the file's own name)
-const runsFile = (run, file) => !run.noBackend && (!run.only.length || run.only.some((w) => file.includes(w)));
+// run.mjs: an integration or browser file runs in a step with no POW_KIT_ONLY,
+// or in one whose words name it (matched on the file's own name), unless the
+// step's POW_KIT_EXCEPT names it
+const runsFile = (run, file) => !run.noBackend && !run.except.some((w) => file.includes(w)) && (!run.only.length || run.only.some((w) => file.includes(w)));
 
 test("regression: the kit's runs in ci are read (main, preview and batch-review steps)", () => {
   const runs = kitRuns();
   assert.ok(runs.length >= 3, `kit runs found: ${runs.map((r) => r.name).join("; ")}`);
-  assert.ok(runs.some((r) => !r.only.length), "the main step runs every integration file");
+  assert.ok(runs.some((r) => !r.only.length), "the main step runs every file its POW_KIT_EXCEPT does not name");
 });
 
-test("regression: every integration file is run by some step of the portal-kit job", () => {
-  const files = readdirSync(new URL("tools/portal-kit/integration/", repo)).filter((f) => f.endsWith(".node-test.mjs"));
+test("regression: every integration and browser file is run by some step of the portal-kit jobs, in chromium at least", () => {
   const runs = kitRuns();
-  for (const f of files) assert.ok(runs.some((r) => runsFile(r, f)), `${f} is run by no step`);
+  for (const dir of ["integration", "browser"]) {
+    const files = readdirSync(new URL(`tools/portal-kit/${dir}/`, repo)).filter((f) => f.endsWith(".node-test.mjs"));
+    for (const f of files) assert.ok(runs.some((r) => runsFile(r, f) && r.engines.includes("chromium")), `${f} is run by no step`);
+  }
+});
+
+test("regression: a file the main step leaves out is run with --preview, in chromium and webkit", () => {
+  const runs = kitRuns();
+  const main = runs.find((r) => !r.only.length);
+  assert.ok(main.except.length, "the main step names what it leaves out");
+  for (const dir of ["integration", "browser"]) {
+    for (const f of readdirSync(new URL(`tools/portal-kit/${dir}/`, repo)).filter((n) => main.except.some((w) => n.includes(w)))) {
+      const engines = runs.filter((r) => r.preview && runsFile(r, f)).flatMap((r) => r.engines);
+      for (const e of ["chromium", "webkit"]) assert.ok(engines.includes(e), `${f} is left out of the main step and not run in ${e}`);
+    }
+  }
 });
 
 test("regression (b6): the lead's passphrase switch (off means 403) is reached by a step of ci", () => {
@@ -68,7 +88,7 @@ test("regression (b6): the workos browser tests run in chromium and webkit in ci
   const reaching = kitRuns().filter((r) => runsFile(r, file));
   const engines = new Set(reaching.flatMap((r) => r.engines));
   for (const e of ["chromium", "webkit"]) assert.ok(engines.has(e), `no step runs ${file} with ${e}`);
-  assert.match(job, /playwright install --with-deps chromium webkit/, "both engines are installed, so none is dropped as absent");
+  assert.equal(job.split("playwright install --with-deps ${{ matrix.engine }}\n").length - 1, 2, "each job installs the engine it runs, so none is dropped as absent");
 });
 
 test("regression: the batch-review tool tests run in the checks job and in the batch-review step", () => {
