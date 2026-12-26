@@ -88,7 +88,7 @@ test("regression (b6): the workos browser tests run in chromium and webkit in ci
   const reaching = kitRuns().filter((r) => runsFile(r, file));
   const engines = new Set(reaching.flatMap((r) => r.engines));
   for (const e of ["chromium", "webkit"]) assert.ok(engines.has(e), `no step runs ${file} with ${e}`);
-  assert.equal(job.split("playwright install --with-deps ${{ matrix.engine }}\n").length - 1, 2, "each job installs the engine it runs, so none is dropped as absent");
+  assert.equal(job.split("uses: ./.github/actions/setup-portal-kit\n        with:\n          engine: ${{ matrix.engine }}\n").length - 1, 2, "each job installs the engine it runs, so none is dropped as absent");
 });
 
 test("regression: the batch-review tool tests run in the checks job and in the batch-review step", () => {
