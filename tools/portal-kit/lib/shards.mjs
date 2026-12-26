@@ -7,7 +7,8 @@
 // every job works out the same one, each item falls to exactly one shard, and
 // a new file is dealt by its default length without an edit here.
 //
-// the lengths are medians over ten green runs of december 2026. they steer the
+// the lengths are medians over green runs of december 2026, without the time a
+// job's first bundle check takes to compile the pow tool. they steer the
 // deal only: a stale one makes a shard longer, and never drops a test
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -48,7 +49,7 @@ export const SECONDS = Object.freeze({
   "browser/maptiler-stub.node-test.mjs": 18,
   "browser/panel-a.node-test.mjs": 76,
   "browser/panel-a3.node-test.mjs": 39,
-  "browser/panel-loop.node-test.mjs": 71,
+  "browser/panel-loop.node-test.mjs": 40,
   "browser/panel-m.node-test.mjs": 11,
   "browser/portal-smoke.node-test.mjs": 6,
   "browser/preview-br-queued-save.node-test.mjs": 8,
