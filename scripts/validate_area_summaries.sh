@@ -30,10 +30,58 @@ resolve_schema() {
   esac
 }
 
+# each file is validated by its own check-jsonschema call, several calls at a
+# time (VALIDATE_JOBS, by default one for each processor); the loops below read
+# the kept outputs in file order, so the report does not depend on which call
+# ended first. a file whose call left no output fails, as one that did not pass
+out_dir=$(mktemp -d)
+trap 'rm -rf "$out_dir"' EXIT
+export out_dir
+jobs_n=${VALIDATE_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
+
+# reads "schema<TAB>file" lines and validates each file against its schema
+validate_all() {
+  tr '\t\n' '\0\0' | xargs -0 -n 2 -P "$jobs_n" bash -c '
+    uvx check-jsonschema --base-uri "file://$PWD/schemas/" --schemafile "$1" "$2" > "$out_dir/${2//\//__}" 2>&1
+    exit 0' _
+}
+output_of() { cat "$out_dir/${1//\//__}" 2>/dev/null; }
+
+# the declared version of every product, read in one pass: "version<TAB>file",
+# the version empty when the file does not parse or declares none
+versions=$(python3 - apps/regions/*/data/area_summary_*.json <<'PY'
+import json, sys
+for path in sys.argv[1:]:
+    if path.endswith(".columns.json"):
+        continue
+    try:
+        version = json.load(open(path)).get("schema_version") or ""
+    except Exception:
+        version = ""
+    print(f"{version}\t{path}")
+PY
+)
+
+uvx check-jsonschema --version > /dev/null 2>&1  # one install, before the calls run together
+{
+  while IFS= read -r row; do
+    ver=${row%%$'\t'*}; f=${row#*$'\t'}
+    [ -n "$ver" ] || continue
+    schema=$(resolve_schema "$ver")
+    printf '%s\t%s\n' "${schema:-schemas/area-summary.schema.json}" "$f"
+  done <<<"$versions"
+  for f in apps/regions/*/data/area_summary_*.columns.json; do
+    [ -e "$f" ] && printf '%s\t%s\n' schemas/area-summary-columns.v1.schema.json "$f"
+  done
+  for mf in docs/manifests/area-summary-columns.manifest.json docs/manifests/superseded/*.manifest.json; do
+    [ -f "$mf" ] && printf '%s\t%s\n' schemas/data-manifest.schema.json "$mf"
+  done
+} | validate_all
+
 for f in apps/regions/*/data/area_summary_*.json; do
   # columnar transports are gated below against their own schema
   case "$f" in *.columns.json) continue ;; esac
-  ver=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('schema_version') or '')" "$f" 2>/dev/null)
+  ver=$(awk -F '\t' -v f="$f" '$2 == f { print $1 }' <<<"$versions")
   if [ -z "$ver" ]; then
     echo "GATE FAIL (no schema_version): $f"
     gate_total=$((gate_total+1)); gate_fails=$((gate_fails+1)); continue
@@ -41,7 +89,7 @@ for f in apps/regions/*/data/area_summary_*.json; do
   schema=$(resolve_schema "$ver")
   if [ -n "$schema" ]; then
     gate_total=$((gate_total+1))
-    out=$(uvx check-jsonschema --base-uri "file://$PWD/schemas/" --schemafile "$schema" "$f" 2>&1)
+    out=$(output_of "$f")
     if grep -q "ok --" <<<"$out"; then
       echo "GATE PASS ($ver): $f"
     else
@@ -51,7 +99,7 @@ for f in apps/regions/*/data/area_summary_*.json; do
     fi
   else
     adv_total=$((adv_total+1))
-    out=$(uvx check-jsonschema --base-uri "file://$PWD/schemas/" --schemafile schemas/area-summary.schema.json "$f" 2>&1)
+    out=$(output_of "$f")
     if grep -q "ok --" <<<"$out"; then
       echo "legacy-advisory PASS ($ver): $f"
       adv_pass=$((adv_pass+1))
@@ -71,7 +119,7 @@ col_fails=0
 for f in apps/regions/*/data/area_summary_*.columns.json; do
   [ -e "$f" ] || continue
   col_total=$((col_total+1))
-  out=$(uvx check-jsonschema --base-uri "file://$PWD/schemas/" --schemafile schemas/area-summary-columns.v1.schema.json "$f" 2>&1)
+  out=$(output_of "$f")
   if grep -q "ok --" <<<"$out"; then
     echo "COLUMNS PASS: $f"
   else
@@ -83,7 +131,7 @@ done
 for mf in docs/manifests/area-summary-columns.manifest.json docs/manifests/superseded/*.manifest.json; do
   [ -f "$mf" ] || continue
   col_total=$((col_total+1))
-  out=$(uvx check-jsonschema --base-uri "file://$PWD/schemas/" --schemafile schemas/data-manifest.schema.json "$mf" 2>&1)
+  out=$(output_of "$mf")
   if grep -q "ok --" <<<"$out"; then
     echo "COLUMNS PASS: $mf"
   else
