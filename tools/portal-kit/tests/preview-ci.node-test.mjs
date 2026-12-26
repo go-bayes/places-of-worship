@@ -11,6 +11,16 @@ const repo = new URL("../../../", import.meta.url);
 const ci = readFileSync(new URL(".github/workflows/ci.yml", repo), "utf8");
 const boundary = readFileSync(new URL(".github/workflows/public-boundary.yml", repo), "utf8");
 
+// the kit's run and the check that follows it name the matrix's engine and the
+// same share, and the matrix holds every share from 1 to N
+function assertSharded(own, step, check) {
+  const shares = /\n        shard: \[([\d, ]+)\]\n/.exec(own)[1].split(",").map(Number);
+  const n = shares.length;
+  assert.deepEqual(shares, Array.from({ length: n }, (_, i) => i + 1), "every share is in the matrix");
+  assert.ok(step.includes(`--engines \${{ matrix.engine }} --shard \${{ matrix.shard }}/${n} --no-timings`), "the run takes its engine and share");
+  assert.ok(step.includes(`${check} \${{ matrix.shard }}/${n} \${{ matrix.engine }}=tools/portal-kit/out/browser-\${{ matrix.engine }}.tap`), "the check reads the same engine and share");
+}
+
 // the tap of a pass in which every required test ran and passed
 const tap = (engine, extra = []) => ["TAP version 13", ...requiredTests(engine).map((name, i) => `ok ${i + 1} - ${name}rest of the title`), ...extra, "1..12", "# pass 12"].join("\n");
 
@@ -53,15 +63,16 @@ test("p1: every required title is a test the kit's browser files define", () => 
 
 test("p1: the portal-kit job runs the preview tests in chromium and webkit, and checks none was skipped", () => {
   const job = ci.slice(ci.indexOf("\n  portal-kit:"), ci.indexOf("\n  rust:"));
-  assert.match(job, /playwright install --with-deps chromium webkit/);
-  const step = job.slice(job.indexOf("- name: preview browser tests"));
+  const own = job.slice(job.indexOf("\n  portal-kit-preview:"), job.indexOf("\n  portal-kit-batch-review:"));
+  assert.match(own, /\n        engine: \[chromium, webkit\]\n/);
+  assert.match(own, /playwright install --with-deps \$\{\{ matrix\.engine \}\}\n/);
+  const step = own.slice(own.indexOf("- name: preview browser tests"));
   assert.ok(step.length > 0 && job.includes("- name: preview browser tests"), "the preview step is in the portal-kit job");
   assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/, "the step runs even after the main step fails");
   assert.match(step, /rm -rf tools\/portal-kit\/\.state\/backend/, "a fresh loopback backend");
   assert.match(step, /POW_KIT_ONLY=preview node tools\/portal-kit\/run\.mjs [^\n]*--preview/);
   assert.match(step, /set -o pipefail/, "a failing kit run is not hidden by the log's tee");
-  assert.match(step, /--engines chromium,webkit/);
-  assert.match(step, /preview\/ci-check\.mjs chromium=tools\/portal-kit\/out\/browser-chromium\.tap webkit=tools\/portal-kit\/out\/browser-webkit\.tap/);
+  assertSharded(own, step, "preview/ci-check.mjs --shard");
   assert.doesNotMatch(job, /bold-fly-61|pastel-goshawk|preview\/deploy\.mjs|CONVEX_DEPLOY_KEY|secrets\./, "the job names no hosted deployment and reads no secret");
   assert.doesNotMatch(job, /upload-artifact/, "nothing is uploaded");
 });
@@ -108,8 +119,10 @@ test("p4: the portal-kit job runs the batch-review tests in chromium and webkit 
   assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/);
   assert.match(step, /set -o pipefail/);
   assert.match(step, /rm -rf tools\/portal-kit\/\.state\/backend/);
-  assert.match(step, /POW_KIT_ONLY=batch-review node tools\/portal-kit\/run\.mjs --fresh --preview --engines chromium,webkit --no-timings/);
-  assert.match(step, /preview\/ci-check\.mjs --suite batch-review chromium=tools\/portal-kit\/out\/browser-chromium\.tap webkit=tools\/portal-kit\/out\/browser-webkit\.tap/);
+  assert.match(step, /POW_KIT_ONLY=batch-review node tools\/portal-kit\/run\.mjs --fresh --preview /);
+  const own = job.slice(job.indexOf("\n  portal-kit-batch-review:"));
+  assert.match(own, /\n        engine: \[chromium, webkit\]\n/);
+  assertSharded(own, step, "preview/ci-check.mjs --suite batch-review --shard");
   assert.doesNotMatch(step, /bold-fly-61|pastel-goshawk|secrets\.|--real/, "synthetic only, no hosted deployment, no secret");
 });
 

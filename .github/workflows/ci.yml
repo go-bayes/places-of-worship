@@ -105,16 +105,20 @@ jobs:
   # site served through the local switch, and the browsers at laptop and phone
   # sizes. synthetic data only; nothing is uploaded, traces included. the kit
   # runs as parallel jobs, each on its own runner with its own fresh backend:
-  # the main run in three shards (the unit, integration and scale steps; the
-  # browser files dealt over the other two), the preview tests and the
-  # batch-review tests. every job runs the leak guard over what it wrote
+  # the main run, and the preview and batch-review tests in each engine, every
+  # one of them dealt over shards by the files' usual length
+  # (tools/portal-kit/lib/shards.mjs). the main run leaves the preview and
+  # batch-review files to their own jobs, which run the same files with the
+  # preview route on. every job runs the leak guard over what it wrote.
+  # these jobs with checks, rust and the boundary scan make 20, the number a
+  # free account runs at once
   portal-kit:
     runs-on: ubuntu-latest
-    name: portal-kit (shard ${{ matrix.shard }} of 3)
+    name: portal-kit (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     permissions:
       contents: read
     steps:
@@ -135,12 +139,12 @@ jobs:
       - name: kit unit tests, sign-in on the local backend and browser tests
         # the kit unsets the convex deployment variables for every command and
         # refuses any backend that is not on loopback. POW_KIT_SHARD gives this
-        # job its share of the run: shard 1 the kit unit tests, the sign-in
-        # (integration) files and the scale step, shards 2 and 3 the browser
-        # files in turn, so each file runs in one shard. its output is kept in
-        # out/ for the leak guard
+        # job its share of the run, so each step and file runs in one shard;
+        # POW_KIT_EXCEPT names the files the two jobs below run. its output is
+        # kept in out/ for the leak guard
         env:
-          POW_KIT_SHARD: ${{ matrix.shard }}/3
+          POW_KIT_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          POW_KIT_EXCEPT: batch-review,preview
         shell: bash
         run: |
           set -o pipefail
@@ -154,6 +158,12 @@ jobs:
 
   portal-kit-preview:
     runs-on: ubuntu-latest
+    name: portal-kit-preview (${{ matrix.engine }}, shard ${{ matrix.shard }} of 2)
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        shard: [1, 2]
     permissions:
       contents: read
     steps:
@@ -165,7 +175,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm ci --no-audit --no-fund --prefix tools/portal-kit
-          npx --prefix tools/portal-kit playwright install --with-deps chromium webkit
+          npx --prefix tools/portal-kit playwright install --with-deps ${{ matrix.engine }}
       - name: preview browser tests in chromium and webkit
         # on a branch preview host the panel never falls back to the portals'
         # key and nothing reaches the live backend (laptop and 375 px, with the
@@ -178,8 +188,8 @@ jobs:
           set -o pipefail
           rm -rf tools/portal-kit/.state/backend
           mkdir -p tools/portal-kit/out
-          POW_KIT_ONLY=preview node tools/portal-kit/run.mjs --fresh --preview --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-preview.log
-          node tools/portal-kit/preview/ci-check.mjs chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
+          POW_KIT_ONLY=preview node tools/portal-kit/run.mjs --fresh --preview --engines ${{ matrix.engine }} --shard ${{ matrix.shard }}/2 --no-timings 2>&1 | tee tools/portal-kit/out/kit-preview.log
+          node tools/portal-kit/preview/ci-check.mjs --shard ${{ matrix.shard }}/2 ${{ matrix.engine }}=tools/portal-kit/out/browser-${{ matrix.engine }}.tap
       - name: leak guard over the preview run's artefacts and logs
         # the same guard as the batch-review job's, over this job's tap files,
         # run summary and log
@@ -188,6 +198,12 @@ jobs:
 
   portal-kit-batch-review:
     runs-on: ubuntu-latest
+    name: portal-kit-batch-review (${{ matrix.engine }}, shard ${{ matrix.shard }} of 3)
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        shard: [1, 2, 3]
     permissions:
       contents: read
     steps:
@@ -199,7 +215,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm ci --no-audit --no-fund --prefix tools/portal-kit
-          npx --prefix tools/portal-kit playwright install --with-deps chromium webkit
+          npx --prefix tools/portal-kit playwright install --with-deps ${{ matrix.engine }}
       - name: batch-review browser tests in chromium and webkit
         # the batch-review panel's tests (a1 to a16), the batch review's api
         # and count-parity tests, its b6 sign-in tests in both engines and
@@ -213,8 +229,8 @@ jobs:
           set -o pipefail
           rm -rf tools/portal-kit/.state/backend
           mkdir -p tools/portal-kit/out
-          POW_KIT_ONLY=batch-review node tools/portal-kit/run.mjs --fresh --preview --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-batch-review.log
-          node tools/portal-kit/preview/ci-check.mjs --suite batch-review chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
+          POW_KIT_ONLY=batch-review node tools/portal-kit/run.mjs --fresh --preview --engines ${{ matrix.engine }} --shard ${{ matrix.shard }}/3 --no-timings 2>&1 | tee tools/portal-kit/out/kit-batch-review.log
+          node tools/portal-kit/preview/ci-check.mjs --suite batch-review --shard ${{ matrix.shard }}/3 ${{ matrix.engine }}=tools/portal-kit/out/browser-${{ matrix.engine }}.tap
       - name: leak guard over the kit's artefacts and logs
         # no excluded source (the synthetic sentinel), no coordinate in the
         # Brazil box and none of the synthetic sentinels in anything the kit wrote: tap files, run
