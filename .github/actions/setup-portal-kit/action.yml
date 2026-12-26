@@ -1,5 +1,5 @@
 # what every portal-kit job needs before its tests: the packages, one browser
-# engine and the local backend. used by the portal-kit jobs of ci.yml.
+# engine, the local backend and the pow tool. used by the portal-kit jobs of ci.yml.
 #
 # the backend is a release download of about 170 mb unpacked that the convex cli
 # makes when the kit starts, and on some runners it stalls for a minute; it is
@@ -29,6 +29,22 @@ runs:
       with:
         path: ${{ steps.backend.outputs.folder }}
         key: convex-backend-${{ runner.os }}-${{ runner.arch }}-${{ steps.backend.outputs.version }}
+    # the tests that verify a released bundle run the pow tool, which cargo
+    # otherwise compiles in each job that holds one of them (about 30 s). the
+    # built tool is kept under a key of its sources and used only on an exact
+    # match; the rust job still builds and tests it from source on every run
+    - name: keep the built pow tool between runs
+      id: pow
+      uses: actions/cache@v4
+      with:
+        path: target/debug/pow
+        key: pow-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'crates/**') }}
+    - name: use the kept pow tool
+      if: steps.pow.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        target/debug/pow --version
+        echo "POW_BIN=$PWD/target/debug/pow" >> "$GITHUB_ENV"
     - name: install the packages and the browser
       shell: bash
       env:
