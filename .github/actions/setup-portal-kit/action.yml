@@ -31,14 +31,15 @@ runs:
         key: convex-backend-${{ runner.os }}-${{ runner.arch }}-${{ steps.backend.outputs.version }}
     # the tests that verify a released bundle run the pow tool, which cargo
     # otherwise compiles in each job that holds one of them (about 30 s). the
-    # built tool is kept under a key of its sources and used only on an exact
-    # match; the rust job still builds and tests it from source on every run
+    # built tool is kept under a key of its sources, with the files outside
+    # crates/ that it embeds, and used only on an exact match; the rust
+    # job still builds and tests it from source on every run
     - name: keep the built pow tool between runs
       id: pow
       uses: actions/cache@v4
       with:
         path: target/debug/pow
-        key: pow-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'crates/**') }}
+        key: pow-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'crates/**', 'schemas/**', 'scripts/agent_research/**', 'docs/templates/**', 'convex/lib/countryYears.ts') }}
     - name: use the kept pow tool
       if: steps.pow.outputs.cache-hit == 'true'
       shell: bash
