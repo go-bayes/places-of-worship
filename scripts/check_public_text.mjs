@@ -42,14 +42,16 @@ export function scanText(text, markers) {
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i += 1) {
     const next = i + 1 < lines.length ? lines[i + 1].replace(CONTINUATION, "") : "";
+    // both readings of the line are made once and read by every marker: a data
+    // product can be one line of several megabytes.
+    // inside a JSON or CSV string a line break is written as an escape; read it as a space
+    const line = normaliseSpace(lines[i]);
+    const joined = next ? normaliseSpace(lines[i] + " " + next) : "";
     for (const marker of markers) {
       marker.re.lastIndex = 0;
-      // inside a JSON or CSV string a line break is written as an escape; read it as a space
-      const line = normaliseSpace(lines[i]);
       let m = marker.re.exec(line);
       if (!m && next) {
         marker.re.lastIndex = 0;
-        const joined = normaliseSpace(lines[i] + " " + next);
         const j = marker.re.exec(joined);
         // a match wholly inside the next line is reported on that line
         if (j && j.index < line.length) m = j;
