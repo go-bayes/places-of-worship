@@ -9,6 +9,7 @@ import { BATCH_REVIEW_CRITERIA, checkPass, criteriaOf, readTap, requiredTests } 
 
 const repo = new URL("../../../", import.meta.url);
 const ci = readFileSync(new URL(".github/workflows/ci.yml", repo), "utf8");
+const setup = readFileSync(new URL(".github/actions/setup-portal-kit/action.yml", repo), "utf8");
 const boundary = readFileSync(new URL(".github/workflows/public-boundary.yml", repo), "utf8");
 
 // the kit's run and the check that follows it name the matrix's engine and the
@@ -65,7 +66,9 @@ test("p1: the portal-kit job runs the preview tests in chromium and webkit, and 
   const job = ci.slice(ci.indexOf("\n  portal-kit:"), ci.indexOf("\n  rust:"));
   const own = job.slice(job.indexOf("\n  portal-kit-preview:"), job.indexOf("\n  portal-kit-batch-review:"));
   assert.match(own, /\n        engine: \[chromium, webkit\]\n/);
-  assert.match(own, /playwright install --with-deps \$\{\{ matrix\.engine \}\}\n/);
+  assert.match(own, /uses: \.\/\.github\/actions\/setup-portal-kit\n        with:\n          engine: \$\{\{ matrix\.engine \}\}\n/);
+  assert.match(setup, /playwright install --with-deps "\$ENGINE"/, "webkit comes with its system libraries");
+  assert.doesNotMatch(setup, /CONVEX_DEPLOY_KEY|secrets\.|upload-artifact/, "the set-up reads no secret and uploads nothing");
   const step = own.slice(own.indexOf("- name: preview browser tests"));
   assert.ok(step.length > 0 && job.includes("- name: preview browser tests"), "the preview step is in the portal-kit job");
   assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/, "the step runs even after the main step fails");
