@@ -102,7 +102,13 @@ async function context(size, stall) {
 }
 
 // a step that must answer within ms, or fail with its reason
-const within = (ms, promise, why) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${why} (no answer in ${ms / 1000} s)`)), ms))]);
+// the timer is cleared once the step answers: one left running kept this file's
+// process open for up to 40 s after its last test
+const within = (ms, promise, why) => {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${why} (no answer in ${ms / 1000} s)`)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
 
 // a load after the release: committed is enough, as the runtime's own mark is
 // awaited next; a hang names the worker's state (a failure seen only in the
