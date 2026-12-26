@@ -43,7 +43,7 @@ runs:
       if: steps.pow.outputs.cache-hit == 'true'
       shell: bash
       run: |
-        target/debug/pow --version
+        target/debug/pow --help > /dev/null
         echo "POW_BIN=$PWD/target/debug/pow" >> "$GITHUB_ENV"
     - name: install the packages and the browser
       shell: bash
