@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
 import { ENGINES, HOSTED, LAPTOP, SITE, engineInstalled, launch } from "../lib/browser.mjs";
-import { STAND_IN_HEADER, isMaptilerUrl, maptilerStats, servedByStub } from "../lib/maptiler-stub.mjs";
+import { STAND_IN_HEADER, isMaptilerUrl, maptilerStats, servedByStub, standInAnswered } from "../lib/maptiler-stub.mjs";
 
 const skip = process.env.POW_KIT_NO_BACKEND === "1" || !process.env.POW_KIT_CLOUD ? "needs the kit's local backend" : false;
 const absent = (engine) => (engineInstalled(engine) ? false : engine + " is not installed on this machine");
@@ -44,7 +44,8 @@ async function context(engine) {
     const url = r.url().split("?")[0];
     basemapPending.push(r.response().then((res) => {
       basemapHits.push({ url, stub: servedByStub(r) || Boolean(res && res.headers()[STAND_IN_HEADER]), fromWorker: Boolean(res && res.fromServiceWorker()) });
-    }).catch(() => { basemapHits.push({ url, stub: false, how: "no response" }); }));
+      // the page closed before its response could be read: the stand-in's own record says whether it answered
+    }).catch(() => { basemapHits.push({ url, stub: servedByStub(r) || standInAnswered(url), how: "no response" }); }));
   });
   ctx.on("requestfailed", (r) => { if (isMaptilerUrl(r.url()) && !/ABORTED|cancelled/i.test((r.failure() && r.failure().errorText) || "")) basemapHits.push({ url: r.url().split("?")[0], stub: false, how: "failed " + (r.failure() && r.failure().errorText) }); });
   await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });

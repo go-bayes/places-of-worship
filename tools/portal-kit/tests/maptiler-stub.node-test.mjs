@@ -1,7 +1,8 @@
 // the basemap stand-in's answers and the chromium dns rule it adds
 import assert from "node:assert/strict";
+import { request } from "node:http";
 import test from "node:test";
-import { isMaptilerUrl, stubResponse, withMaptilerResolver } from "../lib/maptiler-stub.mjs";
+import { isMaptilerUrl, maptilerProxy, standInAnswered, stubResponse, withMaptilerResolver } from "../lib/maptiler-stub.mjs";
 
 test("every maptiler host is matched, and no other", () => {
   for (const url of ["https://api.maptiler.com/maps/backdrop/style.json?key=k", "https://cloud.maptiler.com/", "http://maptiler.com/x", "https://a-b.api.maptiler.com/tiles/v3/1/2/3.pbf"]) assert.ok(isMaptilerUrl(url), url);
@@ -43,4 +44,16 @@ test("chromium's dns rule gains the maptiler hosts, once", () => {
   const joined = withMaptilerResolver(["--x", "--host-resolver-rules=MAP a.convex.cloud ~NOTFOUND"]);
   assert.deepEqual(joined, ["--x", "--host-resolver-rules=MAP a.convex.cloud ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"]);
   assert.deepEqual(withMaptilerResolver(joined), joined);
+});
+
+test("the stand-in's record holds the addresses it answered, without their keys, and no other", async () => {
+  const proxy = new URL(await maptilerProxy());
+  const tile = "http://api.maptiler.com/tiles/v3/14/1/2.pbf";
+  const status = await new Promise((resolve, reject) => {
+    request({ host: proxy.hostname, port: proxy.port, path: tile + "?key=k", headers: { host: "api.maptiler.com" } }, (res) => { res.resume(); resolve(res.statusCode); }).on("error", reject).end();
+  });
+  assert.equal(status, 200);
+  assert.ok(standInAnswered(tile));
+  assert.ok(standInAnswered(tile + "?key=other"));
+  assert.ok(!standInAnswered("http://api.maptiler.com/tiles/v3/14/1/3.pbf"));
 });

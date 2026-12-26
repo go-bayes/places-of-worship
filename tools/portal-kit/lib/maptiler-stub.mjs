@@ -48,6 +48,8 @@ const IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", w
 
 const stats = { served: 0, viaProxy: 0, kinds: {}, refused: [] };
 const fulfilled = new WeakSet();
+const answered = new Set();
+const bare = (href) => String(href).split("?")[0];
 
 // what the stand-in answered, and what the proxy refused (each a request
 // that tried to leave the machine)
@@ -56,6 +58,10 @@ export function maptilerStats() {
 }
 // whether the stand-in answered this request
 export const servedByStub = (request) => fulfilled.has(request);
+// whether the stand-in has answered this address, on a route or at the proxy:
+// what is left to ask of a request whose page closed before its response could
+// be read
+export const standInAnswered = (url) => answered.has(bare(url));
 
 // a style as the map expects one: the planet source of the basemap's own
 // styles, a background in a neutral tone and empty layers over it
@@ -111,14 +117,15 @@ export function stubResponse(href) {
 }
 
 const STUB = Symbol("maptiler stand-in");
-function count(out) {
+function count(out, href) {
+  answered.add(bare(new URL(href).href));
   stats.served += 1;
   stats.kinds[out.kind] = (stats.kinds[out.kind] || 0) + 1;
 }
 async function answer(route) {
   const request = route.request();
   const out = stubResponse(request.url());
-  count(out);
+  count(out, request.url());
   fulfilled.add(request);
   return route.fulfill({ status: out.status, contentType: out.contentType, headers: HEADERS, body: out.body });
 }
@@ -198,8 +205,10 @@ function maptilerCertificate() {
 
 // the stand-in served over http, for the proxy's maptiler connections
 const standIn = createServer((req, res) => {
-  const out = stubResponse("https://" + (req.headers.host || "api.maptiler.com") + req.url);
-  count(out);
+  // a plain http request reaches a proxy with its whole address
+  const href = new URL(req.url, "https://" + (req.headers.host || "api.maptiler.com")).href;
+  const out = stubResponse(href);
+  count(out, href);
   stats.viaProxy += 1;
   res.writeHead(out.status, { ...HEADERS, "content-type": out.contentType, "content-length": Buffer.byteLength(out.body) });
   res.end(out.body);
