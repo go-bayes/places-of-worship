@@ -11,7 +11,7 @@
 // shard was dealt (lib/shards.mjs, the same deal run.mjs makes); the shards together hold them all (tests/shards.node-test.mjs)
 //
 // the batch-review suite (round 1 of the batch-review climb, p4): the panel's
-// browser tests, titled by their acceptance criterion (a1 to a7), each run
+// browser tests, titled by their acceptance criteria and engine, each run
 // and passed in every engine named, none skipped
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -63,10 +63,11 @@ export function criteriaOf(title) {
 // reads one pass's tap text: each test's outcome by name
 export function readTap(text) {
   const tests = [];
-  for (const line of text.split("\n")) {
-    const m = /^\s*(not ok|ok) \d+ - (.*?)(?:\s+#\s+(SKIP|TODO)\b(.*))?$/.exec(line);
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*(not ok|ok) \d+ - (.*?)(?:\s+#\s*(SKIP|TODO)\b(.*))?$/i.exec(line);
     if (!m) continue;
-    tests.push({ name: m[2].trim(), ok: m[1] === "ok", skipped: m[3] === "SKIP", todo: m[3] === "TODO" });
+    const directive = m[3]?.toUpperCase();
+    tests.push({ name: m[2].trim(), ok: m[1] === "ok", skipped: directive === "SKIP", todo: directive === "TODO" });
   }
   return tests;
 }
@@ -91,13 +92,49 @@ export function checkPass(engine, text, suite = "preview", required = requiredTe
   const problems = [];
   for (const t of tests) {
     if (t.skipped) problems.push(`${engine}: skipped: ${t.name}`);
+    else if (t.todo) problems.push(`${engine}: pending: ${t.name}`);
     else if (!t.ok) problems.push(`${engine}: failed: ${t.name}`);
   }
+  // engine-neutral unit tests can share criterion names with the browser tests.
+  // only the engine in the heading counts, including headings with a viewport.
+  const covered = new Set();
+  if (suite === "batch-review") {
+    for (const { name } of tests) {
+      const label = /^[^:]*?\(([^,)]+)(?:,[^)]*)?\):/.exec(name);
+      if (label?.[1] === engine) for (const id of criteriaOf(name)) covered.add(id);
+    }
+  }
   for (const wanted of required) {
-    const found = suite === "batch-review" ? tests.filter((t) => criteriaOf(t.name).includes(wanted.trim())) : tests.filter((t) => t.name.startsWith(wanted));
-    if (!found.length) problems.push(`${engine}: not run: ${wanted.trim()}`);
+    const found = suite === "batch-review" ? covered.has(wanted.trim()) : tests.some((t) => t.name.startsWith(wanted));
+    if (!found) problems.push(`${engine}: not run: ${wanted.trim()}`);
   }
   return problems;
+}
+
+// the cli reads finished node test reports. the outer plan counts top-level
+// rows only. the node test totals can also include nested tests.
+function complete(text) {
+  const lines = text.replaceAll("\r\n", "\n");
+  if (/^\s*Bail out!/im.test(lines)) return false;
+  const plans = [...lines.matchAll(/^1\.\.(\d+)[ \t]*$/gm)];
+  const rows = [...lines.matchAll(/^(?:not )?ok (\d+) - /gm)];
+  if (plans.length !== 1 || Number(plans[0][1]) !== rows.length || !rows.length) return false;
+  if (rows.some((m, i) => Number(m[1]) !== i + 1)) return false;
+  const seen = new Set();
+  const tests = readTap(lines);
+  const expected = { tests: tests.length, pass: 0, fail: 0, skipped: 0, todo: 0, cancelled: 0 };
+  for (const test of tests) {
+    if (test.todo) expected.todo++;
+    else if (test.skipped) expected.skipped++;
+    else if (test.ok) expected.pass++;
+    else expected.fail++;
+  }
+  for (const [, key, n] of lines.matchAll(/^# (tests|pass|fail|skipped|cancelled|todo) (\d+)[ \t]*$/gm)) {
+    if (seen.has(key)) return false;
+    seen.add(key);
+    if (Number(n) !== expected[key]) return false;
+  }
+  return seen.size === Object.keys(expected).length;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -119,7 +156,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const required = shard.n === 1 ? requiredTests(engine, suite) : requiredIn(shardFiles(suite, shard), engine, suite);
     checked += required.length;
     if (!existsSync(path)) problems.push(`${engine}: no tap file at ${path}`);
-    else problems.push(...checkPass(engine, readFileSync(path, "utf8"), suite, required));
+    else {
+      const report = readFileSync(path, "utf8");
+      if (!complete(report)) problems.push(engine + ": incomplete or inconsistent browser report");
+      problems.push(...checkPass(engine, report, suite, required));
+    }
   }
   for (const p of problems) console.error(`${suite} tests: ${p}`);
   if (problems.length) process.exit(1);

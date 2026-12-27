@@ -28,6 +28,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TLSSocket } from "node:tls";
 import { chromium } from "playwright";
+import { PLACE_HOST, servePlaceTile } from "./place-tile.mjs";
+
+// explicitly opted-in local trials only. ordinary kit runs keep their real place tiles.
+const localPlaces = process.env.POW_KIT_PLACE_FIXTURE === "1";
+const placeTile = url => url.hostname === PLACE_HOST;
 
 export const MAPTILER = /^https?:\/\/([a-z0-9-]+\.)*maptiler\.com(:\d+)?(\/|$)/i;
 export const MAPTILER_HOST = /(^|\.)maptiler\.com\.?$/i;
@@ -143,6 +148,7 @@ export async function installMaptilerStub(context) {
   const proto = Object.getPrototypeOf(context);
   patchRoutes(proto);
   await original(proto, "route").call(context, panorama, offlineView);
+  if (localPlaces) await original(proto, "route").call(context, placeTile, servePlaceTile);
   await original(proto, "route").call(context, MAPTILER, answer);
   return context;
 }
@@ -155,7 +161,7 @@ function guard(handler) {
   let wrapped = guarded.get(handler);
   if (!wrapped) {
     wrapped = function (route, request) {
-      if (isMaptilerUrl(route.request().url())) return route.fallback();
+      if (isMaptilerUrl(route.request().url()) || (localPlaces && placeTile(new URL(route.request().url())))) return route.fallback();
       return handler.call(this, route, request);
     };
     guarded.set(handler, wrapped);
@@ -177,6 +183,7 @@ function patchRoutes(proto, { context = true } = {}) {
     proto.unrouteAll = async function (options) {
       await saved.unrouteAll.call(this, options);
       await saved.route.call(this, panorama, offlineView);
+      if (localPlaces) await saved.route.call(this, placeTile, servePlaceTile);
       await saved.route.call(this, MAPTILER, answer);
     };
   }
@@ -321,8 +328,13 @@ function patchBrowser(browser) {
   originals.set(proto, saved);
   proto.newContext = async function (options = {}) {
     const opts = { ...options };
+    // the offline tile is served by a context route. webkit service workers
+    // can send tile requests outside that route, leaving the map with no data.
+    if (localPlaces && this.browserType().name() === "webkit") opts.serviceWorkers ??= "block";
     if (this.browserType().name() === "webkit" && !opts.proxy) {
-      opts.proxy = { server: await maptilerProxy() };
+      // webkit can reuse the site's proxy connection for a different local
+      // port. the kit's site and anonymous backend must keep distinct origins.
+      opts.proxy = { server: await maptilerProxy(), bypass: "localhost,127.0.0.1" };
       opts.ignoreHTTPSErrors = true;
     }
     return installMaptilerStub(await saved.newContext.call(this, opts));

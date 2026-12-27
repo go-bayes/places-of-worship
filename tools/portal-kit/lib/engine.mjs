@@ -5,9 +5,8 @@
 // and firefox take no dns rule, so every context made here blocks hosted
 // convex backends by route and by websocket route, and records each attempt in
 // POW_KIT_LIVE_LOG; the kit fails the pass when that file is not empty
-import { appendFileSync, existsSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { appendFileSync } from "node:fs";
+import { browserBuild } from "./browser-build.mjs";
 // the basemap stand-in first, so the launches bound below are its own
 import "./maptiler-stub.mjs";
 import { chromium, firefox, webkit } from "playwright";
@@ -46,28 +45,14 @@ function wrap(browser) {
   return browser;
 }
 
-// playwright's own build of an engine, or else the newest one already cached
-// (the machine may hold a newer build than the installed playwright names)
-function cachedBuild(type, prefix, tail) {
-  if (existsSync(type.executablePath())) return undefined;
-  const cache = join(homedir(), "Library/Caches/ms-playwright");
-  if (!existsSync(cache)) return undefined;
-  for (const dir of readdirSync(cache).filter((d) => d.startsWith(prefix)).sort().reverse()) {
-    const path = join(cache, dir, ...tail);
-    if (existsSync(path)) return path;
-  }
-  return undefined;
-}
-const builds = { webkit: () => cachedBuild(webkit, "webkit-", ["pw_run.sh"]), firefox: () => cachedBuild(firefox, "firefox-", ["firefox", "Nightly.app", "Contents", "MacOS", "firefox"]) };
-
 if (engine !== "chromium") {
   const target = others[engine];
   if (!target) throw new Error(`portal kit: unknown engine ${engine}`);
   // chromium's launch options (its dns rule, its executable) mean nothing to
   // the other engines; the route guard above stands in for the dns rule
   chromium.launch = async (options = {}) => target.launch({ headless: options.headless });
-  chromium.executablePath = () => builds[engine]() || target.executablePath();
+  chromium.executablePath = () => browserBuild(target).executablePath || target.executablePath();
   // the kit's own launch("webkit") gets the same guard
   const launch = target.launch.bind(target);
-  target.launch = async (options = {}) => wrap(await launch({ ...options, executablePath: options.executablePath || builds[engine]() }));
+  target.launch = async (options = {}) => wrap(await launch({ ...options, executablePath: options.executablePath || browserBuild(target).executablePath }));
 }

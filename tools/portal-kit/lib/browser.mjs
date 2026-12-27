@@ -2,9 +2,7 @@
 // blocks hosted convex backends: chromium at dns level, every engine by
 // route and websocket route as well. any attempt is recorded so a test can
 // fail on it; none is let through.
-import { existsSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { browserBuild } from "./browser-build.mjs";
 import { chromium, firefox, webkit } from "playwright";
 import { backendCallAllowed, isBackendCall, localTargets } from "./local-switch.mjs";
 // every context answers the basemap host from the kit's stand-in
@@ -28,38 +26,16 @@ export const HAS_BACKEND = process.env.POW_KIT_NO_BACKEND !== "1";
 export const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
 export const PHONE = { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 
-// the cached headless shell when the installed playwright expects another
-// chromium build than the machine holds; continuous integration installs
-// the matching build and leaves this unset
-function chromiumPath() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const shell = join(homedir(), "Library/Caches/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-mac-arm64/chrome-headless-shell");
-  return existsSync(shell) ? shell : undefined;
-}
-
-// the cached webkit build when the installed playwright names another
-function webkitPath() {
-  if (existsSync(webkit.executablePath())) return undefined;
-  const cache = join(homedir(), "Library/Caches/ms-playwright");
-  if (!existsSync(cache)) return undefined;
-  const dir = readdirSync(cache).filter((d) => /^webkit-\d+$/.test(d)).sort().reverse()[0];
-  return dir && existsSync(join(cache, dir, "pw_run.sh")) ? join(cache, dir, "pw_run.sh") : undefined;
-}
-
-// whether this machine holds a build of the engine the kit can launch:
-// playwright's own build, or the newest cached one (no build number is
-// written here)
+// use the same selection for availability and launch.
 export function engineInstalled(engine) {
-  if (engine === "chromium") return true;
-  if (engine === "webkit") return existsSync(webkit.executablePath()) || Boolean(webkitPath());
-  if (engine === "firefox") return existsSync(firefox.executablePath());
-  return false;
+  const type = [chromium, webkit, firefox].find(t => t.name() === engine);
+  return type ? browserBuild(type).installed : false;
 }
 
 export async function launch(engine = "chromium") {
-  if (engine === "chromium") return chromium.launch({ args: [RESOLVER], executablePath: chromiumPath() });
-  if (engine === "webkit") return webkit.launch({ executablePath: webkitPath() });
-  if (engine === "firefox") return firefox.launch();
+  if (engine === "chromium") return chromium.launch({ args: [RESOLVER], executablePath: browserBuild(chromium).executablePath });
+  if (engine === "webkit") return webkit.launch({ executablePath: browserBuild(webkit).executablePath });
+  if (engine === "firefox") return firefox.launch({ executablePath: browserBuild(firefox).executablePath });
   throw new Error(`unknown engine ${engine}`);
 }
 

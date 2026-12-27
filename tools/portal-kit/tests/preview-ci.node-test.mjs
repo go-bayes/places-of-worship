@@ -3,8 +3,12 @@
 // with the preview route, and fails when one is skipped, missing or failed;
 // every existing job and trigger stays
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { BATCH_REVIEW_CRITERIA, checkPass, criteriaOf, readTap, requiredTests } from "../preview/ci-check.mjs";
 
 const repo = new URL("../../../", import.meta.url);
@@ -23,7 +27,58 @@ function assertSharded(own, step, check) {
 }
 
 // the tap of a pass in which every required test ran and passed
-const tap = (engine, extra = []) => ["TAP version 13", ...requiredTests(engine).map((name, i) => `ok ${i + 1} - ${name}rest of the title`), ...extra, "1..12", "# pass 12"].join("\n");
+const tap = (engine, extra = []) => {
+  const cases = requiredTests(engine).map((name, i) => `ok ${i + 1} - ${name}rest of the title`).concat(extra);
+  return [
+    "TAP version 13", ...cases, `1..${cases.length}`, `# tests ${cases.length}`,
+    `# pass ${cases.length}`, "# fail 0", "# cancelled 0", "# skipped 0", "# todo 0",
+  ].join("\n");
+};
+
+// a child can print the last test name, then hang before node closes its report.
+function runReport(t, body) {
+  const dir = mkdtempSync(join(tmpdir(), "kit-report-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "browser-webkit.tap");
+  writeFileSync(path, body);
+  const check = fileURLToPath(new URL("../preview/ci-check.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [check, "webkit=" + path], { encoding: "utf8", timeout: 8000 });
+  assert.ifError(result.error);
+  return result;
+}
+
+test("an interrupted browser report cannot pass on titles alone", (t) => {
+  const report = tap("webkit");
+  assert.equal(runReport(t, report).status, 0);
+  const cut = report.slice(0, report.indexOf("1.."));
+  assert.equal(runReport(t, cut).status, 1);
+  assert.equal(runReport(t, report.slice(0, report.indexOf("# skipped"))).status, 1);
+  assert.equal(runReport(t, report + "\nBail out! interrupted").status, 1);
+});
+
+test("the browser report must match its plan and the result totals", (t) => {
+  const report = tap("webkit");
+  assert.equal(runReport(t, report.replace(/^1\.\.\d+/m, "1..99")).status, 1);
+  assert.equal(runReport(t, report.replace("ok 2 - ", "ok 1 - ")).status, 1);
+  assert.equal(runReport(t, report + "\n# fail 1").status, 1);
+  assert.equal(runReport(t, report + "\n# pass 0").status, 1);
+  assert.equal(runReport(t, report.replaceAll("\n", "\r\n")).status, 0);
+  // a finished, failing test is different from a broken or interrupted report.
+  const oneFailure = report.replace("ok 2 - ", "not ok 2 - ")
+    .replace("# fail 0", "# fail 1")
+    .replace(/^# pass \d+$/m, "# pass " + (requiredTests("webkit").length - 1));
+  const failed = runReport(t, oneFailure);
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /failed: q1/);
+  assert.doesNotMatch(failed.stderr, /incomplete|inconsistent/);
+});
+
+test("mixed case skip and todo directives cannot pass a browser check", () => {
+  for (const [mark, reason] of [["ToDo", "pending"], ["skip", "skipped"]]) {
+    const body = tap("webkit").replace(/^(ok 1 - .*)$/m, "$1 # " + mark + " waiting");
+    assert.ok(checkPass("webkit", body).some(issue => issue.includes(reason)));
+  }
+});
 
 test("p1: a pass with every preview test run and passed is accepted, in each engine", () => {
   for (const engine of ["chromium", "webkit"]) assert.deepEqual(checkPass(engine, tap(engine)), []);
@@ -92,6 +147,37 @@ test("p1: every existing job, the main step and the push triggers stay", () => {
 
 // the batch-review suite (round 1 of the batch-review climb, p4)
 const brTap = (engine, extra = []) => ["TAP version 13", ...BATCH_REVIEW_CRITERIA.map((c, i) => `ok ${i + 1} - ${c} (${engine}): the criterion's test`), ...extra].join("\n");
+
+test("a pending test cannot certify a browser pass, even when tap says ok", () => {
+  for (const [suite, sample] of [["preview", tap], ["batch-review", brTap]]) {
+    const pending = sample("webkit").replace(/^(ok 1 - .*)$/m, "$1 # TODO investigate");
+    assert.match(checkPass("webkit", pending, suite).join("\n"), /webkit: pending:/);
+  }
+});
+
+test("p4: batch coverage requires the named engine in the test heading", () => {
+  const issues = checkPass("webkit", brTap("chromium"), "batch-review");
+  assert.equal(issues.length, BATCH_REVIEW_CRITERIA.length);
+  const mixed = brTap("webkit").replace("a6 (webkit):", "a6 (chromium): compare (webkit)");
+  const neutral = "ok 80 - a2 and a6: the evidence rule, counts and refusals";
+  assert.deepEqual(checkPass("webkit", mixed + "\n" + neutral, "batch-review"), ["webkit: not run: a6"]);
+});
+
+test("p4: actual batch-review headings cover each engine's criteria", () => {
+  const dir = new URL("tools/portal-kit/browser/", repo);
+  // inspect declarations only. this checks naming, not browser behaviour.
+  const declarations = readdirSync(dir).filter(f => f.startsWith("batch-review-"))
+    .flatMap(f => readFileSync(new URL(f, dir), "utf8").split("\n"))
+    .map(line => /^\s*test\([`"]([acdes]\d+.*?\))[`" +]*:/i.exec(line)?.[1])
+    .filter(Boolean);
+  for (const engine of ["chromium", "webkit"]) {
+    const lines = declarations.map((title, i) => {
+      const heading = title.replace("${engine}", engine).replace('" + engine + "', engine);
+      return `ok ${i + 1} - ${heading}: example`;
+    });
+    assert.deepEqual(checkPass(engine, lines.join("\n"), "batch-review"), []);
+  }
+});
 
 test("p4: a batch-review pass with a test for each criterion, run and passed, is accepted in each engine", () => {
   for (const engine of ["chromium", "webkit"]) assert.deepEqual(checkPass(engine, brTap(engine), "batch-review"), []);
