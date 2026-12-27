@@ -15,8 +15,8 @@
 //
 // every browser blocks the live backend: chromium at dns level, every engine
 // by route and websocket route. an attempt is recorded and fails the run.
-import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { browserBuild } from "../lib/browser-build.mjs";
 import { join, resolve } from "node:path";
 import { chromium, webkit } from "playwright";
 // every context answers the basemap host from the kit's stand-in: no
@@ -30,26 +30,6 @@ const PHONE = { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isM
 // without it, so a hosted address is matched with or without the extension
 const SIGN_IN = /\/sign-in(\.html)?(\?|#|$)/;
 const CATHEDRAL = { name: "Wellington Cathedral of Saint Paul", hash: "#map=16/-41.2780/174.7790" };
-
-// playwright's own chromium, or else the newest headless shell already cached
-function chromiumPath() {
-  if (existsSync(chromium.executablePath())) return undefined;
-  const cache = join(homedir(), "Library/Caches/ms-playwright");
-  for (const dir of ["chromium_headless_shell-1243"]) {
-    const path = join(cache, dir, "chrome-headless-shell-mac-arm64", "chrome-headless-shell");
-    if (existsSync(path)) return path;
-  }
-  return undefined;
-}
-
-// the same for webkit: the machine may hold a newer build than playwright names
-function webkitPath() {
-  if (existsSync(webkit.executablePath())) return undefined;
-  const cache = join(homedir(), "Library/Caches/ms-playwright");
-  if (!existsSync(cache)) return undefined;
-  const dir = readdirSync(cache).filter((d) => /^webkit-\d+$/.test(d)).sort().reverse()[0];
-  return dir && existsSync(join(cache, dir, "pw_run.sh")) ? join(cache, dir, "pw_run.sh") : undefined;
-}
 
 // local mode: the simulated preview host's requests go to the kit's site, and
 // the preview backend's to the loopback backend. each text file (pages,
@@ -95,8 +75,8 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
   const errors = [];
   const steps = [];
   const browser = engine === "chromium"
-    ? await chromium.launch({ executablePath: chromiumPath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"] })
-    : await webkit.launch({ executablePath: webkitPath() });
+    ? await chromium.launch({ executablePath: browserBuild(chromium).executablePath, args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"] })
+    : await webkit.launch({ executablePath: browserBuild(webkit).executablePath });
   const context = await browser.newContext({ ...PHONE, serviceWorkers: "block" });
   await context.route((url) => LIVE.test(url.href), (route) => { liveAttempts.push(route.request().url().split("?")[0]); return route.abort(); });
   if (typeof context.routeWebSocket === "function") await context.routeWebSocket(LIVE, (ws) => { liveAttempts.push(ws.url().split("?")[0]); ws.close(); });
@@ -294,8 +274,8 @@ export async function runNoFallback({ site, passphrase, engine = "webkit", local
   if (!passphrase) throw new Error("no-fallback: no passphrase");
   if (!/^https?:\/\/[a-z0-9-]+\.places-of-worship\.pages\.dev$/.test(site)) throw new Error(`no-fallback: ${site} is not a branch preview host`);
   const browser = engine === "chromium"
-    ? await chromium.launch({ executablePath: chromiumPath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"] })
-    : await webkit.launch({ executablePath: webkitPath() });
+    ? await chromium.launch({ executablePath: browserBuild(chromium).executablePath, args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"] })
+    : await webkit.launch({ executablePath: browserBuild(webkit).executablePath });
   const sizes = [];
   try {
     for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]].filter(([l]) => only.includes(l))) {
@@ -350,20 +330,32 @@ export async function runNoFallback({ site, passphrase, engine = "webkit", local
         // where the panel answers the click in place, the link's address is
         // followed as a person opening it in a new tab would
         result.followed = await page.waitForURL(/\/verification(\.html)?(\?|#|$)/, { timeout: 10000 }).then(() => "clicked", () => "opened");
-        if (result.followed === "opened") await page.goto(new URL(href, page.url()).href);
+        // in the negative control webkit can keep the load event pending
+        // while the deliberately blocked request retries. observe the request
+        // itself after the portal has parsed, keeping normal navigation intact.
+        const navigation = control ? { waitUntil: "domcontentloaded", timeout: 10000 } : {};
+        if (result.followed === "opened") await page.goto(new URL(href, page.url()).href, navigation);
         await page.waitForTimeout(5000);
+        // the negative control is proved once a forbidden request is observed.
+        // its deliberately broken session can otherwise keep navigation pending.
+        const caught = () => control && attempts.length > 0;
         for (const path of PORTALS) {
-          await page.goto(`${site}${path}`);
+          if (caught()) break;
+          await page.goto(`${site}${path}`, navigation);
           await page.waitForTimeout(5000);
         }
-        await page.goto(`${site}/apps/global/${CATHEDRAL.hash}`);
-        await page.waitForFunction(() => document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
-        result.signedInAfter = true;
-        Object.assign(result, await page.evaluate(() => ({ portalKey: localStorage.getItem("powConvexAuth:v1") !== null, previewKey: localStorage.getItem("powConvexAuth:preview:v1") !== null })));
+        if (!caught()) {
+          await page.goto(`${site}/apps/global/${CATHEDRAL.hash}`);
+          await page.waitForFunction(() => document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+          result.signedInAfter = true;
+          Object.assign(result, await page.evaluate(() => ({ portalKey: localStorage.getItem("powConvexAuth:v1") !== null, previewKey: localStorage.getItem("powConvexAuth:preview:v1") !== null })));
+        }
       } catch (error) {
         result.error = String(error).split("\n")[0].slice(0, 300);
       } finally {
-        if (local) await context.unrouteAll({ behavior: "ignoreErrors" });
+        // keep the refusal in place while the context closes. closing an
+        // individual page can stall on the pending request in webkit.
+        if (local && !control) await context.unrouteAll({ behavior: "ignoreErrors" });
         await context.close();
       }
       result.ok = !result.error && attempts.length === 0 && result.portalKey === false && result.previewKey === true && result.signedInAfter;

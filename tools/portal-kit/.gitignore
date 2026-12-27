@@ -2,3 +2,6 @@
 .state/
 out/
 node_modules/
+
+# this kit keeps its javascript sources in lib
+!lib/

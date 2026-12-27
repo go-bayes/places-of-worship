@@ -88,6 +88,7 @@ test(`p6: the hosted no-fallback check at laptop and 375 px on a simulated branc
 // control reads the simulated host as production for the config alone
 test(`p6 control (${engine}, laptop): with the preview session under the portals' key, the check sees the attempts and fails`, { skip, timeout: 180000 }, async () => {
   const result = await runNoFallback({ site: origin.replace(/^http:/, "https:"), passphrase, engine, local: { kitSite: process.env.POW_KIT_SITE, cloud, site, root: ROOT }, sizes: ["laptop"], control: true, log: (line) => console.log(line) });
+  assert.equal(result.sizes[0].error, null, "the control must observe the attempt without a navigation error");
   assert.ok(result.sizes[0].attempts.length > 0, "the committed portal page tries the live backend with that token");
   assert.ok(result.sizes[0].attempts.every((u) => /pastel-goshawk-398/.test(u)));
   assert.equal(result.ok, false);

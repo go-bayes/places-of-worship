@@ -693,9 +693,10 @@ for (const engine of ENGINES) {
       await page.waitForFunction(() => !document.querySelector(".br-pane") && !document.querySelector(".br-marker, .br-mark") && !document.body.classList.contains("br-open"), null, { timeout: 1500, polling: "raf" });
       // a key after the sheet has gone reaches no batch-review handler (none
       // throws, none acts on the removed card)
-      await page.keyboard.press("j").catch(() => {});
+      await page.keyboard.press("j");
+      assert.equal(await page.evaluate(() => window.__brKeysAfter), 1, "the signed-out page received the key");
       assert.deepEqual(errors, []);
-      await second.close();
+      // let the context close both tabs together. a routed webkit tab can stall on close.
     } finally { await ctx.close(); }
   });
 }

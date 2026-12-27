@@ -464,8 +464,10 @@ for (const engine of ENGINES) {
     });
     if (typeof ctx.routeWebSocket === "function") await ctx.routeWebSocket(/./, (ws) => { if (HOSTED.test(ws.url())) hosted.push(ws.url()); ws.close(); });
     try {
+      // webkit can stall on page.close() after the first routed portal.
+      // navigate the same tab and let the context close after both checks.
+      const page = await ctx.newPage();
       for (const pagePath of ["/apps/regions/nz/verification.html", "/apps/regions/nz/review.html"]) {
-        const page = await ctx.newPage();
         await page.goto(`${ALIAS}${pagePath}`, { waitUntil: "domcontentloaded" });
         await page.waitForFunction(() => Boolean(window.POW_CONVEX_CONFIG));
         await page.waitForTimeout(500);
@@ -477,7 +479,6 @@ for (const engine of ENGINES) {
         assert.deepEqual(seen.hints.filter((h) => /\.convex\.(cloud|site)/.test(h)), [], `${pagePath}: no hint names a backend`);
         assert.equal(seen.enabled, false, `${pagePath}: the live backend is off on a preview host`);
         assert.equal(seen.url, "");
-        await page.close();
       }
       assert.deepEqual(hosted, [], "no request or socket reached a hosted backend");
     } finally { await ctx.close(); }

@@ -248,7 +248,9 @@ for (const engine of ENGINES) {
         assert.equal(await t.page.evaluate(() => document.body.classList.contains("br-focus")), def === "true");
         // from the title, Tab reaches the switch next
         await t.page.locator("#br-title").focus();
-        await t.page.keyboard.press("Tab");
+        // mac webkit uses option-tab to visit buttons when tab moves between text fields.
+        const nextControl = engine === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+        await t.page.keyboard.press(nextControl);
         assert.equal(await t.page.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-act")), "focus", "Tab from the title reaches the switch");
         await t.page.keyboard.press("Enter");
         const flipped = def === "true" ? "false" : "true";
@@ -637,7 +639,7 @@ for (const engine of ENGINES) {
       await t.page.waitForFunction(() => !document.querySelector(".br-pane") && !document.querySelector(".br-inset") && !document.body.classList.contains("br-focus"), null, { timeout: 3000, polling: "raf" });
       assert.equal(await canvases(t.page), 1, "only the big map's canvas is left");
       assert.deepEqual(t.errors, []);
-      await second.close();
+      // close both tabs with the context, including the routed sign-out page.
     } finally { await t.ctx.close(); }
   });
 }

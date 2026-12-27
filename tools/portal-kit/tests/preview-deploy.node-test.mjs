@@ -86,7 +86,8 @@ test("p2: the passphrase file is made with mode 600, read back, and never kept i
 // are synthetic: shaped like the dashboard's, made up for the tests
 const CLIENT = "client_01KITSYNTHETICVALUE00000AB";
 const ORG = "org_01KITSYNTHETICVALUE0000000CD";
-const inherited = { PATH: process.env.PATH, HOME: process.env.HOME, CONVEX_DEPLOYMENT: "dev:pastel-goshawk-398", CONVEX_DEPLOY_KEY: "dev:pastel-goshawk-398|synthetic", CONVEX_URL: "https://pastel-goshawk-398.convex.cloud" };
+// keep the test's disposable scratch directory when spawning the dry run.
+const inherited = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, CONVEX_DEPLOYMENT: "dev:pastel-goshawk-398", CONVEX_DEPLOY_KEY: "dev:pastel-goshawk-398|synthetic", CONVEX_URL: "https://pastel-goshawk-398.convex.cloud" };
 const withWorkos = { ...inherited, [WORKOS_INPUTS.clientId]: CLIENT, [WORKOS_INPUTS.organisationId]: ORG };
 const never = () => { throw new Error("a command ran"); };
 const noFetch = () => { throw new Error("a request was made"); };
