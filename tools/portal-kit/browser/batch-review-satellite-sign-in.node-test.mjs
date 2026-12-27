@@ -12,7 +12,7 @@
 // data only
 import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
-import { ENGINES, HOSTED, LAPTOP, SITE, engineInstalled, launch } from "../lib/browser.mjs";
+import { ENGINES, HOSTED, LAPTOP, SITE, engineInstalled, isCancelledLoad, launch } from "../lib/browser.mjs";
 import { STAND_IN_HEADER, isMaptilerUrl, maptilerStats, servedByStub, standInAnswered } from "../lib/maptiler-stub.mjs";
 
 const skip = process.env.POW_KIT_NO_BACKEND === "1" || !process.env.POW_KIT_CLOUD ? "needs the kit's local backend" : false;
@@ -73,7 +73,8 @@ async function context(engine) {
   await ctx.route((url) => /(^|\.)google\.com$/.test(url.hostname), (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>stand-in</title>" }));
   const page = await ctx.newPage();
   const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
+  // these tests leave a page while it is still loading (signing in, a reload)
+  page.on("pageerror", (e) => { if (!(engine === "webkit" && isCancelledLoad(e))) errors.push(String(e)); });
   return { ctx, page, errors };
 }
 // the sign-in page's kit account, back to the page asked for; waits only for
