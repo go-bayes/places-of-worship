@@ -14,6 +14,14 @@ export const HOSTED = /[a-z0-9-]+\.convex\.(cloud|site)/;
 const RESOLVER = "--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP *.convex.cloud ~NOTFOUND, MAP *.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND";
 
 export const SITE = process.env.POW_KIT_SITE || "http://localhost:8000";
+// webkit reports a load cancelled by leaving the page as "due to access control
+// checks". the site's own files cannot fail those checks, so for them the
+// message means only that; for any other host it is a real error. playwright
+// splits the message at its first colon, which loses a slash of the address
+export function isCancelledLoad(text, site = SITE) {
+  const m = /^(?:Fetch API cannot load|XMLHttpRequest cannot load|Cannot load) (https?): ?\/{1,2}([^/\s]+)\/\S* due to access control checks\.$/.exec(String(text));
+  return Boolean(m) && m[1] + "://" + m[2] === new URL(site).origin;
+}
 export const TARGETS = localTargets({ cloudPort: Number(new URL(process.env.POW_KIT_CLOUD || "http://127.0.0.1:3260").port), sitePort: Number(process.env.POW_KIT_SITE_PORT || 3261) });
 export const ENGINES = (process.env.POW_KIT_ENGINES || "chromium").split(",").map((s) => s.trim()).filter(Boolean);
 export const HAS_BACKEND = process.env.POW_KIT_NO_BACKEND !== "1";
